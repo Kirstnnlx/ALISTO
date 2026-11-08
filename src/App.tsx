@@ -1,11 +1,11 @@
 
+import { Routes, Route } from "react-router-dom";
+import RegisterPage from "./pages/auth/RegisterPage";
+
 export default function App() {
   return (
-    <h1>Hello guys!</h1>
-    // must implement something like this
-    // <Routes>
-    //    <Route path="/" element={<Home />} />
-    //</Routes>
-  )
+    <Routes>
+      <Route path="/" element={<RegisterPage />} />
+    </Routes>
+  );
 }
-
