@@ -1,0 +1,106 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { signInWithEmail, signInWithGoogle } from "../../lib/auth";
+import { getMyProfile, nextPathAfterLogin } from "../../lib/profile";
+import AuthLayout from "../../components/auth/AuthLayout";
+import GoogleButton from "../../components/auth/GoogleButton";
+import Divider from "../../components/auth/Divider";
+import PasswordInput from "../../components/auth/PasswordInput";
+import { inputClass, labelClass, submitClass, headerLinkClass, errorClass } from "../../components/auth/AuthStyles";
+
+function friendlyError(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes("invalid login")) return "Mali ang email o password.";
+  if (m.includes("not confirmed")) return "Kumpirmahin muna ang iyong email bago mag-log in.";
+  if (m.includes("rate") || m.includes("too many")) return "Masyadong maraming pagsubok. Maghintay sandali.";
+  return "Hindi makapag-log in. Subukan muli.";
+}
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getMyProfile().then((p) => {
+      if (p) navigate(nextPathAfterLogin(p), { replace: true });
+    });
+  }, [navigate]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (!email.trim() || !password) {
+      return setError("Ilagay ang iyong email at password.");
+    }
+
+    setLoading(true);
+    const res = await signInWithEmail(email.trim(), password);
+
+    if (res.error) {
+      console.error(res.error);
+      setLoading(false);
+      return setError(friendlyError(res.error));
+    }
+
+    try {
+      const profile = await getMyProfile();
+      setLoading(false);
+      navigate(nextPathAfterLogin(profile), { replace: true });
+    } catch (err) {
+      console.error(err);
+      setLoading(false);
+      setError("Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.");
+    }
+  }
+
+  async function handleGoogle() {
+    setError("");
+    const r = await signInWithGoogle();
+    if (r.error) setError("Hindi makapag-sign in gamit ang Google. Subukan muli.");
+  }
+
+  return (
+    <AuthLayout
+      title="Mag-log In"
+      subtitle="Maligayang pagbabalik sa ALIS'TO."
+      onSubmit={handleSubmit}
+      headerRight={
+        <>
+          <span className="hidden text-sm text-[#493D50] sm:block">Wala ka pang account?</span>
+          <Link to="/register" className={headerLinkClass}>Gumawa ng Account</Link>
+        </>
+      }
+    >
+      <GoogleButton label="Mag-log in gamit ang Google" onClick={handleGoogle} />
+
+      <Divider text="O GAMITIN ANG IYONG EMAIL" />
+
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="email" className={labelClass}>Email</label>
+          <input id="email" type="email" autoComplete="email" value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="halimbawa@email.com" className={inputClass} />
+        </div>
+        <div>
+          <label htmlFor="password" className={labelClass}>Password</label>
+          <PasswordInput id="password" value={password} onChange={setPassword}
+            placeholder="Ilagay ang iyong password" autoComplete="current-password" />
+        </div>
+      </div>
+
+      {error && <p role="alert" className={`mt-4 ${errorClass}`}>{error}</p>}
+
+      <button type="submit" disabled={loading} className={`mt-5 ${submitClass}`}>
+        {loading ? "Nagla-log in..." : "Mag-log In"}
+        {!loading && <ArrowRight size={17} />}
+      </button>
+    </AuthLayout>
+  );
+}
