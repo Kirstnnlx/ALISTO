@@ -68,8 +68,7 @@ export async function completeProfile(input: {
 }
 
 // where to go after registration
-// temporary: everyone lands on /test-profile
 // must implement later: farmer -> /dashboard, office -> /office, expert -> /expert
 export function nextPathAfterLogin(p: Profile | null) {
-  return isProfileComplete(p) ? "/test-profile" : "/complete-profile";
+  return isProfileComplete(p) ? "/farmer/dashboard" : "/complete-profile";
 }

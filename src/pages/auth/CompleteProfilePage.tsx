@@ -61,7 +61,7 @@ export default function CompleteProfilePage() {
     });
     setLoading(false);
     if (res.error) return setError(res.error);
-    navigate("/test-profile", { replace: true });
+    navigate("/farmer/dashboard", { replace: true });
   }
 
   async function handleLogout() {

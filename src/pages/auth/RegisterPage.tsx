@@ -74,7 +74,7 @@ export default function RegisterPage() {
       return setError(friendlyError(res.error));
     }
 
-    if (res.data?.session) navigate("/test-profile");
+    if (res.data?.session) navigate("/farmer/dashboard");
     else setInfo("Naipadala na ang email. Tingnan ang iyong inbox para kumpirmahin ang account.");
   }
 
