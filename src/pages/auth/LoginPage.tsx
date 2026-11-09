@@ -1,13 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+
 import { signInWithEmail, signInWithGoogle } from "../../lib/auth";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/profile";
-import AuthLayout from "../../components/auth/AuthLayout";
-import GoogleButton from "../../components/auth/GoogleButton";
-import Divider from "../../components/auth/Divider";
-import PasswordInput from "../../components/auth/PasswordInput";
-import { inputClass, labelClass, submitClass, headerLinkClass, errorClass } from "../../components/auth/AuthStyles";
+
+import {
+  AuthLayout,
+  GoogleButton,
+  Divider,
+  PasswordInput,
+} from "../../components/auth";
+
+import {
+  inputClass,
+  labelClass,
+  submitClass,
+  headerLinkClass,
+  errorClass,
+} from "../../components/auth/AuthStyles";
 
 function friendlyError(msg: string) {
   const m = msg.toLowerCase();

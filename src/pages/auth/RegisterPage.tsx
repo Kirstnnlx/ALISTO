@@ -1,14 +1,27 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+
 import { signUpFarmer, signInWithGoogle } from "../../lib/auth";
-import AuthLayout from "../../components/auth/AuthLayout";
-import GoogleButton from "../../components/auth/GoogleButton";
-import Divider from "../../components/auth/Divider";
-import PasswordInput from "../../components/auth/PasswordInput";
-import BarangaySelect from "../../components/auth/BarangaySelect";
-import GpsPicker, { type Coords } from "../../components/auth/GpsPicker";
-import { inputClass, labelClass, submitClass, headerLinkClass, errorClass, infoClass } from "../../components/auth/AuthStyles";
+
+import {
+  AuthLayout,
+  GoogleButton,
+  Divider,
+  PasswordInput,
+  BarangaySelect,
+  GpsPicker,
+  type Coords,
+} from "../../components/auth";
+
+import {
+  inputClass,
+  labelClass,
+  submitClass,
+  headerLinkClass,
+  errorClass,
+  infoClass,
+} from "../../components/auth/AuthStyles";
 
 function friendlyError(msg: string) {
   const m = msg.toLowerCase();

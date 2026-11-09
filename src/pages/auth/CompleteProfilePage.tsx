@@ -4,16 +4,33 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { getMyProfile, isProfileComplete, completeProfile } from "../../lib/profile";
+
+import {
+  getMyProfile,
+  isProfileComplete,
+  completeProfile,
+} from "../../lib/profile";
+
 import { signOut } from "../../lib/auth";
-import AuthLayout from "../../components/auth/AuthLayout";
-import BarangaySelect from "../../components/auth/BarangaySelect";
-import GpsPicker, { type Coords } from "../../components/auth/GpsPicker";
-import { inputClass, labelClass, submitClass, headerLinkClass, errorClass } from "../../components/auth/AuthStyles";
+
+import {
+  AuthLayout,
+  BarangaySelect,
+  GpsPicker,
+  type Coords,
+} from "../../components/auth";
+
+import {
+  inputClass,
+  labelClass,
+  submitClass,
+  headerLinkClass,
+  errorClass,
+} from "../../components/auth/AuthStyles";
 
 export default function CompleteProfilePage() {
   const navigate = useNavigate();
-  
+
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
