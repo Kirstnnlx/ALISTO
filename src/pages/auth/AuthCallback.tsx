@@ -1,0 +1,34 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "../../lib/supabase";
+import { getMyProfile, nextPathAfterLogin } from "../../lib/profile";
+
+export default function AuthCallback() {
+  const navigate = useNavigate();
+
+  const [hasSession, setHasSession] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setHasSession(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) setHasSession(true);
+    });
+    const timeout = setTimeout(() => navigate("/login", { replace: true }), 8000);
+    return () => {
+      sub.subscription.unsubscribe();
+      clearTimeout(timeout);
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!hasSession) return;
+    (async () => {
+      const profile = await getMyProfile();
+      navigate(nextPathAfterLogin(profile), { replace: true });
+    })();
+  }, [hasSession, navigate]);
+
+  return <div style={{ padding: 32 }}>Sandali lang...</div>;
+}
