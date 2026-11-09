@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { BARANGAYS } from "../lib/barangays";
+import { BARANGAYS } from "../../lib/barangays";
 
 export default function BarangaySelect({
   value,
