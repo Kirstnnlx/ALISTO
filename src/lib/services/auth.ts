@@ -69,3 +69,10 @@ export async function requestPasswordReset(email: string) {
   });
   return { error: error?.message ?? null };
 }
+
+// temporary recovery session
+// update password in /reset-password
+export async function updatePassword(newPassword: string) {
+  const { error } = await supabase.auth.updateUser({ password: newPassword});
+  return { error: error?.message ?? null };
+}
