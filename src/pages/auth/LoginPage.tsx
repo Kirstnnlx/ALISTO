@@ -102,7 +102,13 @@ export default function LoginPage() {
         <div>
           <label htmlFor="password" className={labelClass}>Password</label>
           <PasswordInput id="password" value={password} onChange={setPassword}
-            placeholder="Ilagay ang iyong password" autoComplete="current-password" />
+            placeholder="Ilagay ang iyong password" autoComplete="current-password"
+          />
+          <div className="mt-2 text-right">
+            <Link to="/forgot-password" className="text-xs font-semibold text-[#493D50] underline">
+              Nakalimutan ang password?
+            </Link>
+          </div>
         </div>
       </div>
 

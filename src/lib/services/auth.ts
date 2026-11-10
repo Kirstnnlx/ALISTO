@@ -17,6 +17,7 @@ export function normalizeMobile(input: string) {
   return digits;
 }
 
+// registeration/sign up for farmers
 export async function signUpFarmer(userData: SignUpInput) {
   const mobile = normalizeMobile(userData.mobile);
   if (!/^09\d{9}$/.test(mobile)) {
@@ -41,11 +42,13 @@ export async function signUpFarmer(userData: SignUpInput) {
   return { data, error: error?.message ?? null };
 }
 
+// plain sign in with email and password
 export async function signInWithEmail(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   return { data, error: error?.message ?? null };
 }
 
+// oauth or sign in with google
 export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -56,4 +59,13 @@ export async function signInWithGoogle() {
 
 export async function signOut() {
   await supabase.auth.signOut();
+}
+
+// sends the "reset your password" email.
+// the link brings the user to /reset-password
+export async function requestPasswordReset(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+     redirectTo: `${window.location.origin}/reset-password`,
+  });
+  return { error: error?.message ?? null };
 }
