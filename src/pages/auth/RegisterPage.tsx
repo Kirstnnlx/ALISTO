@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-
 import { signUpFarmer, signInWithGoogle } from "../../lib/services/auth";
+import { authErrors } from "../../lib/authErrors";
 
 import {
   AuthLayout,
@@ -23,15 +23,6 @@ import {
   infoClass,
 } from "../../components/auth/AuthStyles";
 
-function friendlyError(msg: string) {
-  const m = msg.toLowerCase();
-  if (m.includes("already registered")) return "May account na ang email na ito. Subukang mag-log in.";
-  if (m.includes("database error")) return "Hindi nagawa ang account. Maaaring gamit na ang numero ng cellphone.";
-  if (m.includes("password")) return "Masyadong mahina ang password. Gumamit ng hindi bababa sa 8 character.";
-  if (msg.startsWith("Invalid mobile")) return "Hindi tamang numero ng cellphone. Gamitin ang 09XX XXX XXXX.";
-  return "May naganap na error. Subukan muli.";
-}
-
 export default function RegisterPage() {
   const navigate = useNavigate();
 
@@ -48,6 +39,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
     setInfo("");
 
@@ -58,24 +50,31 @@ export default function RegisterPage() {
     if (!consent) return setError("Kailangan mong sumang-ayon sa Privacy Notice.");
 
     setLoading(true);
-    const res = await signUpFarmer({
-      fullName: fullName.trim(),
-      mobile,
-      email: email.trim(),
-      password,
-      barangay,
-      latitude: coords?.latitude ?? null,
-      longitude: coords?.longitude ?? null,
-    });
-    setLoading(false);
+    try {
+      const res = await signUpFarmer({
+        fullName: fullName.trim(),
+        mobile,
+        email: email.trim(),
+        password,
+        barangay,
+        latitude: coords?.latitude ?? null,
+        longitude: coords?.longitude ?? null,
+      });
+      setLoading(false);
 
-    if (res.error) {
-      console.error(res.error);
-      return setError(friendlyError(res.error));
+      if (res.error) {
+        console.error(res.error);
+        return setError(authErrors(res.error, "register"));
+      }
+
+      if (res.data?.session) navigate("/farmer/dashboard");
+      else setInfo("Naipadala na ang email. Tingnan ang iyong inbox para kumpirmahin ang account.");
+    } catch (err) {
+      console.error(err);
+      setError(authErrors(String(err), "register"));
+    } finally {
+      setLoading(false);
     }
-
-    if (res.data?.session) navigate("/farmer/dashboard");
-    else setInfo("Naipadala na ang email. Tingnan ang iyong inbox para kumpirmahin ang account.");
   }
 
   async function handleGoogle() {

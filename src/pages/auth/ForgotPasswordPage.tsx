@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { AuthLayout } from "../../components/auth";
 import { requestPasswordReset } from "../../lib/services/auth";
+import { authErrors } from "../../lib/authErrors";
 
 import {
   inputClass,
@@ -12,13 +13,6 @@ import {
   infoClass
 } from "../../components/auth/AuthStyles";
 
-function friendlyError(msg: string) {
-  const m = msg.toLowerCase();
-  if (m.includes("rate") || m.includes("seconds") || m.includes("too many"))
-    return "Maghintay sandali bago humiling ulit.";
-  return "Hindi naipadala ang email. Subukan muli.";
-}
-
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,23 +21,30 @@ export default function ForgotPasswordPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (loading) return;
 
     setError("");
     setSent(false);
 
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       return setError("Ilagay ang tamang email address.");
     }
 
     setLoading(true);
-    const res = await requestPasswordReset(email.trim());
-    setLoading(false);
+    try {
+      const res = await requestPasswordReset(email.trim());
 
-    if (res.error) {
-      console.error(res.error);
-      return setError(friendlyError(res.error));
+      if (res.error) {
+        console.error(res.error);
+        return setError(authErrors(res.error, "forgot"));
+      }
+      setSent(true);
+    } catch (err) {
+      console.error(err);
+      setError(authErrors(String(err), "forgot"));
+    } finally {
+      setLoading(false);
     }
-    setSent(true);
   }
 
   return (

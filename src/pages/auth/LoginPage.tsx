@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-
 import { signInWithEmail, signInWithGoogle } from "../../lib/services/auth";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
+import { authErrors } from "../../lib/authErrors";
 
 import {
   AuthLayout,
@@ -20,13 +20,8 @@ import {
   errorClass,
 } from "../../components/auth/AuthStyles";
 
-function friendlyError(msg: string) {
-  const m = msg.toLowerCase();
-  if (m.includes("invalid login")) return "Mali ang email o password.";
-  if (m.includes("not confirmed")) return "Kumpirmahin muna ang iyong email bago mag-log in.";
-  if (m.includes("rate") || m.includes("too many")) return "Masyadong maraming pagsubok. Maghintay sandali.";
-  return "Hindi makapag-log in. Subukan muli.";
-}
+const PROFILE_ERROR =
+  "Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -37,13 +32,18 @@ export default function LoginPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getMyProfile().then((p) => {
-      if (p) navigate(nextPathAfterLogin(p), { replace: true });
-    });
+    getMyProfile()
+      .then((p) => {
+        if (p) navigate(nextPathAfterLogin(p), { replace: true });
+      })
+      .catch(() => {
+        // not logged in or network isses: just show login form
+      });
   }, [navigate]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
 
     if (!email.trim() || !password) {
@@ -52,28 +52,42 @@ export default function LoginPage() {
 
     setLoading(true);
     const res = await signInWithEmail(email.trim(), password);
-
+    
     if (res.error) {
       console.error(res.error);
       setLoading(false);
-      return setError(friendlyError(res.error));
+      return setError(authErrors(res.error, "login"));
     }
 
     try {
       const profile = await getMyProfile();
+
+      if (!profile) {
+        setLoading(false);
+        return setError(PROFILE_ERROR);
+      }
+
       setLoading(false);
       navigate(nextPathAfterLogin(profile), { replace: true });
     } catch (err) {
       console.error(err);
       setLoading(false);
-      setError("Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.");
+      setError(PROFILE_ERROR);
     }
   }
 
   async function handleGoogle() {
+    if (loading) return;
     setError("");
+    setLoading(true);
+
     const r = await signInWithGoogle();
-    if (r.error) setError("Hindi makapag-sign in gamit ang Google. Subukan muli.");
+
+    if (r.error) {
+      console.error(r.error);
+      setLoading(false);
+      setError("Hindi makapag-sign in gamit ang Google. Subukan muli.");
+    }
   }
 
   return (

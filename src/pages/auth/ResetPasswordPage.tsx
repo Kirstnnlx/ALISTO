@@ -66,7 +66,7 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
-    
+
     const res = await updatePassword(password);
     if (res.error) {
       console.error(res.error);
