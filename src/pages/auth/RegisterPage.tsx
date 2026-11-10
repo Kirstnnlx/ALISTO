@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 
-import { signUpFarmer, signInWithGoogle } from "../../lib/auth";
+import { signUpFarmer, signInWithGoogle } from "../../lib/services/auth";
 
 import {
   AuthLayout,

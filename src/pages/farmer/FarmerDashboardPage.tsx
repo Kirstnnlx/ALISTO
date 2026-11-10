@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { signOut } from "../../lib/auth";
-import { getMyProfile } from "../../lib/profile";
+import { signOut } from "../../lib/services/auth";
+import { getMyProfile } from "../../lib/services/profile";
 
 export default function FarmerDashboardPage() {
   const navigate = useNavigate();

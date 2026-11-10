@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
-import { signInWithEmail, signInWithGoogle } from "../../lib/auth";
-import { getMyProfile, nextPathAfterLogin } from "../../lib/profile";
+import { signInWithEmail, signInWithGoogle } from "../../lib/services/auth";
+import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
 
 import {
   AuthLayout,

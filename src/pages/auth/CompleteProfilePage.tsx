@@ -9,9 +9,9 @@ import {
   getMyProfile,
   isProfileComplete,
   completeProfile,
-} from "../../lib/profile";
+} from "../../lib/services/profile";
 
-import { signOut } from "../../lib/auth";
+import { signOut } from "../../lib/services/auth";
 
 import {
   AuthLayout,

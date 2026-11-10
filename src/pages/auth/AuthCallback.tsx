@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
-import { getMyProfile, nextPathAfterLogin } from "../../lib/profile";
+import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
 
 export default function AuthCallback() {
   const navigate = useNavigate();
