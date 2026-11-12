@@ -1,48 +1,97 @@
-// initial, still empty
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { signOut } from "../../lib/services/auth";
+import FarmerNavigation from "../../components/farmer/FarmerNavigation";
+import FarmerDashboardCards from "../../components/farmer/FarmerDashboardCards";
+import FarmerReportAction from "../../components/farmer/FarmerReportAction";
+import FarmerAdvisoryPreview from "../../components/farmer/FarmerAdvisoryPreview";
+import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus";
+
 import { getMyProfile } from "../../lib/services/profile";
+
+type DashboardState = "loading" | "ready" | "error" | "empty";
 
 export default function FarmerDashboardPage() {
   const navigate = useNavigate();
 
   const [name, setName] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [barangay, setBarangay] = useState<string | null>(null);
+  const [dashboardState, setDashboardState] =
+    useState<DashboardState>("loading");
+  const [retryCount, setRetryCount] = useState(0);
+
+  const retryLoading = useCallback(() => {
+    setRetryCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
-    getMyProfile()
-      .then((p) => {
-        if (!p) {
+    let active = true;
+
+    async function loadProfile() {
+      setDashboardState("loading");
+
+      try {
+        const profile = await getMyProfile();
+
+        if (!active) return;
+
+        if (!profile) {
           navigate("/login", { replace: true });
           return;
         }
 
-        setName(p.full_name ?? p.full_name ?? "");
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [navigate]);
+        setName(profile.full_name ?? null);
+        setBarangay(profile.barangay ?? null);
 
-  async function handleSignOut() {
-    await signOut();
-    navigate("/login", { replace: true });
-  }
+        if (!profile.full_name?.trim()) {
+          setDashboardState("empty");
+        } else {
+          setDashboardState("ready");
+        }
+      } catch (error) {
+        if (!active) return;
 
-  if (loading) return <p className="p-6 text-sm text-[#493D50]">Loading...</p>;
+        console.error("Failed to load farmer profile:", error);
+        setDashboardState("error");
+      }
+    }
+
+    loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [navigate, retryCount]);
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold text-[#493D50]">Hello, {name}</h1>
+    <div className="min-h-screen bg-gray-50">
+      <FarmerNavigation />
 
-      <button
-        onClick={handleSignOut}
-        className="mt-4 rounded-full bg-red-400 px-4 py-2 text-sm text-white"
-      >
-        Sign out
-      </button>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {dashboardState === "loading" ? (
+          <FarmerDashboardStatus type="loading" />
+        ) : dashboardState === "error" ? (
+          <FarmerDashboardStatus type="error" onRetry={retryLoading} />
+        ) : dashboardState === "empty" ? (
+          <FarmerDashboardStatus type="empty" />
+        ) : (
+          <div>
+            <h1 className="text-2xl font-semibold text-[#493D50]">
+              Kumusta, {name}!
+            </h1>
+
+            <p className="mt-2 text-sm text-gray-600">
+              Narito ang pangkalahatang impormasyon tungkol sa iyong sakahan.
+            </p>
+
+            <FarmerDashboardCards barangay={barangay} />
+
+            <FarmerReportAction />
+
+            <FarmerAdvisoryPreview />
+          </div>
+        )}
+      </main>
     </div>
   );
 }
