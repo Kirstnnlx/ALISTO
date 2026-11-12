@@ -1,24 +1,59 @@
-
 import { Routes, Route } from "react-router-dom";
+
+// Authentication pages
 import RegisterPage from "./pages/auth/RegisterPage";
+import LoginPage from "./pages/auth/LoginPage";
 import CompleteProfilePage from "./pages/auth/CompleteProfilePage";
 import AuthCallback from "./pages/auth/AuthCallback";
-import LoginPage from "./pages/auth/LoginPage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+
+// Dashboard pages
 import FarmerDashboardPage from "./pages/farmer/FarmerDashboardPage";
+import OfficeDashboardPage from "./pages/office/OfficeDashboardPage";
+import ExpertDashboardPage from "./pages/expert/ExpertDashboardPage";
+
+// Route protection
+import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 export default function App() {
   return (
     <Routes>
+      {/* Public routes */}
       <Route path="/" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/complete-profile" element={<CompleteProfilePage />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/farmer/dashboard" element={<FarmerDashboardPage />} />
+
+      {/* Farmer-only routes */}
+      <Route element={<ProtectedRoute allowedRoles={["farmer"]} />}>
+        <Route
+          path="/complete-profile"
+          element={<CompleteProfilePage />}
+        />
+        <Route
+          path="/farmer/dashboard"
+          element={<FarmerDashboardPage />}
+        />
+      </Route>
+
+      {/* Office-only routes */}
+      <Route element={<ProtectedRoute allowedRoles={["office"]} />}>
+        <Route
+          path="/office/dashboard"
+          element={<OfficeDashboardPage />}
+        />
+      </Route>
+
+      {/* Expert-only routes */}
+      <Route element={<ProtectedRoute allowedRoles={["expert"]} />}>
+        <Route
+          path="/expert/dashboard"
+          element={<ExpertDashboardPage />}
+        />
+      </Route>
     </Routes>
   );
 }
