@@ -69,6 +69,25 @@ export async function completeProfile(input: {
 
 // where to go after registration
 // must implement later: farmer -> /dashboard, office -> /office, expert -> /expert
+
 export function nextPathAfterLogin(p: Profile | null) {
-  return isProfileComplete(p) ? "/farmer/dashboard" : "/complete-profile";
+  if (!p) {
+    return "/login";
+  }
+
+  switch (p.role) {
+    case "farmer":
+      return isProfileComplete(p)
+        ? "/farmer/dashboard"
+        : "/complete-profile";
+
+    case "office":
+      return "/office/dashboard";
+
+    case "expert":
+      return "/expert/dashboard";
+
+    default:
+      return "/login";
+  }
 }
