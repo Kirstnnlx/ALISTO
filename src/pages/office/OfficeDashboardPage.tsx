@@ -1,3 +1,4 @@
+
 import { useNavigate } from "react-router-dom";
 import { signOut } from "../../lib/services/auth";
 
@@ -20,6 +21,7 @@ export default function OfficeDashboardPage() {
       </p>
 
       <button
+        type="button"
         onClick={handleSignOut}
         className="mt-4 rounded-full bg-red-400 px-4 py-2 text-sm text-white"
       >
