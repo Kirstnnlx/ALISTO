@@ -1,36 +1,39 @@
-import { useState } from "react";
+import { forwardRef, useState, type InputHTMLAttributes } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { inputClass } from "./AuthStyles";
 
-type Props = {
-  id: string;
+interface PasswordInputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> {
   value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  autoComplete?: string;
-};
-
-export default function PasswordInput({ id, value, onChange, placeholder, autoComplete }: Props) {
-  const [show, setShow] = useState(false);
-  return (
-    <div className="relative">
-      <input
-        id={id}
-        type={show ? "text" : "password"}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={`${inputClass} pr-12`}
-      />
-      <button
-        type="button"
-        onClick={() => setShow(!show)}
-        aria-label={show ? "Itago ang password" : "Ipakita ang password"}
-        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#665B49]"
-      >
-        {show ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button>
-    </div>
-  );
+  onChange: (value: string) => void;
 }
+
+export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
+  function PasswordInput({ value, onChange, className = "", ...rest }, ref) {
+    const [visible, setVisible] = useState(false);
+
+    return (
+      <div className="relative">
+        <input
+          {...rest}
+          ref={ref}
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${inputClass} pr-24 ${className}`}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-pressed={visible}
+          aria-controls={rest.id}
+          className="absolute inset-y-0 right-0 rounded-r-xl px-4 text-xs font-semibold text-alisto-primary hover:underline"
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    );
+  }
+);
+
+export default PasswordInput;

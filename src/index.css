@@ -1,44 +1,42 @@
-
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lexend:wght@400;500;600;700;800&display=swap");
 
 @import "tailwindcss";
 
-/* ========================================
-   ALIS'TO Global Design System
-   ======================================== */
+@theme {
+  /* Typography */
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Lexend", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand palette */
+  --color-alisto-primary: #493d50;  /* normal */
+  --color-alisto-plum: #3a3040;     /* hover */
+  --color-alisto-terracotta: #a66f66;
+  --color-alisto-terracotta-dark: #8a4f46;
+  --color-alisto-earth: #665b49;
+  --color-alisto-olive: #a2a77b;
+  --color-alisto-green: #4a6a22;
+
+  /* Sunset / warm surfaces */
+  --color-alisto-cream: #fffbf3;
+  --color-alisto-sand: #e8cfa8;
+  --color-alisto-amber: #d99c65;
+
+  /* Neutrals */
+  --color-alisto-border: #e9e6e9;
+  --color-alisto-text: #302d32;
+  --color-alisto-muted: #68636b;
+
+  /* Status */
+  --color-alisto-danger: #b3261e;
+  --color-alisto-success: #2f6b3f;
+}
 
 :root {
-  /* Typography */
-  font-family:
-    "DM Sans",
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-
-  --font-display: "Lexend", sans-serif;
-  --font-body: "DM Sans", sans-serif;
-
-  /* ALIS'TO Color Palette */
-  --alisto-primary: #493d50;
-  --alisto-terracotta: #a66f66;
-  --alisto-earth: #665b49;
-  --alisto-olive: #a2a77b;
-
-  /* Backgrounds and Surfaces */
-  --alisto-background: #ffffff;
-  --alisto-surface: #ffffff;
-  --alisto-border: #e9e6e9;
-
-  /* Text Colors */
-  --alisto-text: #302d32;
-  --alisto-muted: #68636b;
-
-  /* Rendering */
-  color: var(--alisto-text);
-  background-color: var(--alisto-background);
+  font-family: var(--font-sans);
+  color: var(--color-alisto-text);
+  background-color: #ffffff;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -47,15 +45,11 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ========================================
-   Base Styles
-   ======================================== */
-
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background-color: var(--alisto-background);
+  background-color: #ffffff;
 }
 
 button,
@@ -63,6 +57,21 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+/* Autofill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px white inset;
+  -webkit-text-fill-color: #302D29;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
 }
 
 button {
@@ -77,11 +86,12 @@ button {
    ======================================== */
 
 :focus-visible {
-  outline: 3px solid var(--alisto-terracotta);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-alisto-terracotta);
+  /* outline-offset: 3px; */
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

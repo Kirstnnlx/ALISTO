@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CircleAlert } from "lucide-react";
 import { signInWithEmail, signInWithGoogle } from "../../lib/services/auth";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
-import { authErrors } from "../../lib/authErrors";
+import { authErrors, isInvalidCredentials } from "../../lib/authErrors";
 
 import {
   AuthLayout,
@@ -16,12 +16,46 @@ import {
   inputClass,
   labelClass,
   submitClass,
-  headerLinkClass,
   errorClass,
 } from "../../components/auth/AuthStyles";
 
-const PROFILE_ERROR =
-  "Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.";
+/* ---------- validation rules ---------- */
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 72;
+
+const PROFILE_ERROR = "Naka-log in ngunit hindi makuha ang profile. I-refresh ang page.";
+const GOOGLE_ERROR = "Hindi makapag-sign in gamit ang Google. Subukan muli.";
+
+interface FormErrors {
+  email?: string;
+  password?: string;
+  credentials?: string;
+  form?: string;
+}
+
+function validateLogin(
+  email: string,
+  password: string
+): Pick<FormErrors, "email" | "password"> {
+  const errors: Pick<FormErrors, "email" | "password"> = {};
+
+  if (!email) {
+    errors.email = "Ilagay ang iyong email.";
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = "Hindi tama ang format ng email. Halimbawa: juan@email.com";
+  }
+
+  if (!password) {
+    errors.password = "Ilagay ang iyong password.";
+  } else if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Hindi bababa sa ${MIN_PASSWORD_LENGTH} character ang password.`;
+  } else if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.password = `Hindi lalampas sa ${MAX_PASSWORD_LENGTH} character ang password.`;
+  }
+
+  return errors;
+}
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -29,7 +63,16 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // a wrong pair marks both fields, so each field is invalid if it has its own
+  // error OR the credentials error is set.
+  const emailInvalid = Boolean(errors.email || errors.credentials);
+  const passwordInvalid = Boolean(errors.password || errors.credentials);
+  const passwordMessage = errors.password ?? errors.credentials;
 
   useEffect(() => {
     getMyProfile()
@@ -37,56 +80,101 @@ export default function LoginPage() {
         if (p) navigate(nextPathAfterLogin(p), { replace: true });
       })
       .catch(() => {
-        // not logged in or network isses: just show login form
+        // Not logged in or network issue: just show the login form.
       });
   }, [navigate]);
+
+  function clearErrors(...keys: (keyof FormErrors)[]) {
+    setErrors((prev) => {
+      if (!keys.some((k) => prev[k])) return prev;
+      const next = { ...prev };
+      keys.forEach((k) => delete next[k]);
+      return next;
+    });
+  }
+
+  function handleEmailChange(value: string) {
+    setEmail(value);
+    clearErrors("email", "credentials");
+  }
+
+  function handlePasswordChange(value: string) {
+    setPassword(value);
+    clearErrors("password", "credentials");
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (loading) return;
-    setError("");
+    setErrors({});
 
-    if (!email.trim() || !password) {
-      return setError("Ilagay ang iyong email at password.");
+    const cleanEmail = email.trim();
+    const invalid = validateLogin(cleanEmail, password);
+
+    if (invalid.email || invalid.password) {
+      setErrors(invalid);
+      (invalid.email ? emailRef : passwordRef).current?.focus();
+      return;
     }
 
     setLoading(true);
-    const res = await signInWithEmail(email.trim(), password);
-    
-    if (res.error) {
-      console.error(res.error);
-      setLoading(false);
-      return setError(authErrors(res.error, "login"));
-    }
+    let signedIn = false;
 
     try {
+      const res = await signInWithEmail(cleanEmail, password);
+
+      if (res.error) {
+        console.error(res.error);
+
+        if (isInvalidCredentials(res.error)) {
+          setErrors({ credentials: authErrors(res.error, "login") });
+          passwordRef.current?.focus();
+          passwordRef.current?.select();
+        } else {
+          setErrors({ form: authErrors(res.error, "login") });
+        }
+        return;
+      }
+
+      signedIn = true;
       const profile = await getMyProfile();
 
       if (!profile) {
-        setLoading(false);
-        return setError(PROFILE_ERROR);
+        setErrors({ form: PROFILE_ERROR });
+        return;
       }
 
-      setLoading(false);
       navigate(nextPathAfterLogin(profile), { replace: true });
     } catch (err) {
       console.error(err);
+      setErrors({
+        form: signedIn ? PROFILE_ERROR : authErrors(String(err), "login"),
+      });
+    } finally {
       setLoading(false);
-      setError(PROFILE_ERROR);
     }
   }
 
   async function handleGoogle() {
     if (loading) return;
-    setError("");
+    setErrors({});
     setLoading(true);
 
-    const r = await signInWithGoogle();
+    let failed = false;
+    try {
+      const r = await signInWithGoogle();
+      if (r.error) {
+        console.error(r.error);
+        failed = true;
+      }
+    } catch (err) {
+      console.error(err);
+      failed = true;
+    }
 
-    if (r.error) {
-      console.error(r.error);
+    if (failed) {
+      setErrors({ form: GOOGLE_ERROR });
       setLoading(false);
-      setError("Hindi makapag-sign in gamit ang Google. Subukan muli.");
     }
   }
 
@@ -95,10 +183,15 @@ export default function LoginPage() {
       title="Mag-log In"
       subtitle="Maligayang pagbabalik sa ALIS'TO."
       onSubmit={handleSubmit}
-      headerRight={
+      footer={
         <>
-          <span className="hidden text-sm text-[#493D50] sm:block">Wala ka pang account?</span>
-          <Link to="/register" className={headerLinkClass}>Gumawa ng Account</Link>
+          Wala ka pang account?{" "}
+          <Link
+            to="/register"
+            className="font-semibold text-alisto-primary hover:underline"
+          >
+            Gumawa ng Account
+          </Link>
         </>
       }
     >
@@ -108,25 +201,76 @@ export default function LoginPage() {
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="email" className={labelClass}>Email</label>
-          <input id="email" type="email" autoComplete="email" value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="halimbawa@email.com" className={inputClass} />
-        </div>
-        <div>
-          <label htmlFor="password" className={labelClass}>Password</label>
-          <PasswordInput id="password" value={password} onChange={setPassword}
-            placeholder="Ilagay ang iyong password" autoComplete="current-password"
+          <label htmlFor="email" className={labelClass}>
+            Email
+          </label>
+          {/*
+            type="text" + inputMode="email" on purpose: type="email" makes the
+            browser run its own validation on submit and show a native bubble,
+            which blocks our onSubmit and our styled error. We validate
+            ourselves; inputMode keeps the email keyboard on phones.
+          */}
+          <input
+            ref={emailRef}
+            id="email"
+            type="text"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => handleEmailChange(e.target.value)}
+            placeholder="halimbawa@email.com"
+            aria-invalid={emailInvalid}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            className={inputClass}
           />
+          {errors.email && (
+            <p id="email-error" role="alert" className={errorClass}>
+              <CircleAlert size={15} aria-hidden="true" />
+              {errors.email}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="password" className={labelClass}>
+            Password
+          </label>
+          <PasswordInput
+            ref={passwordRef}
+            id="password"
+            value={password}
+            onChange={handlePasswordChange}
+            placeholder="Ilagay ang iyong password"
+            autoComplete="current-password"
+            aria-invalid={passwordInvalid}
+            aria-describedby={passwordMessage ? "password-error" : undefined}
+          />
+          {passwordMessage && (
+            <p id="password-error" role="alert" className={errorClass}>
+              <CircleAlert size={15} aria-hidden="true" />
+              {passwordMessage}
+            </p>
+          )}
           <div className="mt-2 text-right">
-            <Link to="/forgot-password" className="text-xs font-semibold text-[#493D50] underline">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-alisto-primary hover:underline"
+            >
               Nakalimutan ang password?
             </Link>
           </div>
         </div>
       </div>
 
-      {error && <p role="alert" className={`mt-4 ${errorClass}`}>{error}</p>}
+      {errors.form && (
+        <p role="alert" className={errorClass}>
+          <CircleAlert size={15} aria-hidden="true" />
+          {errors.form}
+        </p>
+      )}
 
       <button type="submit" disabled={loading} className={`mt-5 ${submitClass}`}>
         {loading ? "Nagla-log in..." : "Mag-log In"}

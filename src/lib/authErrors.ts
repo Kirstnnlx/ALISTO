@@ -1,16 +1,17 @@
-// feel free to change the error texts
-
 export type AuthContext = "login" | "register" | "forgot" | "reset";
 
 const isRateLimit = (m: string) =>
   m.includes("rate limit") || m.includes("too many") || m.includes("seconds");
+
+export const isInvalidCredentials = (msg: string) =>
+  msg.toLowerCase().includes("invalid login");
 
 export function authErrors(msg: string, context: AuthContext): string {
   const m = msg.toLowerCase();
 
   switch (context) {
     case "login":
-      if (m.includes("invalid login")) {
+      if (isInvalidCredentials(msg)) {
         return "Mali ang email o password.";
       }
 
@@ -20,6 +21,10 @@ export function authErrors(msg: string, context: AuthContext): string {
 
       if (isRateLimit(m)) {
         return "Masyadong maraming pagsubok. Maghintay sandali.";
+      }
+
+      if (m.includes("network") || m.includes("fetch")) {
+        return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
       return "Hindi makapag-log in. Subukan muli.";
@@ -66,6 +71,7 @@ export function authErrors(msg: string, context: AuthContext): string {
       if (m.includes("session")) {
         return "Nag-expire na ang link. Humiling ng bago.";
       }
+
       return "Hindi napalitan ang password. Subukan muli.";
   }
 }

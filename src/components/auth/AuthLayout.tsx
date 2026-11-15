@@ -4,12 +4,12 @@ import { Sprout } from "lucide-react";
 type Props = {
   title: string;
   subtitle: string;
-  headerRight?: ReactNode;
   onSubmit: (e: FormEvent) => void;
   children: ReactNode;
+  footer?: ReactNode;
 };
 
-export default function AuthLayout({ title, subtitle, headerRight, onSubmit, children }: Props) {
+export default function AuthLayout({ title, subtitle, onSubmit, children, footer, }: Props) {
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#E3DAD8] text-[#302D29]">
       <div
@@ -25,17 +25,21 @@ export default function AuthLayout({ title, subtitle, headerRight, onSubmit, chi
         }}
       />
 
-      <header className="relative z-10 flex items-center justify-between px-6 py-6 md:px-12 lg:px-16">
+      <header className="relative z-10 px-6 py-6 md:px-12 lg:px-16">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#493D50] text-[#F4F2EA] shadow-md">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-alisto-primary text-[#F4F2EA] shadow-md">
             <Sprout size={25} />
           </div>
+
           <div>
-            <div className="text-2xl font-bold tracking-[0.12em] text-[#493D50]">ALIS&apos;TO</div>
-            <p className="text-[11px] tracking-wide text-[#665B49]">Kaagapay ng mga magsasakang Pilipino</p>
+            <div className="text-2xl font-bold tracking-[0.12em] text-alisto-primary font-display">
+              ALIS&apos;TO
+            </div>
+            <p className="text-[11px] tracking-wide text-alisto-earth">
+              Kaagapay ng mga magsasakang Pilipino
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">{headerRight}</div>
       </header>
 
       <main className="relative z-10 flex min-h-[calc(100vh-100px)] items-center justify-center px-4 py-6 sm:px-6">
@@ -45,13 +49,19 @@ export default function AuthLayout({ title, subtitle, headerRight, onSubmit, chi
           className="w-full max-w-140 rounded-[28px] border border-white/80 bg-[#FAF9F5] px-6 py-8 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:px-10"
         >
           <div className="mb-5 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAE2DE] text-[#493D50]">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAE2DE] text-alisto-primary">
               <Sprout size={26} strokeWidth={1.7} />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#493D50] sm:text-[28px]">{title}</h1>
-            <p className="mt-1.5 text-sm text-[#665B49]">{subtitle}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-alisto-primary sm:text-[28px]">{title}</h1>
+            <p className="mt-1.5 text-sm text-alisto-earth">{subtitle}</p>
           </div>
           {children}
+
+          {footer && (
+            <div className="mt-5 text-center text-sm text-alisto-earth">
+              {footer}
+            </div>
+          )}
         </form>
       </main>
     </div>
