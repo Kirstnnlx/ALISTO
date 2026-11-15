@@ -4,6 +4,7 @@ import { ArrowRight, CircleAlert } from "lucide-react";
 import { signInWithEmail, signInWithGoogle } from "../../lib/services/auth";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
 import { authErrors, isInvalidCredentials } from "../../lib/authErrors";
+import { validateLogin } from "../../lib/validation/authValidation";
 
 import {
   AuthLayout,
@@ -19,12 +20,7 @@ import {
   errorClass,
 } from "../../components/auth/AuthStyles";
 
-/* ---------- validation rules ---------- */
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_LENGTH = 72;
-
-const PROFILE_ERROR = "Naka-log in ngunit hindi makuha ang profile. I-refresh ang page.";
+const PROFILE_ERROR = "Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.";
 const GOOGLE_ERROR = "Hindi makapag-sign in gamit ang Google. Subukan muli.";
 
 interface FormErrors {
@@ -32,29 +28,6 @@ interface FormErrors {
   password?: string;
   credentials?: string;
   form?: string;
-}
-
-function validateLogin(
-  email: string,
-  password: string
-): Pick<FormErrors, "email" | "password"> {
-  const errors: Pick<FormErrors, "email" | "password"> = {};
-
-  if (!email) {
-    errors.email = "Ilagay ang iyong email.";
-  } else if (!EMAIL_PATTERN.test(email)) {
-    errors.email = "Hindi tama ang format ng email. Halimbawa: juan@email.com";
-  }
-
-  if (!password) {
-    errors.password = "Ilagay ang iyong password.";
-  } else if (password.length < MIN_PASSWORD_LENGTH) {
-    errors.password = `Hindi bababa sa ${MIN_PASSWORD_LENGTH} character ang password.`;
-  } else if (password.length > MAX_PASSWORD_LENGTH) {
-    errors.password = `Hindi lalampas sa ${MAX_PASSWORD_LENGTH} character ang password.`;
-  }
-
-  return errors;
 }
 
 export default function LoginPage() {
