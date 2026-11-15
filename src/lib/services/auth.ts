@@ -1,14 +1,6 @@
 import { supabase } from '../supabase'
 
-export type SignUpInput = {
-  fullName: string;
-  mobile: string;
-  email: string;
-  password: string;
-  barangay: string;
-  latitude?: number | null;
-  longitude?: number | null;
-};
+export type SignUpInput = { fullName: string; email: string; password: string };
 
 // "0917 123 4567" or "+63 917 123 4567" -> "09171234567"
 export function normalizeMobile(input: string) {
@@ -18,25 +10,13 @@ export function normalizeMobile(input: string) {
 }
 
 // registeration/sign up for farmers
-export async function signUpFarmer(userData: SignUpInput) {
-  const mobile = normalizeMobile(userData.mobile);
-  if (!/^09\d{9}$/.test(mobile)) {
-    return { data: null, error: "Invalid mobile number. Use 09XX XXX XXXX." };
-  }
-
+export async function signUpFarmer(v: SignUpInput) {
   const { data, error } = await supabase.auth.signUp({
-    email: userData.email,
-    password: userData.password,
+    email: v.email,
+    password: v.password,
     options: {
       emailRedirectTo: `${window.location.origin}/auth/callback`,
-      // read by the handle_new_user() trigger to build the profile row
-      data: {
-        full_name: userData.fullName,
-        mobile_number: mobile,
-        barangay: userData.barangay,
-        latitude: userData.latitude ?? null,
-        longitude: userData.longitude ?? null,
-      },
+      data: { full_name: v.fullName }, // read by the handle_new_user() trigger
     },
   });
   return { data, error: error?.message ?? null };
@@ -65,7 +45,7 @@ export async function signOut() {
 // the link brings the user to /reset-password
 export async function requestPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-     redirectTo: `${window.location.origin}/reset-password`,
+    redirectTo: `${window.location.origin}/reset-password`,
   });
   return { error: error?.message ?? null };
 }
@@ -73,6 +53,6 @@ export async function requestPasswordReset(email: string) {
 // temporary recovery session
 // update password in /reset-password
 export async function updatePassword(newPassword: string) {
-  const { error } = await supabase.auth.updateUser({ password: newPassword});
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
   return { error: error?.message ?? null };
 }

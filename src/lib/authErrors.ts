@@ -3,8 +3,23 @@ export type AuthContext = "login" | "register" | "forgot" | "reset";
 const isRateLimit = (m: string) =>
   m.includes("rate limit") || m.includes("too many") || m.includes("seconds");
 
+/**
+  true when Supabase says the email/password pair is wrong. pages use this to 
+  mark both fields red, since Supabase intentionally doesn't say which one.
+ */
 export const isInvalidCredentials = (msg: string) =>
   msg.toLowerCase().includes("invalid login");
+
+export type RegisterErrorField = "email" | "password" | "form";
+
+export function registerErrorField(msg: string): RegisterErrorField {
+  const m = msg.toLowerCase();
+
+  if (m.includes("already registered")) return "email";
+  if (isRateLimit(m)) return "form";
+  if (m.includes("password")) return "password";
+  return "form";
+}
 
 export function authErrors(msg: string, context: AuthContext): string {
   const m = msg.toLowerCase();
@@ -35,7 +50,7 @@ export function authErrors(msg: string, context: AuthContext): string {
       }
 
       if (m.includes("database error")) {
-        return "Hindi nagawa ang account. Maaaring gamit na ang numero ng cellphone.";
+        return "Hindi nagawa ang account. Subukan muli.";
       }
 
       if (msg.startsWith("Invalid mobile")) {
@@ -48,6 +63,10 @@ export function authErrors(msg: string, context: AuthContext): string {
 
       if (m.includes("password")) {
         return "Masyadong mahina ang password. Gumamit ng hindi bababa sa 8 character.";
+      }
+
+      if (m.includes("network") || m.includes("fetch")) {
+        return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
       return "May naganap na error. Subukan muli.";
