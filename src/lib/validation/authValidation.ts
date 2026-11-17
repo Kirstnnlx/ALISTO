@@ -1,3 +1,5 @@
+// client-side validation rules, shared by Login, Register and Reset Password
+
 export const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -18,30 +20,29 @@ export interface RegisterErrors {
   consent?: string;
 }
 
+export interface ResetErrors {
+  password?: string;
+  confirm?: string;
+}
+
+// ---------- single-field rules ---------- 
+
 export function validateEmail(email: string): string | undefined {
   if (!email) return "Ilagay ang iyong email.";
-  if (!EMAIL_PATTERN.test(email)) return "Hindi tama ang format ng email. Halimbawa: juan@email.com";
+  if (!EMAIL_PATTERN.test(email)) {
+    return "Hindi tama ang format ng email. Halimbawa: juan@email.com";
+  }
+  return undefined;
 }
 
 export function validatePasswordForLogin(password: string): string | undefined {
   if (!password) return "Ilagay ang iyong password.";
-}
-
-export function validatePasswordForRegister(
-  password: string
-): string | undefined {
-  if (!password) {
-    return "Gumawa ng password.";
-  }
-
   if (password.length < MIN_PASSWORD_LENGTH) {
     return `Hindi bababa sa ${MIN_PASSWORD_LENGTH} character ang password.`;
   }
-
   if (password.length > MAX_PASSWORD_LENGTH) {
     return `Hindi lalampas sa ${MAX_PASSWORD_LENGTH} character ang password.`;
   }
-
   return undefined;
 }
 
@@ -53,6 +54,15 @@ export function validateNewPassword(password: string): string | undefined {
   if (password.length > MAX_PASSWORD_LENGTH) {
     return `Hindi lalampas sa ${MAX_PASSWORD_LENGTH} character ang password.`;
   }
+  return undefined;
+}
+
+export function validateConfirmPassword(
+  password: string,
+  confirm: string
+): string | undefined {
+  if (!confirm) return "Ulitin ang iyong bagong password.";
+  if (password !== confirm) return "Hindi magkapareho ang dalawang password.";
   return undefined;
 }
 
@@ -69,10 +79,13 @@ export function validateConsent(consent: boolean): string | undefined {
   return consent ? undefined : "Kailangan mong sumang-ayon sa Privacy Notice.";
 }
 
-// ----- whole page rules -----
+// ---------- whole-form rules ---------- 
 
 export function validateLogin(email: string, password: string): FieldErrors {
-  return { email: validateEmail(email), password: validatePasswordForLogin(password) };
+  return {
+    email: validateEmail(email),
+    password: validatePasswordForLogin(password),
+  };
 }
 
 export function validateRegister(input: {
@@ -86,5 +99,15 @@ export function validateRegister(input: {
     email: validateEmail(input.email),
     password: validateNewPassword(input.password),
     consent: validateConsent(input.consent),
+  };
+}
+
+export function validateReset(input: {
+  password: string;
+  confirm: string;
+}): ResetErrors {
+  return {
+    password: validateNewPassword(input.password),
+    confirm: validateConfirmPassword(input.password, input.confirm),
   };
 }

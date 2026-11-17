@@ -3,10 +3,23 @@ export type AuthContext = "login" | "register" | "forgot" | "reset";
 const isRateLimit = (m: string) =>
   m.includes("rate limit") || m.includes("too many") || m.includes("seconds");
 
-/**
-  true when Supabase says the email/password pair is wrong. pages use this to 
-  mark both fields red, since Supabase intentionally doesn't say which one.
- */
+const isNetworkError = (m: string) =>
+  m.includes("network") || m.includes("fetch");
+
+// true when Supabase says too many requests. takes the raw error message
+export const isRateLimitError = (msg: string) => isRateLimit(msg.toLowerCase());
+
+/*
+  supabase's built-in mailer has a project-wide hourly cap on emails
+  ("email rate limit exceeded"), separate from the per-address 60 s limit.
+*/
+const isEmailQuota = (m: string) => m.includes("email rate limit");
+
+export function getRetryAfterSeconds(msg: string): number | null {
+  const match = /after (\d+) seconds?/i.exec(msg);
+  return match ? Number(match[1]) : null;
+}
+
 export const isInvalidCredentials = (msg: string) =>
   msg.toLowerCase().includes("invalid login");
 
@@ -18,6 +31,26 @@ export function registerErrorField(msg: string): RegisterErrorField {
   if (m.includes("already registered")) return "email";
   if (isRateLimit(m)) return "form";
   if (m.includes("password")) return "password";
+  return "form";
+}
+
+
+/*
+  where a reset-password server error belongs:
+  - "expired"  the link/session is gone, so show the invalid-link screen
+  - "password" the new password was rejected, so show it under that field
+  - "form"     anything else
+ */
+export type ResetErrorTarget = "password" | "expired" | "form";
+
+export function resetErrorTarget(msg: string): ResetErrorTarget {
+  const m = msg.toLowerCase();
+
+  if (m.includes("session")) return "expired";
+  if (isRateLimit(m)) return "form";
+  if (m.includes("password") || m.includes("different") || m.includes("weak")) {
+    return "password";
+  }
   return "form";
 }
 
@@ -38,7 +71,7 @@ export function authErrors(msg: string, context: AuthContext): string {
         return "Masyadong maraming pagsubok. Maghintay sandali.";
       }
 
-      if (m.includes("network") || m.includes("fetch")) {
+      if (isNetworkError(m)) {
         return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
@@ -65,15 +98,23 @@ export function authErrors(msg: string, context: AuthContext): string {
         return "Masyadong mahina ang password. Gumamit ng hindi bababa sa 8 character.";
       }
 
-      if (m.includes("network") || m.includes("fetch")) {
+      if (isNetworkError(m)) {
         return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
       return "May naganap na error. Subukan muli.";
 
     case "forgot":
+      if (isEmailQuota(m)) {
+        return "Naabot na ang limit ng pagpapadala ng email sa ngayon. Subukan muli mamaya.";
+      }
+
       if (isRateLimit(m)) {
         return "Maghintay sandali bago humiling ulit.";
+      }
+
+      if (isNetworkError(m)) {
+        return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
       return "Hindi naipadala ang email. Subukan muli.";
@@ -89,6 +130,14 @@ export function authErrors(msg: string, context: AuthContext): string {
 
       if (m.includes("session")) {
         return "Nag-expire na ang link. Humiling ng bago.";
+      }
+
+      if (isRateLimit(m)) {
+        return "Masyadong maraming pagsubok. Maghintay sandali.";
+      }
+
+      if (isNetworkError(m)) {
+        return "Walang koneksyon. Tingnan ang iyong internet at subukan muli.";
       }
 
       return "Hindi napalitan ang password. Subukan muli.";
