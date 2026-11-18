@@ -19,8 +19,8 @@ export function isProfileComplete(
   return !!p?.mobile_number && !!p?.barangay;
 }
 
-// returns TRUE only when the farmer has filled in their profile data and
-// has completed all four onboarding steps (flag set at the end of Step 4)
+// returns true only when the farmer has filled in their profile data and
+// has completed all four onboarding steps (flag set at the end of step 4)
 export function isOnboardingComplete(p: Profile | null): boolean {
   return !!p && isProfileComplete(p) && p.onboarding_completed;
 }
@@ -35,7 +35,7 @@ export async function getMyProfile(): Promise<Profile | null> {
   return (data as Profile) ?? null;
 }
 
-// saves full farmer profile data during Onboarding Step 2
+// saves full farmer profile data during onboarding step 2
 export async function saveOnboardingProfile(input: {
   mobile: string;
   barangay: string;
@@ -81,6 +81,26 @@ export async function saveOnboardingProfile(input: {
       return { error: "Gamit na ng ibang account ang numerong ito." };
     }
     return { error: "Hindi na-save ang impormasyon sa sakahan. Subukan muli." };
+  }
+
+  return { error: null };
+}
+
+// mark onboarding as completed for current farmer
+export async function completeOnboarding(): Promise<{ error: string | null }> {
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Hindi ka naka-log in." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ onboarding_completed: true })
+    .eq("id", user.id);
+
+  if (error) {
+    return { error: "Hindi nakumpleto ang onboarding. Subukan muli." };
   }
 
   return { error: null };

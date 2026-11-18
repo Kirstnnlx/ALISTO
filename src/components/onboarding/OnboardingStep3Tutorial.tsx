@@ -11,7 +11,6 @@ import {
   FilePlus2,
   House,
   Leaf,
-  Sparkles,
   TriangleAlert,
   UserRound,
 } from "lucide-react";
