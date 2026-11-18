@@ -4,6 +4,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import {
   getMyProfile,
+  isOnboardingComplete,
   nextPathAfterLogin,
   type Profile,
 } from "../../lib/services/profile";
@@ -113,20 +114,30 @@ export default function ProtectedRoute({
     return <Navigate to={nextPathAfterLogin(profile)} replace />;
   }
 
-    const isIncompleteFarmer =
-        profile.role === "farmer" &&
-        (!profile.mobile_number || !profile.barangay);
+  const needsOnboarding =
+    profile.role === "farmer" && !isOnboardingComplete(profile);
 
-    const isOnCompleteProfile =
-        window.location.pathname === "/complete-profile";
+  // paths where an incomplete farmer is allowed to stay
+  // /onboarding  – the new onboarding flow (primary path)
+  // /complete-profile – legacy fallback; preserved to avoid breaking
+  //                     any existing flows for returning users
+  const isAllowedIncompletePath =
+    window.location.pathname === "/onboarding" ||
+    window.location.pathname === "/complete-profile";
 
-    if (isIncompleteFarmer && !isOnCompleteProfile) {
-        return <Navigate to="/complete-profile" replace />;
-    }
+  // redirect incomplete farmer away from any other protected page
+  if (needsOnboarding && !isAllowedIncompletePath) {
+    return <Navigate to="/onboarding" replace />;
+  }
 
-    if (!isIncompleteFarmer && isOnCompleteProfile) {
-        return <Navigate to="/farmer/dashboard" replace />;
-    }
+  // redirect a fully onboarded farmer away from new onboarding flow
+  if (!needsOnboarding && window.location.pathname === "/onboarding") {
+    return <Navigate to="/farmer/dashboard" replace />;
+  }
+
+  if (!needsOnboarding && window.location.pathname === "/complete-profile") {
+    return <Navigate to="/farmer/dashboard" replace />;
+  }
 
   return <Outlet />;
 }

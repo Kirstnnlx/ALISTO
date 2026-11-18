@@ -9,12 +9,20 @@ export type Profile = {
   latitude: number | null;
   longitude: number | null;
   role: string;
+  crops: string[];
+  onboarding_completed: boolean;
 };
 
 export function isProfileComplete(
   p: { mobile_number: string | null; barangay: string | null } | null
 ) {
   return !!p?.mobile_number && !!p?.barangay;
+}
+
+// returns TRUE only when the farmer has filled in their profile data and
+// has completed all four onboarding steps (flag set at the end of Step 4)
+export function isOnboardingComplete(p: Profile | null): boolean {
+  return !!p && isProfileComplete(p) && p.onboarding_completed;
 }
 
 export async function getMyProfile(): Promise<Profile | null> {
@@ -38,7 +46,7 @@ export async function completeProfile(input: {
   if (!/^09\d{9}$/.test(mobile)) {
     return { error: "Hindi tamang numero ng cellphone. Gamitin ang 09XX XXX XXXX." };
   }
-  
+
   if (!input.barangay) {
     return { error: "Pumili ng barangay." };
   }
@@ -67,9 +75,7 @@ export async function completeProfile(input: {
   return { error: null };
 }
 
-// where to go after registration
-// must implement later: farmer -> /dashboard, office -> /office, expert -> /expert
-
+// where to go after registration/login
 export function nextPathAfterLogin(p: Profile | null) {
   if (!p) {
     return "/login";
@@ -77,9 +83,10 @@ export function nextPathAfterLogin(p: Profile | null) {
 
   switch (p.role) {
     case "farmer":
-      return isProfileComplete(p)
+      // farmer must complete the full onboarding flow before reaching the dashboard.
+      return isOnboardingComplete(p)
         ? "/farmer/dashboard"
-        : "/complete-profile";
+        : "/onboarding";
 
     case "office":
       return "/office/dashboard";

@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .env
+
+# Supabase local temporary files
+supabase/.temp/
