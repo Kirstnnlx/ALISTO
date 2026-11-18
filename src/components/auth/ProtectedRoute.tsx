@@ -70,14 +70,21 @@ export default function ProtectedRoute({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
 
-      if (!session) {
+      if (event === "SIGNED_OUT" || !session) {
         setAuthState({ status: "unauthenticated" });
-      } else {
-        setAuthState({ status: "loading" });
+      } else if (event === "SIGNED_IN") {
+        // only run full verification on initial sign-in, not on routine tab-switching or TOKEN_REFRESHED
         void checkAccess();
+      } else if (event === "USER_UPDATED") {
+        // silently refresh profile in the background without resetting the page to "loading"
+        void getMyProfile().then((refreshedProfile) => {
+          if (active && refreshedProfile) {
+            setAuthState({ status: "authenticated", profile: refreshedProfile });
+          }
+        });
       }
     });
 

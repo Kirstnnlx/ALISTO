@@ -20,7 +20,7 @@ export default function OnboardingLayout({
   children,
 }: OnboardingLayoutProps) {
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#E3DAD8] text-[#302D29]">
+    <div className="relative min-h-screen overflow-x-hidden bg-alisto-bg text-alisto-text">
       {/* background ambient gradient */}
       <div
         aria-hidden="true"
@@ -61,7 +61,7 @@ export default function OnboardingLayout({
         </div>
       </header>
 
-      {/* numbered Circular stepper pogress bar */}
+      {/* numbered circular stepper pogress bar */}
       <div
         role="navigation"
         aria-label="Onboarding Steps"
@@ -79,7 +79,7 @@ export default function OnboardingLayout({
                   {idx > 0 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-1/2 left-0 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step <= currentStep ? "bg-alisto-success" : "bg-[#D5C9B8]/70"
+                      className={`absolute top-5 right-1/2 left-0 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step <= currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
                         }`}
                     />
                   )}
@@ -88,7 +88,7 @@ export default function OnboardingLayout({
                   {idx < TOTAL_STEPS - 1 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-0 left-1/2 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step < currentStep ? "bg-alisto-success" : "bg-[#D5C9B8]/70"
+                      className={`absolute top-5 right-0 left-1/2 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step < currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
                         }`}
                     />
                   )}
@@ -100,7 +100,7 @@ export default function OnboardingLayout({
                       ? "bg-alisto-success text-white shadow-md shadow-alisto-success/25"
                       : isCurrent
                         ? "scale-105 bg-alisto-primary text-white shadow-lg shadow-alisto-primary/30 ring-4 ring-alisto-primary/20"
-                        : "border-2 border-[#D5C9B8] bg-white text-alisto-muted"
+                        : "border-2 border-alisto-stepper-line bg-white text-alisto-muted"
                       }`}
                   >
                     {isCompleted ? (
