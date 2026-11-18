@@ -75,6 +75,57 @@ export async function completeProfile(input: {
   return { error: null };
 }
 
+// saves full farmer profile data during Onboarding Step 2
+export async function saveOnboardingProfile(input: {
+  mobile: string;
+  barangay: string;
+  latitude: number | null;
+  longitude: number | null;
+  crops: string[];
+}) {
+  const mobile = normalizeMobile(input.mobile);
+
+  if (!/^09\d{9}$/.test(mobile)) {
+    return { error: "Hindi tamang numero ng cellphone. Gamitin ang format na 09XX XXX XXXX." };
+  }
+
+  if (!input.barangay) {
+    return { error: "Pumili ng barangay." };
+  }
+
+  if (input.latitude == null || input.longitude == null) {
+    return { error: "Kailangan ilagay ang lokasyon ng sakahan (gamit ang GPS o i-pin sa mapa)." };
+  }
+
+  if (!input.crops || input.crops.length === 0) {
+    return { error: "Pumili ng kahit isang uri ng pananim na iyong itinatanim." };
+  }
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Hindi ka naka-log in." };
+  }
+
+  const update = {
+    mobile_number: mobile,
+    barangay: input.barangay,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    crops: input.crops,
+  };
+
+  const { error } = await supabase.from("profiles").update(update).eq("id", user.id);
+  if (error) {
+    if (error.code === "23505") {
+      return { error: "Gamit na ng ibang account ang numerong ito." };
+    }
+    return { error: "Hindi na-save ang impormasyon sa sakahan. Subukan muli." };
+  }
+
+  return { error: null };
+}
+
 // where to go after registration/login
 export function nextPathAfterLogin(p: Profile | null) {
   if (!p) {
