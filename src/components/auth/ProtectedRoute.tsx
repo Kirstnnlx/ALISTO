@@ -117,25 +117,15 @@ export default function ProtectedRoute({
   const needsOnboarding =
     profile.role === "farmer" && !isOnboardingComplete(profile);
 
-  // paths where an incomplete farmer is allowed to stay
-  // /onboarding  – the new onboarding flow (primary path)
-  // /complete-profile – legacy fallback; preserved to avoid breaking
-  //                     any existing flows for returning users
-  const isAllowedIncompletePath =
-    window.location.pathname === "/onboarding" ||
-    window.location.pathname === "/complete-profile";
+  const isOnOnboarding = window.location.pathname === "/onboarding";
 
-  // redirect incomplete farmer away from any other protected page
-  if (needsOnboarding && !isAllowedIncompletePath) {
+  // redirect incomplete farmer away from dashboard or other protected pages to /onboarding
+  if (needsOnboarding && !isOnOnboarding) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  // redirect a fully onboarded farmer away from new onboarding flow
-  if (!needsOnboarding && window.location.pathname === "/onboarding") {
-    return <Navigate to="/farmer/dashboard" replace />;
-  }
-
-  if (!needsOnboarding && window.location.pathname === "/complete-profile") {
+  // redirect a fully onboarded farmer away from /onboarding to /farmer/dashboard
+  if (!needsOnboarding && isOnOnboarding) {
     return <Navigate to="/farmer/dashboard" replace />;
   }
 

@@ -1,18 +1,19 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
 // Authentication pages
 import RegisterPage from "./pages/auth/RegisterPage";
 import LoginPage from "./pages/auth/LoginPage";
-import CompleteProfilePage from "./pages/auth/CompleteProfilePage";
 import AuthCallback from "./pages/auth/AuthCallback";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+
+// Onboarding page
+import OnboardingPage from "./pages/farmer/OnboardingPage";
 
 // Dashboard pages
 import FarmerDashboardPage from "./pages/farmer/FarmerDashboardPage";
 import OfficeDashboardPage from "./pages/office/OfficeDashboardPage";
 import ExpertDashboardPage from "./pages/expert/ExpertDashboardPage";
-import OnboardingPage from "./pages/farmer/OnboardingPage";
 
 // Route protection
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -34,9 +35,10 @@ export default function App() {
           path="/onboarding"
           element={<OnboardingPage />}
         />
+        {/* /complete-profile redirects to /onboarding since profile completion is now Step 2 */}
         <Route
           path="/complete-profile"
-          element={<CompleteProfilePage />}
+          element={<Navigate to="/onboarding" replace />}
         />
         <Route
           path="/farmer/dashboard"
