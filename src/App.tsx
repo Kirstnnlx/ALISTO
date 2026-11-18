@@ -12,6 +12,7 @@ import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 import FarmerDashboardPage from "./pages/farmer/FarmerDashboardPage";
 import OfficeDashboardPage from "./pages/office/OfficeDashboardPage";
 import ExpertDashboardPage from "./pages/expert/ExpertDashboardPage";
+import OnboardingPage from "./pages/farmer/OnboardingPage";
 
 // Route protection
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -29,6 +30,10 @@ export default function App() {
 
       {/* Farmer-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["farmer"]} />}>
+        <Route
+          path="/onboarding"
+          element={<OnboardingPage />}
+        />
         <Route
           path="/complete-profile"
           element={<CompleteProfilePage />}
