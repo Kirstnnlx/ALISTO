@@ -53,11 +53,6 @@ export default function OnboardingLayout({
             </div>
           </div>
 
-          <div className="text-right">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-alisto-primary shadow-xs backdrop-blur-xs">
-              Hakbang <strong className="font-bold">{currentStep}</strong> ng {TOTAL_STEPS}
-            </span>
-          </div>
         </div>
       </header>
 
