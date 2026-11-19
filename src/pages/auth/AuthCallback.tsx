@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
+import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
 
 export default function AuthCallback() {
   const navigate = useNavigate();
@@ -30,5 +31,5 @@ export default function AuthCallback() {
     })();
   }, [hasSession, navigate]);
 
-  return <div style={{ padding: 32 }}>Sandali lang...</div>;
+  return <AuthLoadingScreen message="Sandali lang, inaayos na ang iyong account..." />;
 }
