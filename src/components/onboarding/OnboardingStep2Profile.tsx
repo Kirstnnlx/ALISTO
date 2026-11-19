@@ -403,7 +403,7 @@ export default function OnboardingStep2Profile({
           <button
             type="submit"
             disabled={loading}
-            className={`w-full sm:w-auto sm:min-w-[220px] ${submitClass} shadow-md`}
+            className={`w-full sm:w-auto sm:min-w-55 ${submitClass} shadow-md`}
           >
             <span>
               {loading ? "Sine-save..." : "I-save at Magpatuloy"}

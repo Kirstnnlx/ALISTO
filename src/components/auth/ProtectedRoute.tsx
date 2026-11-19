@@ -98,7 +98,7 @@ export default function ProtectedRoute({
   // think of a better design for this one
   if (authState.status === "loading") {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#E3DAD8] text-[#302D29]">
+      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-alisto-bg text-[#302D29]">
         <div
           aria-hidden="true"
           className="fixed inset-0"

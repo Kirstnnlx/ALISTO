@@ -2,11 +2,9 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Loader2,
   MapPin,
   ShieldCheck,
-  Sparkles,
   Sprout,
 } from "lucide-react";
 import { submitClass } from "../auth/AuthStyles";
@@ -49,7 +47,7 @@ export default function OnboardingStep4Ready({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-white/80 bg-alisto-surface p-4 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:rounded-[28px] sm:p-6 md:p-8 lg:p-10">
+    <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-alisto-surface p-4 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:rounded-[28px] sm:p-6 md:p-8 lg:p-10">
       {/* top grid: celebration message and maya mascot */}
       <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 md:gap-8 lg:gap-10">
         {/* left column: readiness headline and farm summary */}
@@ -118,7 +116,7 @@ export default function OnboardingStep4Ready({
         <div className="flex flex-col items-center justify-center md:col-span-5">
           <div className="relative flex flex-col items-center">
             {/* maya speech bubble */}
-            <div className="relative mb-3 max-w-[280px] rounded-[22px] border border-alisto-bubble-border bg-alisto-bubble-bg px-4 py-3 text-center shadow-[0_8px_25px_rgba(73,61,80,0.08)] sm:max-w-[300px] sm:px-5 sm:py-3.5">
+            <div className="relative mb-3 max-w-70 rounded-[22px] border border-alisto-bubble-border bg-alisto-bubble-bg px-4 py-3 text-center shadow-[0_8px_25px_rgba(73,61,80,0.08)] sm:max-w-75 sm:px-5 sm:py-3.5">
               <p className="text-xs font-semibold leading-relaxed text-alisto-primary sm:text-sm">
                 Isang karangalan ang makasama ka,{" "}
                 <strong className="font-extrabold text-alisto-leaf">{firstName}</strong>!
@@ -165,7 +163,7 @@ export default function OnboardingStep4Ready({
             type="button"
             onClick={handleCompleteClick}
             disabled={submitting}
-            className={`w-full sm:w-auto sm:min-w-[240px] ${submitClass} py-3 text-xs shadow-md sm:py-3.5 sm:text-sm`}
+            className={`w-full sm:w-auto sm:min-w-60 ${submitClass} py-3 text-xs shadow-md sm:py-3.5 sm:text-sm`}
           >
             {submitting ? (
               <>

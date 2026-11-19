@@ -66,7 +66,7 @@ export default function OnboardingStep1Welcome({
         <div className="flex flex-col items-center justify-center lg:col-span-5">
           <div className="relative flex flex-col items-center">
             {/* Maya Speech Bubble */}
-            <div className="relative mb-3 max-w-[280px] rounded-[22px] border border-alisto-bubble-border bg-alisto-bubble-bg px-4 py-3 text-center shadow-[0_8px_25px_rgba(73,61,80,0.08)] sm:max-w-[300px] sm:px-5 sm:py-3.5">
+            <div className="relative mb-3 max-w-70 rounded-[22px] border border-alisto-bubble-border bg-alisto-bubble-bg px-4 py-3 text-center shadow-[0_8px_25px_rgba(73,61,80,0.08)] sm:max-w-75 sm:px-5 sm:py-3.5">
               <p className="text-xs font-semibold leading-relaxed text-alisto-primary sm:text-sm">
                 Ako si <strong className="font-extrabold text-alisto-leaf">Maya</strong>!
                 Narito ako para gabayan ka sa buong proseso ng iyong onboarding.
@@ -124,7 +124,7 @@ export default function OnboardingStep1Welcome({
         <button
           type="button"
           onClick={onNext}
-          className={`w-full sm:w-auto sm:min-w-[220px] ${submitClass} shadow-md`}
+          className={`w-full sm:w-auto sm:min-w-55 ${submitClass} shadow-md`}
         >
           <span>Magsimula na</span>
           <ArrowRight size={18} />

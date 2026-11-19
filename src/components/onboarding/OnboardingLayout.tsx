@@ -74,7 +74,7 @@ export default function OnboardingLayout({
                   {idx > 0 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-1/2 left-0 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step <= currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
+                      className={`absolute top-5 right-1/2 left-0 h-0.75 -translate-y-1/2 transition-colors duration-500 sm:top-5.5 ${item.step <= currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
                         }`}
                     />
                   )}
@@ -83,7 +83,7 @@ export default function OnboardingLayout({
                   {idx < TOTAL_STEPS - 1 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-0 left-1/2 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${item.step < currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
+                      className={`absolute top-5 right-0 left-1/2 h-0.75 -translate-y-1/2 transition-colors duration-500 sm:top-5.5 ${item.step < currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
                         }`}
                     />
                   )}
@@ -112,7 +112,7 @@ export default function OnboardingLayout({
 
                   {/* step label */}
                   <span
-                    className={`mt-2.5 max-w-[130px] text-center text-[11px] leading-tight font-semibold transition-colors duration-200 sm:text-xs ${isCurrent
+                    className={`mt-2.5 max-w-32.5 text-center text-[11px] leading-tight font-semibold transition-colors duration-200 sm:text-xs ${isCurrent
                       ? "font-bold text-alisto-primary"
                       : isCompleted
                         ? "text-alisto-success"

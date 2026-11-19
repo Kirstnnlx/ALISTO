@@ -105,7 +105,7 @@ export default function OnboardingStep3Tutorial({
   }
 
   return (
-    <div className="rounded-[24px] border border-white/80 bg-alisto-surface p-4 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:rounded-[28px] sm:p-6 md:p-8 lg:p-10">
+    <div className="rounded-3xl border border-white/80 bg-alisto-surface p-4 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:rounded-[28px] sm:p-6 md:p-8 lg:p-10">
       {/* step header */}
       <div className="mb-4 sm:mb-6">
         <h1 className="mt-2 font-display text-lg font-extrabold tracking-tight text-alisto-primary sm:text-2xl md:text-3xl">
@@ -168,7 +168,7 @@ export default function OnboardingStep3Tutorial({
         {/* temporaryy, will redo once the whole farmer stuff is done */}
         {/* right column: interactive visual preview mockup */}
         <div className="flex w-full justify-center md:col-span-5">
-          <div className="w-full max-w-[320px] rounded-2xl border-2 border-alisto-surface-border bg-white p-3.5 shadow-md sm:max-w-[340px] sm:p-4">
+          <div className="w-full max-w-[320px] rounded-2xl border-2 border-alisto-surface-border bg-white p-3.5 shadow-md sm:max-w-85 sm:p-4">
             {/* visual preview 1: mobile navigation */}
             {activeModuleIndex === 0 && (
               <div className="space-y-2.5 sm:space-y-3">
@@ -370,7 +370,7 @@ export default function OnboardingStep3Tutorial({
             <button
               type="button"
               onClick={handleNextModule}
-              className={`w-full flex-1 sm:w-auto sm:flex-none sm:min-w-[190px] ${submitClass} py-2.5 text-xs shadow-md sm:py-3 sm:text-sm`}
+              className={`w-full flex-1 sm:w-auto sm:flex-none sm:min-w-47.5 ${submitClass} py-2.5 text-xs shadow-md sm:py-3 sm:text-sm`}
             >
               {activeModuleIndex < MODULES.length - 1 ? (
                 <>

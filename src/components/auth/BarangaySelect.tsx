@@ -14,7 +14,7 @@ export default function BarangaySelect({
         id="barangay"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full appearance-none rounded-xl border border-[#D5C9B8] bg-white px-4 py-3 pr-10 text-sm text-[#302D29] outline-none transition focus:border-[#A66F66] focus:ring-2 focus:ring-[#A66F66]/15"
+        className="w-full appearance-none rounded-xl border border-alisto-stepper-line bg-white px-4 py-3 pr-10 text-sm text-[#302D29] outline-none transition focus:border-alisto-terracotta focus:ring-2 focus:ring-[#A66F66]/15"
       >
         <option value="" disabled>
           Pumili ng barangay

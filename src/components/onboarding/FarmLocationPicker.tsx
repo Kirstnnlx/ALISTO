@@ -215,7 +215,7 @@ export default function FarmLocationPicker({
         />
 
         {/* map overlay hint */}
-        <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 rounded-xl bg-white/92 px-3 py-1.5 text-[11px] font-bold text-alisto-primary shadow-xs backdrop-blur-xs">
+        <div className="pointer-events-none absolute left-3 top-3 z-400 flex items-center gap-2 rounded-xl bg-white/92 px-3 py-1.5 text-[11px] font-bold text-alisto-primary shadow-xs backdrop-blur-xs">
           <MapPin size={14} className="text-alisto-terracotta" />
           <span>I-tap o i-drag ang pin sa iyong bukid</span>
         </div>

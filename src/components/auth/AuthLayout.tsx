@@ -12,7 +12,7 @@ type Props = {
 
 export default function AuthLayout({ title, subtitle, onSubmit, children, footer, headerRight, }: Props) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#E3DAD8] text-[#302D29]">
+    <div className="relative min-h-screen overflow-hidden bg-alisto-bg text-[#302D29]">
       <div
         className="fixed inset-0"
         style={{
@@ -48,10 +48,10 @@ export default function AuthLayout({ title, subtitle, onSubmit, children, footer
         <form
           onSubmit={onSubmit}
           noValidate
-          className="w-full max-w-140 rounded-[28px] border border-white/80 bg-[#FAF9F5] px-6 py-8 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:px-10"
+          className="w-full max-w-140 rounded-[28px] border border-white/80 bg-alisto-surface px-6 py-8 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:px-10"
         >
           <div className="mb-5 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAE2DE] text-alisto-primary">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-alisto-pill-bg text-alisto-primary">
               <Sprout size={26} strokeWidth={1.7} />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-alisto-primary sm:text-[28px]">{title}</h1>
