@@ -7,9 +7,10 @@ type Props = {
   onSubmit: (e: FormEvent) => void;
   children: ReactNode;
   footer?: ReactNode;
+  headerRight?: ReactNode;
 };
 
-export default function AuthLayout({ title, subtitle, onSubmit, children, footer, }: Props) {
+export default function AuthLayout({ title, subtitle, onSubmit, children, footer, headerRight, }: Props) {
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#E3DAD8] text-[#302D29]">
       <div
@@ -25,7 +26,7 @@ export default function AuthLayout({ title, subtitle, onSubmit, children, footer
         }}
       />
 
-      <header className="relative z-10 px-6 py-6 md:px-12 lg:px-16">
+      <header className="relative z-10 flex items-center justify-between px-6 py-6 md:px-12 lg:px-16">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-alisto-primary text-[#F4F2EA] shadow-md">
             <Sprout size={25} />
@@ -40,6 +41,7 @@ export default function AuthLayout({ title, subtitle, onSubmit, children, footer
             </p>
           </div>
         </div>
+        {headerRight && <div>{headerRight}</div>}
       </header>
 
       <main className="relative z-10 flex min-h-[calc(100vh-100px)] items-center justify-center px-4 py-6 sm:px-6">

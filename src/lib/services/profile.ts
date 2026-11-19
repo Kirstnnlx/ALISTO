@@ -9,12 +9,20 @@ export type Profile = {
   latitude: number | null;
   longitude: number | null;
   role: string;
+  crops: string[];
+  onboarding_completed: boolean;
 };
 
 export function isProfileComplete(
   p: { mobile_number: string | null; barangay: string | null } | null
 ) {
   return !!p?.mobile_number && !!p?.barangay;
+}
+
+// returns true only when the farmer has filled in their profile data and
+// has completed all four onboarding steps (flag set at the end of step 4)
+export function isOnboardingComplete(p: Profile | null): boolean {
+  return !!p && isProfileComplete(p) && p.onboarding_completed;
 }
 
 export async function getMyProfile(): Promise<Profile | null> {
@@ -27,20 +35,30 @@ export async function getMyProfile(): Promise<Profile | null> {
   return (data as Profile) ?? null;
 }
 
-export async function completeProfile(input: {
+// saves full farmer profile data during onboarding step 2
+export async function saveOnboardingProfile(input: {
   mobile: string;
   barangay: string;
-  latitude?: number | null;
-  longitude?: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  crops: string[];
 }) {
   const mobile = normalizeMobile(input.mobile);
 
   if (!/^09\d{9}$/.test(mobile)) {
-    return { error: "Hindi tamang numero ng cellphone. Gamitin ang 09XX XXX XXXX." };
+    return { error: "Hindi tamang numero ng cellphone. Gamitin ang format na 09XX XXX XXXX." };
   }
-  
+
   if (!input.barangay) {
     return { error: "Pumili ng barangay." };
+  }
+
+  if (input.latitude == null || input.longitude == null) {
+    return { error: "Kailangan ilagay ang lokasyon ng sakahan (gamit ang GPS o i-pin sa mapa)." };
+  }
+
+  if (!input.crops || input.crops.length === 0) {
+    return { error: "Pumili ng kahit isang uri ng pananim na iyong itinatanim." };
   }
 
   const { data: { user } } = await supabase.auth.getUser();
@@ -49,27 +67,46 @@ export async function completeProfile(input: {
     return { error: "Hindi ka naka-log in." };
   }
 
-  const update: Record<string, unknown> = { mobile_number: mobile, barangay: input.barangay };
-
-  if (input.latitude != null && input.longitude != null) {
-    update.latitude = input.latitude;
-    update.longitude = input.longitude;
-  }
+  const update = {
+    mobile_number: mobile,
+    barangay: input.barangay,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    crops: input.crops,
+  };
 
   const { error } = await supabase.from("profiles").update(update).eq("id", user.id);
   if (error) {
-    // 23505 = unique violation (mobile number already used)
     if (error.code === "23505") {
       return { error: "Gamit na ng ibang account ang numerong ito." };
     }
-    return { error: "Hindi na-save ang impormasyon. Subukan muli." };
+    return { error: "Hindi na-save ang impormasyon sa sakahan. Subukan muli." };
   }
+
   return { error: null };
 }
 
-// where to go after registration
-// must implement later: farmer -> /dashboard, office -> /office, expert -> /expert
+// mark onboarding as completed for current farmer
+export async function completeOnboarding(): Promise<{ error: string | null }> {
+  const { data: { user } } = await supabase.auth.getUser();
 
+  if (!user) {
+    return { error: "Hindi ka naka-log in." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ onboarding_completed: true })
+    .eq("id", user.id);
+
+  if (error) {
+    return { error: "Hindi nakumpleto ang onboarding. Subukan muli." };
+  }
+
+  return { error: null };
+}
+
+// where to go after registration/login
 export function nextPathAfterLogin(p: Profile | null) {
   if (!p) {
     return "/login";
@@ -77,9 +114,10 @@ export function nextPathAfterLogin(p: Profile | null) {
 
   switch (p.role) {
     case "farmer":
-      return isProfileComplete(p)
+      // farmer must complete the full onboarding flow before reaching the dashboard.
+      return isOnboardingComplete(p)
         ? "/farmer/dashboard"
-        : "/complete-profile";
+        : "/onboarding";
 
     case "office":
       return "/office/dashboard";

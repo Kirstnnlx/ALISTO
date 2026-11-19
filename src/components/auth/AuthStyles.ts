@@ -7,9 +7,6 @@ export const labelClass =
 export const submitClass =
   "flex w-full items-center justify-center gap-2 rounded-xl bg-alisto-primary px-5 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-alisto-primary/15 transition hover:bg-alisto-plum disabled:opacity-60";
 
-export const headerLinkClass =
-  "rounded-full border border-alisto-earth/60 px-5 py-2.5 text-sm font-semibold text-alisto-primary transition hover:bg-alisto-primary hover:text-white";
-
 export const errorClass =
   "mt-2 flex items-center gap-1.5 text-xs font-medium text-alisto-danger";
   

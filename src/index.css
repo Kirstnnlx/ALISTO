@@ -10,8 +10,10 @@
   --font-display: "Lexend", ui-sans-serif, system-ui, sans-serif;
 
   /* Brand palette */
-  --color-alisto-primary: #493d50;  /* normal */
-  --color-alisto-plum: #3a3040;     /* hover */
+  --color-alisto-primary: #493d50;
+  /* normal */
+  --color-alisto-plum: #3a3040;
+  /* hover */
   --color-alisto-terracotta: #a66f66;
   --color-alisto-terracotta-dark: #8a4f46;
   --color-alisto-earth: #665b49;
@@ -22,6 +24,16 @@
   --color-alisto-cream: #fffbf3;
   --color-alisto-sand: #e8cfa8;
   --color-alisto-amber: #d99c65;
+
+  /* Onboarding & App surfaces */
+  --color-alisto-bg: #e3dad8;
+  --color-alisto-surface: #faf9f5;
+  --color-alisto-surface-border: #e8e2d9;
+  --color-alisto-stepper-line: #d5c9b8;
+  --color-alisto-leaf: #617d30;
+  --color-alisto-pill-bg: #eae2de;
+  --color-alisto-bubble-bg: #fffdf7;
+  --color-alisto-bubble-border: #e7dcc8;
 
   /* Neutrals */
   --color-alisto-border: #e9e6e9;
