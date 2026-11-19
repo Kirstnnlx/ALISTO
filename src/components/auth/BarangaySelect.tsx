@@ -27,7 +27,7 @@ export default function BarangaySelect({
       </select>
       <ChevronDown
         size={17}
-        className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#665B49]"
+        className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-alisto-earth"
       />
     </div>
   );
