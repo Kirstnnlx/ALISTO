@@ -27,3 +27,6 @@ dist-ssr
 
 # Supabase local temporary files
 supabase/.temp/
+
+# Temporary Supabase database schema export (contains local reference only)
+supabase-schema.sql
