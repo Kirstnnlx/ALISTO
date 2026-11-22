@@ -1,5 +1,6 @@
+
 import type { ReactNode } from "react";
-import { Check, Sprout } from "lucide-react";
+import { Check } from "lucide-react";
 
 type OnboardingLayoutProps = {
   currentStep: 1 | 2 | 3 | 4;
@@ -8,11 +9,33 @@ type OnboardingLayoutProps = {
 
 const TOTAL_STEPS = 4;
 
-const STEPS: { step: 1 | 2 | 3 | 4; label: string; shortLabel: string }[] = [
-  { step: 1, label: "Maligayang Pagdating", shortLabel: "Welcome" },
-  { step: 2, label: "Impormasyon sa Sakahan", shortLabel: "Sakahan" },
-  { step: 3, label: "Paano Gamitin", shortLabel: "Gabay" },
-  { step: 4, label: "Handa Na", shortLabel: "Tapos" },
+const LOGO_PATH = "/images/branding/ALISTO%20logo.png";
+
+const STEPS: {
+  step: 1 | 2 | 3 | 4;
+  label: string;
+  shortLabel: string;
+}[] = [
+  {
+    step: 1,
+    label: "Maligayang Pagdating",
+    shortLabel: "Welcome",
+  },
+  {
+    step: 2,
+    label: "Impormasyon sa Sakahan",
+    shortLabel: "Sakahan",
+  },
+  {
+    step: 3,
+    label: "Paano Gamitin",
+    shortLabel: "Gabay",
+  },
+  {
+    step: 4,
+    label: "Handa Na",
+    shortLabel: "Tapos",
+  },
 ];
 
 export default function OnboardingLayout({
@@ -20,47 +43,52 @@ export default function OnboardingLayout({
   children,
 }: OnboardingLayoutProps) {
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-alisto-bg text-alisto-text">
-      {/* background ambient gradient */}
+    <div className="relative isolate min-h-screen overflow-x-hidden bg-[#FFFDF8] text-[#493D50]">
+      {/* Same warm background as Login Page */}
       <div
         aria-hidden="true"
-        className="fixed inset-0"
+        className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background: `
-            radial-gradient(ellipse at 10% 10%, rgba(73, 61, 80, 0.28) 0%, transparent 55%),
-            radial-gradient(ellipse at 90% 15%, rgba(166, 111, 102, 0.25) 0%, transparent 52%),
-            radial-gradient(ellipse at 85% 90%, rgba(162, 167, 123, 0.28) 0%, transparent 55%),
-            radial-gradient(ellipse at 10% 95%, rgba(102, 91, 73, 0.25) 0%, transparent 55%),
-            linear-gradient(135deg, #D8D0D9 0%, #E3D8D0 45%, #E6D8D1 75%, #DCE0D1 100%)
+            radial-gradient(
+              ellipse 85% 650px at 0% 0%,
+              rgba(255, 209, 139, 0.78) 0%,
+              rgba(255, 226, 173, 0.55) 28%,
+              rgba(255, 240, 212, 0.28) 58%,
+              transparent 100%
+            ),
+            radial-gradient(
+              ellipse 95% 80% at 100% 100%,
+              rgba(255, 209, 139, 0.68) 0%,
+              rgba(255, 228, 183, 0.46) 28%,
+              rgba(255, 241, 216, 0.24) 55%,
+              transparent 100%
+            ),
+            #FFFDF8
           `,
         }}
       />
 
-      {/* header */}
-      <header className="relative z-10 px-6 pt-6 pb-2 md:px-12 lg:px-16">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-alisto-primary text-[#F4F2EA] shadow-md">
-              <Sprout size={22} aria-hidden="true" />
-            </div>
-            <div>
-              <p className="font-display text-xl font-bold tracking-[0.12em] text-alisto-primary">
-                ALIS&apos;TO
-              </p>
-              <p className="text-[10px] tracking-wide text-alisto-earth">
-                Kaagapay ng mga magsasakang Pilipino
-              </p>
-            </div>
-          </div>
+      {/* Official ALIS'TO branding - same as Login Page */}
+      <header className="relative z-10 flex items-center justify-between gap-4 px-5 py-5 sm:px-8 md:px-12 lg:px-16">
+        <div className="flex min-w-0 flex-col items-start">
+          <img
+            src={LOGO_PATH}
+            alt="ALIS'TO"
+            className="h-11 w-auto max-w-full object-contain object-left sm:h-[52px]"
+          />
 
+          <p className="mt-1 text-[10px] font-medium tracking-[0.02em] text-[#795D44] sm:text-[11px]">
+            Kaagapay ng mga magsasakang Pilipino
+          </p>
         </div>
       </header>
 
-      {/* numbered circular stepper pogress bar */}
+      {/* Four-step onboarding progress */}
       <div
         role="navigation"
-        aria-label="Onboarding Steps"
-        className="relative z-10 px-4 pt-5 pb-2 md:px-12 lg:px-16"
+        aria-label="Mga Hakbang sa Pagpaparehistro"
+        className="relative z-10 px-4 pb-2 pt-5 md:px-12 lg:px-16"
       >
         <div className="mx-auto max-w-2xl">
           <div className="grid grid-cols-4">
@@ -69,34 +97,44 @@ export default function OnboardingLayout({
               const isCurrent = item.step === currentStep;
 
               return (
-                <div key={item.step} className="relative flex flex-col items-center">
-                  {/* left half connecting line */}
+                <div
+                  key={item.step}
+                  className="relative flex flex-col items-center"
+                >
+                  {/* Left connecting line */}
                   {idx > 0 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-1/2 left-0 h-0.75 -translate-y-1/2 transition-colors duration-500 sm:top-5.5 ${item.step <= currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
-                        }`}
+                      className={`absolute left-0 right-1/2 top-5 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${
+                        item.step <= currentStep
+                          ? "bg-[#607F14]"
+                          : "bg-[#D8CBB8]"
+                      }`}
                     />
                   )}
 
-                  {/* right half connecting line */}
+                  {/* Right connecting line */}
                   {idx < TOTAL_STEPS - 1 && (
                     <div
                       aria-hidden="true"
-                      className={`absolute top-5 right-0 left-1/2 h-0.75 -translate-y-1/2 transition-colors duration-500 sm:top-5.5 ${item.step < currentStep ? "bg-alisto-success" : "bg-alisto-stepper-line/70"
-                        }`}
+                      className={`absolute left-1/2 right-0 top-5 h-[3px] -translate-y-1/2 transition-colors duration-500 sm:top-[22px] ${
+                        item.step < currentStep
+                          ? "bg-[#607F14]"
+                          : "bg-[#D8CBB8]"
+                      }`}
                     />
                   )}
 
-                  {/* step Node */}
+                  {/* Step circle */}
                   <div
                     aria-current={isCurrent ? "step" : undefined}
-                    className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 sm:h-11 sm:w-11 sm:text-base ${isCompleted
-                      ? "bg-alisto-success text-white shadow-md shadow-alisto-success/25"
-                      : isCurrent
-                        ? "scale-105 bg-alisto-primary text-white shadow-lg shadow-alisto-primary/30 ring-4 ring-alisto-primary/20"
-                        : "border-2 border-alisto-stepper-line bg-white text-alisto-muted"
-                      }`}
+                    className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 sm:h-11 sm:w-11 sm:text-base ${
+                      isCompleted
+                        ? "bg-[#607F14] text-white shadow-md shadow-[#607F14]/25"
+                        : isCurrent
+                          ? "scale-105 bg-[#493D50] text-white shadow-lg shadow-[#493D50]/30 ring-4 ring-[#493D50]/15"
+                          : "border-2 border-[#D8CBB8] bg-[#FFFDF8] text-[#92774F]"
+                    }`}
                   >
                     {isCompleted ? (
                       <Check
@@ -110,17 +148,23 @@ export default function OnboardingLayout({
                     )}
                   </div>
 
-                  {/* step label */}
+                  {/* Step label */}
                   <span
-                    className={`mt-2.5 max-w-32.5 text-center text-[11px] leading-tight font-semibold transition-colors duration-200 sm:text-xs ${isCurrent
-                      ? "font-bold text-alisto-primary"
-                      : isCompleted
-                        ? "text-alisto-success"
-                        : "text-alisto-muted/70"
-                      }`}
+                    className={`mt-2.5 max-w-[130px] text-center text-[11px] font-semibold leading-tight transition-colors duration-200 sm:text-xs ${
+                      isCurrent
+                        ? "font-bold text-[#493D50]"
+                        : isCompleted
+                          ? "text-[#607F14]"
+                          : "text-[#92774F]"
+                    }`}
                   >
-                    <span className="hidden sm:inline">{item.label}</span>
-                    <span className="sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">
+                      {item.label}
+                    </span>
+
+                    <span className="sm:hidden">
+                      {item.shortLabel}
+                    </span>
                   </span>
                 </div>
               );
@@ -129,7 +173,7 @@ export default function OnboardingLayout({
         </div>
       </div>
 
-      {/* main Content */}
+      {/* Main onboarding content */}
       <main className="relative z-10 px-4 py-6 sm:px-6 md:px-12 lg:px-16">
         <div className="mx-auto max-w-4xl">
           {children}

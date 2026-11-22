@@ -68,7 +68,7 @@ export function authErrors(msg: string, context: AuthContext): string {
       }
 
       if (isRateLimit(m)) {
-        return "Masyadong maraming pagsubok. Maghintay sandali.";
+        return "Masyadong maraming beses nang sinubukan. Pakihintay muna.";
       }
 
       if (isNetworkError(m)) {
@@ -91,7 +91,7 @@ export function authErrors(msg: string, context: AuthContext): string {
       }
 
       if (isRateLimit(m)) {
-        return "Masyadong maraming pagsubok. Maghintay sandali.";
+        return "Masyadong maraming beses nang sinubukan. Pakihintay muna.";
       }
 
       if (m.includes("password")) {
@@ -133,7 +133,7 @@ export function authErrors(msg: string, context: AuthContext): string {
       }
 
       if (isRateLimit(m)) {
-        return "Masyadong maraming pagsubok. Maghintay sandali.";
+        return "Masyadong maraming beses nang sinubukan. Pakihintay muna.";
       }
 
       if (isNetworkError(m)) {
