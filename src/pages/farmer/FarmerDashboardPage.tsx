@@ -8,40 +8,25 @@ import FarmerDashboardCards from "../../components/farmer/FarmerDashboardCards";
 import FarmerReportAction from "../../components/farmer/FarmerReportAction";
 import FarmerReportTracker from "../../components/farmer/FarmerReportTracker";
 import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus";
+import AlistoLogo from "../../components/AlistoLogo";
+
+// Shared ALIS'TO loading screen
+import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
 
 import { getMyProfile } from "../../lib/services/profile";
 
 type DashboardState = "loading" | "ready" | "error" | "empty";
 
-type SectionWaveProps = {
-  color: string;
-  className?: string;
-};
-
-function SectionWave({
-  color,
-  className = "",
-}: SectionWaveProps) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 1440 110"
-      preserveAspectRatio="none"
-      fill="currentColor"
-      className={`block h-[55px] w-full sm:h-[85px] ${className}`}
-      style={{ color }}
-    >
-      <path d="M0 30C170 85 290 5 465 34C640 63 775 105 960 55C1150 5 1290 70 1440 25V110H0Z" />
-    </svg>
-  );
-}
-
 export default function FarmerDashboardPage() {
   const navigate = useNavigate();
 
+  // FARMER PROFILE
   const [name, setName] = useState<string | null>(null);
   const [barangay, setBarangay] = useState<string | null>(null);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
 
+  // DASHBOARD STATUS
   const [dashboardState, setDashboardState] =
     useState<DashboardState>("loading");
 
@@ -51,6 +36,7 @@ export default function FarmerDashboardPage() {
     setRetryCount((count) => count + 1);
   }, []);
 
+  // LOAD FARMER PROFILE
   useEffect(() => {
     let active = true;
 
@@ -69,6 +55,8 @@ export default function FarmerDashboardPage() {
 
         setName(profile.full_name ?? null);
         setBarangay(profile.barangay ?? null);
+        setLatitude(profile.latitude ?? null);
+        setLongitude(profile.longitude ?? null);
 
         setDashboardState(
           profile.full_name?.trim() ? "ready" : "empty"
@@ -76,11 +64,7 @@ export default function FarmerDashboardPage() {
       } catch (error) {
         if (!active) return;
 
-        console.error(
-          "Failed to load farmer profile:",
-          error
-        );
-
+        console.error("Failed to load farmer profile:", error);
         setDashboardState("error");
       }
     }
@@ -92,16 +76,20 @@ export default function FarmerDashboardPage() {
     };
   }, [navigate, retryCount]);
 
+  // OFFICIAL FULL-SCREEN ALIS'TO LOADING
+  if (dashboardState === "loading") {
+    return (
+      <AuthLoadingScreen message="Kinukuha ang impormasyon ng iyong sakahan..." />
+    );
+  }
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#FFF8EC]">
-      {/* Floating navigation */}
+      {/* FLOATING NAVIGATION */}
       <FarmerNavigation />
 
-      {dashboardState === "loading" ? (
-        <main className="mx-auto max-w-7xl px-5 py-12">
-          <FarmerDashboardStatus type="loading" />
-        </main>
-      ) : dashboardState === "error" ? (
+      {/* DASHBOARD STATES */}
+      {dashboardState === "error" ? (
         <main className="mx-auto max-w-7xl px-5 py-12">
           <FarmerDashboardStatus
             type="error"
@@ -113,7 +101,7 @@ export default function FarmerDashboardPage() {
           <FarmerDashboardStatus type="empty" />
         </main>
       ) : (
-        <main className="pb-24 md:pb-0">
+        <main>
           {/* SECTION 1: WELCOME HERO */}
           <FarmerWelcomeSection
             name={name}
@@ -123,120 +111,140 @@ export default function FarmerDashboardPage() {
           {/* SECTION 2: REPORTING */}
           <section
             aria-labelledby="farmer-services-title"
-            className="relative bg-[#FFF8EC] px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-10"
+            className="relative bg-gradient-to-b from-[#FFF9EE] via-[#FFF2D9] to-[#FFF0CE] px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-10"
           >
-            {/* Narrower, centered reporting section */}
             <div className="mx-auto max-w-[1120px]">
-              {/* Section heading */}
-              <div className="mb-7">
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="h-[2px] w-8 bg-[#A66F66]" />
+              <div className="mb-5 max-w-[650px] sm:mb-7">
+                <div className="mb-2 flex items-center gap-2.5">
+                  <span className="h-[2px] w-7 shrink-0 bg-[#A66F66]" />
 
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8A795E]">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#92774F] sm:text-xs">
                     Pangunahing Serbisyo
-                  </p>
+                  </span>
                 </div>
 
                 <h2
                   id="farmer-services-title"
-                  className="font-[family-name:var(--font-display)] text-[27px] font-extrabold leading-tight tracking-tight text-[#493D50] sm:text-[34px]"
+                  className="font-[family-name:var(--font-display)] text-[clamp(25px,6.5vw,42px)] font-extrabold leading-[1.12] tracking-tight text-[#493D50]"
                 >
-                  Protektahan ang Iyong Sakahan
+                  Para sa Iyong Sakahan
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#665B49] sm:text-base">
-                  Mag-ulat ng peste o sakit sa iyong
-                  pananim at subaybayan ang progreso
-                  ng iyong mga ulat.
+                <p className="mt-2 max-w-[540px] text-[13px] leading-[1.6] text-[#795D44] sm:mt-3 sm:text-base">
+                  Mag-ulat ng problema, humingi ng tulong, at
+                  subaybayan ang iyong mga ulat.
                 </p>
               </div>
 
-              {/* Two balanced cards */}
-              <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
+              <div className="grid grid-cols-2 items-start gap-1.5 sm:gap-3 lg:gap-4">
                 <FarmerReportAction />
                 <FarmerReportTracker />
               </div>
             </div>
           </section>
 
-          {/* WAVE: CREAM TO SAGE */}
-          <div className="bg-[#FFF8EC]">
-            <SectionWave color="#F1F2E1" />
-          </div>
-
-          {/* SECTION 3: FARM INFORMATION */}
+          {/* SECTION 3: WEATHER AND LOCATION */}
           <section
             aria-labelledby="farmer-farm-title"
-            className="bg-[#F1F2E1] px-5 pb-16 pt-6 sm:px-8 sm:pb-20"
+            className="bg-gradient-to-b from-[#FFF0CE] via-[#FFF6E5] to-[#FFF8EC] px-5 pb-6 pt-10 sm:px-8 sm:pb-10 sm:pt-14"
           >
-            <div className="mx-auto max-w-[1350px]">
-              <div className="mb-2">
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="h-[2px] w-8 bg-[#A2A77B]" />
+            <div className="mx-auto max-w-[1120px]">
+              <div className="mb-5 sm:mb-7">
+                <div className="mb-2 flex items-center gap-2.5">
+                  <span className="h-[2px] w-7 shrink-0 bg-[#A66F66]" />
 
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#78885D]">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#92774F] sm:text-xs">
                     Impormasyon sa Sakahan
-                  </p>
+                  </span>
                 </div>
 
                 <h2
                   id="farmer-farm-title"
-                  className="font-[family-name:var(--font-display)] text-[27px] font-extrabold leading-tight text-[#493D50] sm:text-[34px]"
+                  className="font-[family-name:var(--font-display)] text-[clamp(24px,6vw,34px)] font-extrabold leading-[1.15] tracking-tight text-[#493D50]"
                 >
-                  Kalagayan ng Iyong Sakahan
+                  Panahon at Lokasyon
                 </h2>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#665B49]">
-                  Alamin ang lagay ng panahon,
-                  lokasyon, mga posibleng banta,
-                  at mahahalagang impormasyon
-                  tungkol sa iyong mga pananim.
+                <p className="mt-2 text-[13px] leading-5 text-[#665B49] sm:text-sm">
+                  Tingnan ang panahon at lokasyon ng iyong
+                  sakahan.
                 </p>
               </div>
 
-              <FarmerDashboardCards barangay={barangay} />
+              <FarmerDashboardCards
+                barangay={barangay}
+                latitude={latitude}
+                longitude={longitude}
+              />
             </div>
           </section>
 
-          {/* WAVE: SAGE TO GREEN */}
-          <div className="bg-[#F1F2E1]">
-            <SectionWave color="#E8EDCE" />
-          </div>
-
           {/* FOOTER */}
-          <footer className="bg-[#E8EDCE] px-5 pb-10 pt-5 text-center">
-            <div className="mx-auto max-w-[1120px]">
-              <div className="flex items-center justify-center gap-2">
-                <svg
-                  width="27"
-                  height="27"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#71874F"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 22v-8" />
-                  <path d="M12 14C6 14 4 10 4 6c5 0 8 2 8 8Z" />
-                  <path d="M12 14c0-6 3-8 8-8 0 4-2 8-8 8Z" />
-                </svg>
+          <footer className="relative isolate overflow-hidden bg-[#FFF8EC] px-5 pb-28 pt-14 sm:px-8 sm:pb-16 sm:pt-16 lg:pb-12">
+            {/* Background image */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
+              style={{
+                backgroundImage:
+                  "url('/images/backgrounds/footer-bg.jpg')",
+                filter: "saturate(0.55) brightness(0.85)",
+              }}
+            />
 
-                <p className="font-[family-name:var(--font-display)] text-xl font-extrabold text-[#493D50]">
-                  ALIS'TO
-                </p>
-              </div>
+            {/* Cream fade */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                background:
+                  "linear-gradient(to bottom, #FFF8EC 0%, rgba(255,248,236,0.94) 15%, rgba(255,248,236,0.72) 42%, rgba(255,248,236,0.48) 75%, rgba(255,248,236,0.38) 100%)",
+              }}
+            />
 
-              <p className="mt-2 text-sm text-[#665B49]">
+            {/* Footer content */}
+            <div className="relative z-10 mx-auto flex max-w-[1120px] flex-col items-center text-center">
+              <AlistoLogo
+                width={160}
+                className="w-[150px] sm:w-[175px]"
+              />
+
+              <p className="mt-3 text-[13px] leading-5 text-[#493D50] sm:text-sm">
                 Katuwang sa pangangalaga ng iyong sakahan.
               </p>
 
-              <div className="mx-auto mt-5 h-px max-w-[350px] bg-[#C9D4B2]" />
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+                <span
+                  title="Malapit na"
+                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                >
+                  Tungkol sa ALIS'TO
+                </span>
 
-              <p className="mt-4 text-xs text-[#7A806C]">
-                ALIS'TO — Agricultural Monitoring
-                and Reporting System
+                <span
+                  title="Malapit na"
+                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                >
+                  Makipag-ugnayan
+                </span>
+
+                <span
+                  title="Malapit na"
+                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                >
+                  Patakaran sa Privacy
+                </span>
+              </div>
+
+              <div className="mt-6 h-px w-full max-w-[420px] bg-[#A66F66]/30" />
+
+              <p className="mt-5 text-[11px] text-[#493D50]">
+                © {new Date().getFullYear()} ALIS'TO.
+                Lahat ng karapatan ay nakalaan.
+              </p>
+
+              <p className="mt-1.5 text-[11px] text-[#493D50]">
+                Para sa mga magsasaka ng Lungsod ng Batangas.
               </p>
             </div>
           </footer>
