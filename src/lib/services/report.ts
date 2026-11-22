@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { compressImage } from "../utils/imageCompression";
 
 export type ReportCategory = "pest" | "weather" | "water" | "other";
 
@@ -154,15 +155,30 @@ export async function submitIncidentReport(
 
     // upload each photo to report-media bucket: <userId>/<clientRequestId>/<filename>
     for (let i = 0; i < selectedPhotos.length; i++) {
-      const photo = selectedPhotos[i];
-      const extension = getFileExtension(photo);
+      const originalPhoto = selectedPhotos[i];
+      let photoToUpload: File;
+
+      try {
+        // compress image using canvas before uploading to save bandwidth and fit storage limits
+        photoToUpload = await compressImage(originalPhoto, {
+          maxWidth: 1920,
+          maxHeight: 1920,
+          quality: 0.8,
+          outputType: "image/jpeg",
+        });
+      } catch {
+        // fallback to original photo if compression fails
+        photoToUpload = originalPhoto;
+      }
+
+      const extension = getFileExtension(photoToUpload);
       const fileName = `${crypto.randomUUID()}.${extension}`;
       const storagePath = `${user.id}/${clientRequestId}/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("report-media")
-        .upload(storagePath, photo, {
-          contentType: photo.type,
+        .upload(storagePath, photoToUpload, {
+          contentType: photoToUpload.type,
           upsert: false,
         });
 
@@ -176,14 +192,14 @@ export async function submitIncidentReport(
 
         return {
           data: null,
-          error: `Hindi nai-upload ang larawan (${photo.name}). Pakisubukan muli.`,
+          error: `Hindi nai-upload ang larawan (${originalPhoto.name}). Pakisubukan muli.`,
         };
       }
 
       uploadedMedia.push({
         path: storagePath,
-        mime_type: photo.type,
-        size_bytes: photo.size,
+        mime_type: photoToUpload.type,
+        size_bytes: photoToUpload.size,
       });
     }
 
