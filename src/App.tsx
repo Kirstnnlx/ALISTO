@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 
 // Authentication pages
@@ -14,6 +15,9 @@ import OnboardingPage from "./pages/farmer/OnboardingPage";
 import FarmerDashboardPage from "./pages/farmer/FarmerDashboardPage";
 import OfficeDashboardPage from "./pages/office/OfficeDashboardPage";
 import ExpertDashboardPage from "./pages/expert/ExpertDashboardPage";
+
+// Farmer reporting page
+import FarmerReportPage from "./pages/farmer/FarmerReportPage";
 
 // Route protection
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -35,14 +39,21 @@ export default function App() {
           path="/onboarding"
           element={<OnboardingPage />}
         />
-        {/* /complete-profile redirects to /onboarding since profile completion is now Step 2 */}
+
         <Route
           path="/complete-profile"
           element={<Navigate to="/onboarding" replace />}
         />
+
         <Route
           path="/farmer/dashboard"
           element={<FarmerDashboardPage />}
+        />
+
+        {/* Farmer report submission */}
+        <Route
+          path="/farmer/report"
+          element={<FarmerReportPage />}
         />
       </Route>
 
