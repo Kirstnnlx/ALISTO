@@ -1,10 +1,6 @@
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-} from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Camera,
@@ -17,6 +13,10 @@ import {
 import FarmerNavigation from "../../components/farmer/FarmerNavigation";
 import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
 import { supabase } from "../../lib/supabase";
+import {
+  submitIncidentReport,
+  type SubmitReportResult,
+} from "../../lib/services/report";
 
 type ReportCategory = "pest" | "weather" | "water" | "other";
 type AssistanceType =
@@ -35,6 +35,8 @@ type ReportForm = {
 type FarmerProfile = {
   crops: string[];
   barangay: string | null;
+  latitude: number | null;
+  longitude: number | null;
   onboarding_completed: boolean;
 };
 
@@ -230,6 +232,7 @@ const assistanceOptions = [
 ] as const;
 
 export default function FarmerReportPage() {
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [showErrors, setShowErrors] = useState(false);
 
@@ -245,6 +248,11 @@ export default function FarmerReportPage() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submissionResult, setSubmissionResult] =
+    useState<SubmitReportResult | null>(null);
 
   const [cropDropdownOpen, setCropDropdownOpen] = useState(false);
   const cropDropdownRef = useRef<HTMLDivElement>(null);
@@ -272,7 +280,9 @@ export default function FarmerReportPage() {
 
         const { data, error } = await supabase
           .from("profiles")
-          .select("crops, barangay, onboarding_completed")
+          .select(
+            "crops, barangay, latitude, longitude, onboarding_completed"
+          )
           .eq("id", user.id)
           .single();
 
@@ -296,16 +306,16 @@ export default function FarmerReportPage() {
 
         const registeredCrops = Array.isArray(data.crops)
           ? Array.from(
-              new Set(
-                data.crops
-                  .filter(
-                    (crop): crop is string =>
-                      typeof crop === "string" &&
-                      crop.trim().length > 0
-                  )
-                  .map((crop) => crop.trim())
-              )
+            new Set(
+              data.crops
+                .filter(
+                  (crop): crop is string =>
+                    typeof crop === "string" &&
+                    crop.trim().length > 0
+                )
+                .map((crop) => crop.trim())
             )
+          )
           : [];
 
         const farmerProfile: FarmerProfile = {
@@ -314,6 +324,10 @@ export default function FarmerReportPage() {
             typeof data.barangay === "string"
               ? data.barangay.trim()
               : null,
+          latitude:
+            typeof data.latitude === "number" ? data.latitude : null,
+          longitude:
+            typeof data.longitude === "number" ? data.longitude : null,
           onboarding_completed: data.onboarding_completed,
         };
 
@@ -458,6 +472,61 @@ export default function FarmerReportPage() {
     event.target.value = "";
   }
 
+  async function handleSubmitReport() {
+    if (!profile || isSubmitting) return;
+
+    if (
+      !form.category ||
+      !form.assistance ||
+      form.description.trim().length < 10
+    ) {
+      setSubmitError(
+        "Pakisuri ang mga detalye ng iyong ulat bago magsumite."
+      );
+      scrollToTop();
+      return;
+    }
+
+    if (form.selectedCrops.length === 0) {
+      setSubmitError("Pumili ng kahit isang pananim.");
+      scrollToTop();
+      return;
+    }
+
+    if (!profile.barangay) {
+      setSubmitError(
+        "Walang nakarehistrong lokasyon ng sakahan sa iyong profile."
+      );
+      scrollToTop();
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const { data, error } = await submitIncidentReport({
+      crops: form.selectedCrops,
+      problem_type: form.category,
+      assistance_type: form.assistance,
+      description: form.description,
+      barangay: profile.barangay,
+      photos,
+    });
+
+    setIsSubmitting(false);
+
+    if (error) {
+      setSubmitError(error);
+      scrollToTop();
+      return;
+    }
+
+    if (data) {
+      setSubmissionResult(data);
+      scrollToTop();
+    }
+  }
+
   // Shared full-screen loading screen
   if (profileLoading) {
     return (
@@ -523,19 +592,17 @@ export default function FarmerReportPage() {
                 return (
                   <div
                     key={label}
-                    className={`flex min-w-0 items-start ${
-                      index === 2 ? "" : "flex-1"
-                    }`}
+                    className={`flex min-w-0 items-start ${index === 2 ? "" : "flex-1"
+                      }`}
                   >
                     <div className="flex w-[64px] shrink-0 flex-col items-center gap-2 sm:w-[80px]">
                       <span
-                        className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-[2px] text-base font-extrabold transition-all duration-300 sm:h-12 sm:w-12 ${
-                          completed
+                        className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-[2px] text-base font-extrabold transition-all duration-300 sm:h-12 sm:w-12 ${completed
                             ? "border-[#607F14] bg-[#607F14] text-white shadow-[0_4px_12px_rgba(96,127,20,0.22)]"
                             : active
                               ? "border-[#607F14] bg-[#607F14] text-white shadow-[0_0_0_6px_rgba(96,127,20,0.10),0_5px_15px_rgba(96,127,20,0.22)]"
                               : "border-[#DED3C5] bg-[#FFF8F0] text-[#92774F]"
-                        }`}
+                          }`}
                       >
                         {completed ? (
                           <Check size={22} strokeWidth={2.5} />
@@ -545,13 +612,12 @@ export default function FarmerReportPage() {
                       </span>
 
                       <span
-                        className={`text-center text-[11px] transition-colors sm:text-xs ${
-                          active
+                        className={`text-center text-[11px] transition-colors sm:text-xs ${active
                             ? "font-extrabold text-[#493D50]"
                             : completed
                               ? "font-bold text-[#607F14]"
                               : "font-medium text-[#8D857C]"
-                        }`}
+                          }`}
                       >
                         {label}
                       </span>
@@ -560,11 +626,10 @@ export default function FarmerReportPage() {
                     {index < 2 && (
                       <div className="mt-[21px] min-w-0 flex-1 px-1 sm:mt-[23px]">
                         <div
-                          className={`h-[3px] w-full rounded-full ${
-                            step > number
+                          className={`h-[3px] w-full rounded-full ${step > number
                               ? "bg-[#607F14]"
                               : "bg-[repeating-linear-gradient(to_right,#D5D0C9_0px,#D5D0C9_10px,transparent_10px,transparent_18px)]"
-                          }`}
+                            }`}
                         />
                       </div>
                     )}
@@ -630,11 +695,10 @@ export default function FarmerReportPage() {
                               : value,
                         }))
                       }
-                      className={`group relative flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-[12px] border-2 px-1.5 py-3 text-center transition-all duration-200 active:scale-[0.97] ${
-                        selected
+                      className={`group relative flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-[12px] border-2 px-1.5 py-3 text-center transition-all duration-200 active:scale-[0.97] ${selected
                           ? "border-[#607F14] bg-[#E8EDCE] shadow-[0_5px_16px_rgba(96,127,20,0.20)]"
                           : "border-[#C9B9A3] bg-[#FFFDF7] shadow-[0_4px_14px_rgba(73,61,80,0.10)] hover:-translate-y-0.5 hover:border-[#607F14] hover:bg-[#F1F5E4]"
-                      }`}
+                        }`}
                     >
                       {selected && (
                         <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#607F14] text-white">
@@ -685,18 +749,16 @@ export default function FarmerReportPage() {
                                 : value,
                           }))
                         }
-                        className={`group flex w-full items-center gap-3 rounded-[12px] border-2 px-3 py-2.5 text-left transition-all duration-200 active:scale-[0.99] ${
-                          selected
+                        className={`group flex w-full items-center gap-3 rounded-[12px] border-2 px-3 py-2.5 text-left transition-all duration-200 active:scale-[0.99] ${selected
                             ? "border-[#607F14] bg-[#E8EDCE] shadow-[0_5px_16px_rgba(96,127,20,0.18)]"
                             : "border-[#C9B9A3] bg-[#FFFDF7] shadow-[0_4px_14px_rgba(73,61,80,0.09)] hover:border-[#607F14] hover:bg-[#F1F5E4]"
-                        }`}
+                          }`}
                       >
                         <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            selected
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected
                               ? "border-[#607F14]"
                               : "border-[#C9BBA7]"
-                          }`}
+                            }`}
                         >
                           {selected && (
                             <span className="h-2 w-2 rounded-full bg-[#607F14]" />
@@ -817,9 +879,8 @@ export default function FarmerReportPage() {
 
                         <ChevronDown
                           size={11}
-                          className={`shrink-0 transition-transform duration-200 ${
-                            cropDropdownOpen ? "rotate-180" : ""
-                          }`}
+                          className={`shrink-0 transition-transform duration-200 ${cropDropdownOpen ? "rotate-180" : ""
+                            }`}
                         />
                       </button>
                     </div>
@@ -1011,8 +1072,65 @@ export default function FarmerReportPage() {
           </section>
         )}
 
-        {/* Step 3: Confirmation */}
-        {!profileError && profile && step === 3 && (
+        {/* Step 3: Success Confirmation View */}
+        {!profileError && profile && step === 3 && submissionResult && (
+          <section className="rounded-[16px] border-2 border-[#607F14] bg-[#FFFDF7] p-6 text-center shadow-[0_8px_28px_rgba(96,127,20,0.18)] sm:p-8">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#E8EDCE] text-[#607F14] shadow-[0_4px_16px_rgba(96,127,20,0.25)]">
+              <Check size={36} strokeWidth={3} />
+            </div>
+
+            <h2 className="text-xl font-extrabold text-[#493D50] sm:text-2xl">
+              Matagumpay na Naisumite ang Ulat!
+            </h2>
+
+            <p className="mt-2 text-xs leading-relaxed text-[#795D44] sm:text-sm">
+              Ipinadala na ang iyong impormasyon sa Tanggapan ng Pagsasaka
+              upang masuri at mabigyan ng kaukulang tugon.
+            </p>
+
+            {/* Reference Number Box */}
+            <div className="mx-auto my-6 max-w-[360px] rounded-[12px] border-2 border-dashed border-[#A8BB7B] bg-[#F7F8ED] px-4 py-3.5 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#795D44]">
+                Reference Number
+              </p>
+              <p className="mt-1 font-mono text-xl font-black tracking-wide text-[#405D13] sm:text-2xl">
+                {submissionResult.reference_no}
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate("/farmer/dashboard")}
+                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#65851D] text-sm font-bold text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all hover:-translate-y-0.5 hover:bg-[#587717]"
+              >
+                Pumunta sa Dashboard
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({
+                    category: "",
+                    assistance: "",
+                    description: "",
+                    selectedCrops: [],
+                  });
+                  setPhotos([]);
+                  setSubmissionResult(null);
+                  setStep(1);
+                  scrollToTop();
+                }}
+                className="w-full py-2.5 text-xs font-bold text-[#795D44] transition-colors hover:text-[#493D50]"
+              >
+                Magsumite ng Isa Pang Ulat
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Step 3: Confirmation Review */}
+        {!profileError && profile && step === 3 && !submissionResult && (
           <section className="rounded-[12px] border-2 border-[#C9B9A3] bg-[#FFFDF7] p-5 shadow-[0_8px_24px_rgba(73,61,80,0.12)]">
             <div className="mb-5 flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E8EDCE]">
@@ -1025,10 +1143,19 @@ export default function FarmerReportPage() {
                 </h2>
 
                 <p className="text-xs text-[#795D44]">
-                  Suriin muna ang mga detalye.
+                  Suriin muna ang mga detalye bago isumite.
                 </p>
               </div>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="mb-5 rounded-[12px] border-2 border-[#B75C48]/30 bg-[#FFF5F2] p-4 text-xs font-semibold leading-relaxed text-[#B75C48]"
+              >
+                {submitError}
+              </div>
+            )}
 
             <div className="space-y-4 text-sm">
               <div>
@@ -1103,36 +1230,37 @@ export default function FarmerReportPage() {
                 </p>
 
                 <p className="font-bold">
-                  {photos.length} larawan
+                  {photos.length > 0
+                    ? `${photos.length} larawan na ilalakip`
+                    : "Walang inilakip na larawan (opsyonal)"}
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 rounded-[12px] border border-[#D8C5A4] bg-[#FFF1D3] p-4 text-xs leading-relaxed text-[#795D44]">
-              <ShieldCheck
-                size={18}
-                className="mb-2 text-[#607F14]"
-              />
-
-              Hindi pa aktibo ang pagpapasa ng ulat.
-              Sa ngayon, maaari mong suriin ang iyong
-              impormasyon bago natin ikonekta ang form
-              sa database.
-            </div>
-
             <button
               type="button"
-              disabled
-              className="mt-5 flex min-h-[48px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-[14px] bg-[#65851D] text-sm font-bold text-white opacity-50"
+              disabled={isSubmitting}
+              onClick={handleSubmitReport}
+              className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#65851D] text-sm font-bold text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all hover:-translate-y-0.5 hover:bg-[#587717] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Check size={17} />
-              Isumite ang Ulat — Malapit na
+              {isSubmitting ? (
+                <>
+                  <RefreshCw size={17} className="animate-spin" />
+                  Ipinapasa ang Ulat...
+                </>
+              ) : (
+                <>
+                  <Check size={18} strokeWidth={2.5} />
+                  Isumite ang Ulat
+                </>
+              )}
             </button>
 
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={goBack}
-              className="mt-3 w-full py-2 text-sm font-semibold text-[#795D44] transition-colors hover:text-[#493D50]"
+              className="mt-3 w-full py-2 text-sm font-semibold text-[#795D44] transition-colors hover:text-[#493D50] disabled:opacity-50"
             >
               Bumalik sa Larawan
             </button>
