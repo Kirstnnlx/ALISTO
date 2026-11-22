@@ -1,8 +1,21 @@
+-- 1. incident_reports: align problem_type check constraint with ui values
+
 -- drop the old tagalog-only constraint
 alter table public.incident_reports
   drop constraint if exists incident_reports_problem_type_check;
 
--- add new constraint matching the UI category values
+-- migrate existing rows from old tagalog values to the new ui values
+-- 'peste' and 'sakit' (disease) both map to 'pest'; 'iba' maps to 'other'
+update public.incident_reports
+  set problem_type = case problem_type
+    when 'peste' then 'pest'
+    when 'sakit' then 'pest'
+    when 'iba'   then 'other'
+    else problem_type
+  end
+  where problem_type in ('peste', 'sakit', 'iba');
+
+-- add new constraint matching the ui category values
 alter table public.incident_reports
   add constraint incident_reports_problem_type_check
     check (problem_type in ('pest', 'weather', 'water', 'other'));
@@ -13,17 +26,21 @@ alter table public.incident_reports
 alter table public.incident_reports
   add column if not exists crops text[] not null default '{}';
 
--- carry forward any existing single-crop data into the array
-update public.incident_reports
-  set crops = array[crop]
-  where crop is not null and crop <> '';
-
--- remove the old crop constraint and column
-alter table public.incident_reports
-  drop constraint if exists incident_reports_crop_check;
-
-alter table public.incident_reports
-  drop column if exists crop;
+-- safely carry forward existing single-crop data only if the old column still exists
+do $$
+begin
+  if exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name   = 'incident_reports'
+       and column_name  = 'crop'
+  ) then
+    execute 'update public.incident_reports set crops = array[crop] where crop is not null and crop <> '''' and (crops is null or cardinality(crops) = 0)';
+    execute 'alter table public.incident_reports drop constraint if exists incident_reports_crop_check';
+    execute 'alter table public.incident_reports drop column if exists crop';
+  end if;
+end $$;
 
 -- 3. incident_reports: add assistance_type column
 
@@ -32,7 +49,16 @@ alter table public.incident_reports
   add column if not exists assistance_type text
     check (assistance_type in ('help', 'inspection', 'information', 'unsure'));
 
--- 4. report_media: strip voice support, images only
+-- 4. incident_reports: drop unused symptoms column
+-- farmers describe symptoms directly in the freeform description field
+
+alter table public.incident_reports
+  drop constraint if exists incident_reports_symptoms_check;
+
+alter table public.incident_reports
+  drop column if exists symptoms;
+
+-- 5. report_media: strip voice support, images only
 
 -- remove any existing voice records before tightening the constraint
 delete from public.report_media where kind = 'voice';
@@ -57,20 +83,19 @@ alter table public.report_media
   add constraint report_media_mime_type_check
     check (mime_type in ('image/jpeg', 'image/png', 'image/webp'));
 
--- 5. storage bucket: narrow allowed mime types to images only
+-- 6. storage bucket: narrow allowed mime types to images only
 
 update storage.buckets
   set allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
   where id = 'report-media';
 
--- 6. rewrite submit_report()
+-- 7. rewrite submit_report() without symptoms and voice
 
 create or replace function public.submit_report(
   p_client_request_id  uuid,
   p_crops              text[],
   p_problem_type       text,
   p_assistance_type    text,
-  p_symptoms           text[],
   p_description        text,
   p_latitude           float8,
   p_longitude          float8,
@@ -160,15 +185,15 @@ begin
   -- the expected storage path prefix for files in this submission
   v_prefix := v_uid::text || '/' || p_client_request_id::text || '/';
 
-  -- insert the report row
+  -- insert the report row (no symptoms column)
   begin
     insert into public.incident_reports (
       farmer_id, client_request_id, crops, problem_type, assistance_type,
-      symptoms, description, latitude, longitude, location_source, barangay
+      description, latitude, longitude, location_source, barangay
     )
     values (
       v_uid, p_client_request_id, p_crops, p_problem_type, p_assistance_type,
-      coalesce(p_symptoms, '{}'), nullif(btrim(p_description), ''),
+      nullif(btrim(p_description), ''),
       v_lat, v_lon, p_location_source, btrim(p_barangay)
     )
     returning id, reference_no into v_id, v_ref;
@@ -219,3 +244,7 @@ begin
   return jsonb_build_object('id', v_id, 'reference_no', v_ref, 'duplicate', false);
 end;
 $$;
+
+-- permissions
+revoke execute on function public.submit_report(uuid, text[], text, text, text, float8, float8, text, text, jsonb) from public, anon;
+grant  execute on function public.submit_report(uuid, text[], text, text, text, float8, float8, text, text, jsonb) to authenticated;

@@ -209,7 +209,6 @@ export async function submitIncidentReport(
       p_crops: input.crops,
       p_problem_type: input.problem_type,
       p_assistance_type: input.assistance_type,
-      p_symptoms: [],
       p_description: trimmedDescription,
       p_latitude: null,
       p_longitude: null,
