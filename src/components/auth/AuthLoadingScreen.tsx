@@ -1,47 +1,74 @@
-// temporaryyy
-// fix the design soon
-
-import { Sprout } from "lucide-react";
 
 type AuthLoadingScreenProps = {
   message?: string;
 };
 
+const LOGO_PATH = "/images/branding/ALISTO%20logo.png";
+
 export default function AuthLoadingScreen({
   message = "Sandali lang, inihahanda na ang lahat...",
 }: AuthLoadingScreenProps) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-alisto-bg text-[#302D29]">
-      {/* background gradients */}
+    <div
+      role="status"
+      aria-live="polite"
+      className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#FFFDF8] px-6 text-[#493D50]"
+    >
+      {/* Warm ALIS'TO background */}
       <div
         aria-hidden="true"
-        className="fixed inset-0"
+        className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background: `
-            radial-gradient(ellipse at 10% 10%, rgba(73, 61, 80, 0.28) 0%, transparent 55%),
-            radial-gradient(ellipse at 90% 15%, rgba(166, 111, 102, 0.25) 0%, transparent 52%),
-            radial-gradient(ellipse at 85% 90%, rgba(162, 167, 123, 0.28) 0%, transparent 55%),
-            radial-gradient(ellipse at 10% 95%, rgba(102, 91, 73, 0.25) 0%, transparent 55%),
-            linear-gradient(135deg, #D8D0D9 0%, #E3D8D0 45%, #E6D8D1 75%, #DCE0D1 100%)
+            radial-gradient(
+              ellipse 85% 650px at 0% 0%,
+              rgba(255, 209, 139, 0.78) 0%,
+              rgba(255, 226, 173, 0.55) 28%,
+              rgba(255, 240, 212, 0.28) 58%,
+              transparent 100%
+            ),
+            radial-gradient(
+              ellipse 95% 80% at 100% 100%,
+              rgba(255, 209, 139, 0.68) 0%,
+              rgba(255, 228, 183, 0.46) 28%,
+              rgba(255, 241, 216, 0.24) 55%,
+              transparent 100%
+            ),
+            #FFFDF8
           `,
         }}
       />
 
       {/* Loading content */}
-      <div className="relative z-10 flex flex-col items-center gap-4 text-center">
-        <div className="flex h-16 w-16 animate-pulse items-center justify-center rounded-2xl bg-alisto-primary text-[#F4F2EA] shadow-xl">
-          <Sprout size={36} strokeWidth={2} />
+      <div className="relative z-10 flex w-full max-w-[340px] flex-col items-center text-center">
+        {/* Official ALIS'TO logo - smaller size */}
+        <img
+          src={LOGO_PATH}
+          alt="ALIS'TO"
+          className="h-16 w-auto max-w-full object-contain sm:h-20"
+        />
+
+        {/* Three bouncing loading dots */}
+        <div
+          aria-hidden="true"
+          className="mt-7 flex items-center justify-center gap-2"
+        >
+          <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#607F14] [animation-delay:-0.3s]" />
+
+          <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#8BA54A] [animation-delay:-0.15s]" />
+
+          <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#C4A16C]" />
         </div>
 
-        <div>
-          <p className="font-display text-xl font-bold tracking-tight text-alisto-primary">
-            ALIS&apos;TO
-          </p>
+        {/* Loading message */}
+        <p className="mt-5 text-[13px] font-semibold leading-relaxed text-[#795D44] sm:text-sm">
+          {message}
+        </p>
 
-          <p className="mt-1 text-xs font-semibold text-alisto-earth">
-            {message}
-          </p>
-        </div>
+        {/* Tagline */}
+        <p className="mt-2 text-[11px] text-[#92774F]">
+          Kaagapay ng mga magsasakang Pilipino
+        </p>
       </div>
     </div>
   );

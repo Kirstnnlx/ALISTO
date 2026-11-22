@@ -1,13 +1,19 @@
 
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+
+import AlistoLogo from "../AlistoLogo";
+
 import {
   Bell,
   ClipboardList,
   FilePlus2,
   House,
   LogOut,
-  Sprout,
   UserRound,
 } from "lucide-react";
 
@@ -17,7 +23,6 @@ type NavigationItem = {
   label: string;
   path: string;
   icon: typeof House;
-  available: boolean;
 };
 
 const navigationItems: NavigationItem[] = [
@@ -25,32 +30,36 @@ const navigationItems: NavigationItem[] = [
     label: "Dashboard",
     path: "/farmer/dashboard",
     icon: House,
-    available: true,
   },
   {
     label: "Mag-ulat",
     path: "/farmer/report",
     icon: FilePlus2,
-    available: false,
   },
   {
     label: "Aking mga Ulat",
     path: "/farmer/reports",
     icon: ClipboardList,
-    available: false,
   },
   {
     label: "Profile",
     path: "/farmer/profile",
     icon: UserRound,
-    available: false,
   },
 ];
 
 export default function FarmerNavigation() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] =
+    useState(false);
+
+  const activeIndex = navigationItems.findIndex(
+    (item) =>
+      location.pathname === item.path ||
+      location.pathname.startsWith(`${item.path}/`)
+  );
 
   async function handleLogout() {
     if (isLoggingOut) return;
@@ -68,53 +77,30 @@ export default function FarmerNavigation() {
 
   return (
     <>
-      {/* ======================================
-          FLOATING TOP NAVIGATION
-          ====================================== */}
-      <header className="relative z-50 w-full bg-transparent px-4 pt-5 sm:px-8 lg:px-10">
-        <div className="mx-auto flex min-h-[76px] max-w-[1720px] items-center justify-between gap-5 rounded-[26px] border border-white/80 bg-white/85 px-5 py-3 shadow-[0_12px_35px_rgba(73,61,80,0.12)] backdrop-blur-xl lg:px-8">
-          {/* ALIS'TO logo */}
+      {/* =====================================
+          TOP NAVIGATION
+          ===================================== */}
+      <header className="relative z-50 w-full pl-3 pr-5 pt-5 sm:px-10 lg:px-16">
+        <div className="mx-auto flex max-w-[1450px] items-center justify-between gap-3">
+          {/* OFFICIAL ALIS'TO LOGO */}
           <NavLink
             to="/farmer/dashboard"
-            className="flex shrink-0 items-center gap-3"
             aria-label="ALIS'TO Dashboard"
+            className="flex min-w-0 items-center transition-opacity duration-200 hover:opacity-85"
           >
-            <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[15px] bg-[#493D50] text-white">
-              <Sprout size={27} strokeWidth={1.8} />
-            </div>
-
-            <div className="hidden sm:block">
-              <p className="font-[family-name:var(--font-display)] text-[23px] font-extrabold leading-none tracking-tight text-[#493D50]">
-                ALIS'TO
-              </p>
-
-              <p className="mt-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#95866E]">
-                Katuwang sa Pagsasaka
-              </p>
-            </div>
+            <AlistoLogo
+              width={125}
+              className="w-[125px] sm:w-[155px] lg:w-[175px]"
+            />
           </NavLink>
 
-          {/* Desktop navigation links */}
+          {/* DESKTOP NAVIGATION */}
           <nav
             aria-label="Pangunahing nabigasyon"
-            className="hidden items-center gap-1 rounded-[20px] bg-[#F7F5F0]/85 p-1.5 lg:flex"
+            className="hidden items-center gap-1 lg:flex"
           >
             {navigationItems.map((item) => {
               const Icon = item.icon;
-
-              if (!item.available) {
-                return (
-                  <span
-                    key={item.path}
-                    aria-disabled="true"
-                    title="Hindi pa available"
-                    className="flex cursor-not-allowed items-center gap-2 rounded-[15px] px-4 py-3 text-sm font-semibold text-[#99938A]"
-                  >
-                    <Icon size={19} strokeWidth={1.8} />
-                    {item.label}
-                  </span>
-                );
-              }
 
               return (
                 <NavLink
@@ -122,100 +108,139 @@ export default function FarmerNavigation() {
                   to={item.path}
                   end
                   className={({ isActive }) =>
-                    `flex items-center gap-2 rounded-[15px] px-4 py-3 text-sm font-semibold transition-all ${
+                    `flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#603D59] ${
                       isActive
-                        ? "bg-white/95 text-[#493D50] shadow-[0_3px_12px_rgba(73,61,80,0.08)]"
-                        : "text-[#817B72] hover:bg-white/70 hover:text-[#493D50]"
+                        ? "bg-[#603D59] text-white shadow-[0_5px_15px_rgba(73,61,80,0.22)]"
+                        : "text-[#493D50] hover:-translate-y-0.5 hover:bg-[#FFF1D3]"
                     }`
                   }
                 >
-                  <Icon size={19} strokeWidth={1.8} />
-                  {item.label}
+                  <Icon
+                    size={17}
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                  />
+
+                  <span>{item.label}</span>
                 </NavLink>
               );
             })}
           </nav>
 
-          {/* Right-side actions */}
-          <div className="flex shrink-0 items-center gap-3">
-            {/* Notification icon */}
+          {/* RIGHT-SIDE CONTROLS */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* NOTIFICATIONS PLACEHOLDER */}
             <button
               type="button"
-              aria-label="Mga abiso"
-              title="Mga abiso"
               disabled
-              className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full border border-[#E9E3D9] bg-white/80 text-[#493D50] opacity-70"
+              aria-label="Mga abiso"
+              title="Malapit nang maging available ang mga abiso"
+              className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-[#493D50] opacity-80 backdrop-blur-sm"
             >
               <Bell size={21} strokeWidth={1.8} />
             </button>
 
-            {/* Logout */}
+            {/* LOGOUT */}
             <button
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#493D50] px-5 py-3 text-sm font-bold text-white shadow-[0_5px_14px_rgba(73,61,80,0.18)] transition-colors hover:bg-[#62516A] disabled:cursor-wait disabled:opacity-70"
+              aria-label={
+                isLoggingOut
+                  ? "Nagla-logout..."
+                  : "Mag-logout"
+              }
+              title="Mag-logout"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-[#493D50] backdrop-blur-sm transition-all duration-200 hover:bg-[#FFF1D3] hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#603D59] disabled:cursor-wait disabled:opacity-60"
             >
-              <LogOut size={19} strokeWidth={1.9} />
-
-              <span className="hidden sm:inline">
-                {isLoggingOut
-                  ? "Naglo-logout..."
-                  : "Mag-logout"}
-              </span>
+              <LogOut size={19} strokeWidth={1.8} />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ======================================
-          MOBILE BOTTOM NAVIGATION
-          ====================================== */}
+      {/* =====================================
+          MOBILE / TABLET BOTTOM NAVIGATION
+          ===================================== */}
       <nav
-        aria-label="Mobile navigation"
-        className="fixed bottom-3 left-3 right-3 z-50 rounded-[22px] border border-[#E9E3D9] bg-white/95 px-2 py-2 shadow-[0_8px_30px_rgba(73,61,80,0.16)] backdrop-blur-xl lg:hidden"
+        aria-label="Nabigasyon sa mobile"
+        className="fixed bottom-3 left-3 right-3 z-50 lg:hidden"
       >
-        <div className="grid grid-cols-4 gap-1">
-          {navigationItems.map((item) => {
-            const Icon = item.icon;
+        <div className="relative mx-auto max-w-[440px]">
+          {/* FLOATING CREAM BAR */}
+          <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#E9DCC8] bg-[#FFFCF7]/95 shadow-[0_8px_28px_rgba(73,61,80,0.17)] backdrop-blur-xl" />
 
-            if (!item.available) {
+          {/* MOVING ACTIVE CIRCLE */}
+          {activeIndex >= 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-[12px] z-10 flex h-[48px] w-[48px] items-center justify-center transition-[left] duration-300 ease-in-out motion-reduce:transition-none"
+              style={{
+                left: `calc((100% - 16px) * ${
+                  (activeIndex + 0.5) / navigationItems.length
+                } + 8px)`,
+                transform: "translateX(-50%)",
+              }}
+            >
+              <div className="flex h-[48px] w-[48px] items-center justify-center rounded-full border-[3px] border-[#E7A83D] bg-[#493D50] text-[#FFF8EC] shadow-[0_4px_10px_rgba(73,61,80,0.20)]">
+                {(() => {
+                  const ActiveIcon =
+                    navigationItems[activeIndex].icon;
+
+                  return (
+                    <ActiveIcon
+                      size={21}
+                      strokeWidth={2.2}
+                    />
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* NAVIGATION ITEMS */}
+          <div className="relative grid grid-cols-4 gap-1 px-2">
+            {navigationItems.map((item, index) => {
+              const Icon = item.icon;
+              const isActive = index === activeIndex;
+
               return (
-                <div
+                <NavLink
                   key={item.path}
-                  aria-disabled="true"
-                  className="flex min-h-[57px] flex-col items-center justify-center gap-1 rounded-xl text-[#AAA49A]"
+                  to={item.path}
+                  end
+                  aria-label={item.label}
+                  className="group relative flex h-[65px] min-w-0 flex-col items-center justify-end pb-3 transition-transform duration-200 active:scale-95 focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#603D59]"
                 >
-                  <Icon size={20} strokeWidth={1.8} />
+                  {/* INACTIVE ICON */}
+                  <span
+                    className={`absolute top-[12px] flex h-[26px] w-[26px] items-center justify-center transition-all duration-200 ${
+                      isActive
+                        ? "scale-75 opacity-0"
+                        : "scale-100 text-[#8D857C] opacity-100 group-hover:-translate-y-0.5 group-hover:text-[#603D59]"
+                    }`}
+                  >
+                    <Icon
+                      size={21}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </span>
 
-                  <span className="text-center text-[10px] font-semibold">
+                  {/* NAVIGATION LABEL */}
+                  <span
+                    className={`whitespace-nowrap text-center text-[9px] leading-tight transition-colors duration-300 ${
+                      isActive
+                        ? "font-bold text-[#493D50]"
+                        : "font-medium text-[#8D857C] group-hover:font-semibold group-hover:text-[#603D59]"
+                    }`}
+                  >
                     {item.label}
                   </span>
-                </div>
+                </NavLink>
               );
-            }
-
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                end
-                className={({ isActive }) =>
-                  `flex min-h-[57px] flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-                    isActive
-                      ? "bg-[#F1EBF1] text-[#493D50]"
-                      : "text-[#827A73] hover:bg-[#F7F5F0]"
-                  }`
-                }
-              >
-                <Icon size={20} strokeWidth={1.8} />
-
-                <span className="text-center text-[10px] font-semibold">
-                  {item.label}
-                </span>
-              </NavLink>
-            );
-          })}
+            })}
+          </div>
         </div>
       </nav>
     </>

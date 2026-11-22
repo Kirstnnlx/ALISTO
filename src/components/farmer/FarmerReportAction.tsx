@@ -1,18 +1,96 @@
 
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  Bug,
-  FilePlus2,
-  Leaf,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
-const reportTypes = [
-  { label: "Peste sa Pananim", icon: Bug },
-  { label: "Sakit sa Pananim", icon: Leaf },
-  { label: "Iba pang Banta", icon: TriangleAlert },
+function CropProblemIcon() {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className="h-7 w-7"
+      aria-hidden="true"
+    >
+      <path
+        d="M24 40V17"
+        stroke="#557A37"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M24 30C10 30 7 20 8 13C18 13 24 19 24 30Z"
+        fill="#8FBF59"
+      />
+      <path
+        d="M24 24C38 24 41 14 40 8C30 8 24 14 24 24Z"
+        fill="#5E9C4A"
+      />
+      <circle cx="17" cy="21" r="4.5" fill="#B75C48" />
+      <circle cx="32" cy="16" r="2.8" fill="#C7834F" />
+      <path
+        d="M9 40H39"
+        stroke="#9B754A"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function FarmSupportIcon() {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className="h-7 w-7"
+      aria-hidden="true"
+    >
+      <path
+        d="M10 20L24 9L38 20V35H10V20Z"
+        fill="#E7B46A"
+      />
+      <path
+        d="M7 21L24 7L41 21"
+        stroke="#A97540"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <rect
+        x="17"
+        y="23"
+        width="14"
+        height="17"
+        rx="3"
+        fill="#FFF0C8"
+      />
+      <path
+        d="M24 27V36M19.5 31.5H28.5"
+        stroke="#66934B"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7 40C13 36 18 36 24 40C30 36 35 36 41 40"
+        stroke="#A66F66"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+const services = [
+  {
+    label: "Problema sa Pananim",
+    Icon: CropProblemIcon,
+    background: "bg-[#E8EDCE]",
+  },
+  {
+    label: "Tulong sa Sakahan",
+    Icon: FarmSupportIcon,
+    background: "bg-[#F3DFCE]",
+  },
 ];
 
 export default function FarmerReportAction() {
@@ -21,78 +99,62 @@ export default function FarmerReportAction() {
   return (
     <section
       aria-labelledby="report-action-title"
-      className="relative flex h-full min-h-[450px] flex-col overflow-hidden rounded-[26px] bg-[#603D59] p-6 text-white shadow-[0_12px_30px_rgba(73,61,80,0.10)] sm:p-7"
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-[12px] bg-[#603D59] p-3 text-white shadow-[0_8px_24px_rgba(73,61,80,0.10)] sm:p-6"
     >
-      {/* Subtle decorative shapes */}
+      {/* Background decoration */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -right-24 h-72 w-72 rounded-full border-[40px] border-[#A66F66]/20"
+        className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full border-[22px] border-[#A66F66]/20"
       />
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-36 -left-20 h-52 w-[125%] rotate-[-7deg] rounded-[50%] bg-[#A66F66]/15"
-      />
+      <div className="relative z-10 flex flex-col">
+        {/* Heading */}
+        <h2
+          id="report-action-title"
+          className="font-[family-name:var(--font-display)] text-[14px] font-extrabold uppercase leading-[1.15] tracking-normal text-white sm:text-[24px]"
+        >
+          Kailangan ng Tulong?
+        </h2>
 
-      {/* Title and description */}
-      <div className="relative z-10 flex items-start gap-4">
-        <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-[18px] bg-white/10 sm:h-20 sm:w-20">
-          <FilePlus2
-            size={36}
-            strokeWidth={1.6}
-            aria-hidden="true"
-          />
+        {/* Description */}
+        <p className="mt-1.5 text-[10px] leading-[1.4] text-white/85 sm:mt-2 sm:text-sm">
+          Mag-ulat o humingi ng tulong.
+        </p>
+
+        {/* Informational service pills */}
+        <div className="mt-3 flex flex-col gap-1.5 sm:mt-4 sm:gap-2">
+          {services.map(({ label, Icon, background }) => (
+            <div
+              key={label}
+              className="flex min-w-0 items-center gap-1.5 rounded-full bg-[#FFF8EC]/70 px-1.5 py-1 sm:gap-2 sm:px-2 sm:py-1.5"
+            >
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${background}`}
+              >
+                <Icon />
+              </span>
+
+              <span className="min-w-0 text-[10px] font-bold leading-[1.2] text-[#493D50] sm:text-xs">
+                {label}
+              </span>
+            </div>
+          ))}
         </div>
 
-        <div className="min-w-0 border-l border-white/25 pl-4">
-          <h2
-            id="report-action-title"
-            className="font-[family-name:var(--font-display)] text-[25px] font-extrabold leading-[1.12] sm:text-[29px]"
-          >
-            Mag-ulat ng
-            <br />
-            Peste o Sakit
-          </h2>
-
-          <p className="mt-3 max-w-[320px] text-sm leading-6 text-white/90">
-            Ipaalam ang napansing peste o sakit sa
-            iyong pananim upang ito ay masuri.
-          </p>
-        </div>
-      </div>
-
-      {/* Reporting categories */}
-      <div className="relative z-10 mt-6 grid grid-cols-3 divide-x divide-white/20">
-        {reportTypes.map(({ label, icon: Icon }) => (
-          <div
-            key={label}
-            className="flex min-w-0 flex-col items-center gap-2 px-1 text-center sm:px-3"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-[15px] bg-[#FFF1D3] text-[#603D59] sm:h-14 sm:w-14">
-              <Icon
-                size={25}
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-            </span>
-
-            <span className="max-w-[110px] text-[11px] font-bold leading-4 sm:text-xs sm:leading-5">
-              {label}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {/* Main button */}
-      <div className="relative z-10 mt-auto pt-6">
+        {/* Main reporting button */}
         <button
           type="button"
           onClick={() => navigate("/farmer/report")}
-          className="mx-auto flex min-h-[54px] w-full max-w-[320px] items-center justify-center gap-3 rounded-full bg-[#FFF1D3] px-5 py-3 text-sm font-bold text-[#493D50] shadow-[0_6px_15px_rgba(32,20,32,0.12)] transition-all hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-base"
+          className="group mt-3 flex min-h-[40px] w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FFF1D3] px-3 py-2 text-[12px] font-bold text-[#493D50] shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#F7DBA3] hover:shadow-[0_6px_16px_rgba(30,20,30,0.22)] active:translate-y-0 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:mt-5 sm:min-h-[44px] sm:text-sm"
         >
-          <Plus size={21} aria-hidden="true" />
-          Gumawa ng Ulat
-          <ArrowRight size={20} aria-hidden="true" />
+          <span className="leading-none">Mag-ulat</span>
+
+          <ArrowUpRight
+            size={16}
+            strokeWidth={2}
+            aria-hidden="true"
+            className="shrink-0 self-center transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
         </button>
       </div>
     </section>
