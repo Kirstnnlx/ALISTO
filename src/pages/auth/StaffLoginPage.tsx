@@ -189,7 +189,7 @@ export default function StaffLoginPage() {
       )}
 
       <button type="submit" disabled={loading} className={`mt-6 ${submitClass}`}>
-        {loading ? "Signing in..." : "Sign In to Portal"} // idk if it should be called portal
+        {loading ? "Signing in..." : "Sign In to Portal"}
         {!loading && <ArrowRight size={17} />}
       </button>
     </StaffAuthShell>
