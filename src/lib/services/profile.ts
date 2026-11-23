@@ -1,6 +1,8 @@
 import { supabase } from "../supabase";
 import { normalizeMobile } from "./auth";
 
+export type UserRole = "farmer" | "office" | "expert";
+
 export type Profile = {
   id: string;
   full_name: string;
@@ -8,10 +10,15 @@ export type Profile = {
   barangay: string | null;
   latitude: number | null;
   longitude: number | null;
-  role: string;
+  role: UserRole;
   crops: string[];
   onboarding_completed: boolean;
+  is_active: boolean;
 };
+
+export function isStaffRole(role: string | undefined | null): role is "office" | "expert" {
+  return role === "office" || role === "expert";
+}
 
 export function isProfileComplete(
   p: { mobile_number: string | null; barangay: string | null } | null
@@ -19,14 +26,14 @@ export function isProfileComplete(
   return !!p?.mobile_number && !!p?.barangay;
 }
 
-// returns true only when the farmer has filled in their profile data and
-// has completed all four onboarding steps (flag set at the end of step 4)
 export function isOnboardingComplete(p: Profile | null): boolean {
   return !!p && isProfileComplete(p) && p.onboarding_completed;
 }
 
 export async function getMyProfile(): Promise<Profile | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) return null;
 
@@ -35,7 +42,6 @@ export async function getMyProfile(): Promise<Profile | null> {
   return (data as Profile) ?? null;
 }
 
-// saves full farmer profile data during onboarding step 2
 export async function saveOnboardingProfile(input: {
   mobile: string;
   barangay: string;
@@ -61,7 +67,9 @@ export async function saveOnboardingProfile(input: {
     return { error: "Pumili ng kahit isang uri ng pananim na iyong itinatanim." };
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     return { error: "Hindi ka naka-log in." };
@@ -86,9 +94,10 @@ export async function saveOnboardingProfile(input: {
   return { error: null };
 }
 
-// mark onboarding as completed for current farmer
 export async function completeOnboarding(): Promise<{ error: string | null }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     return { error: "Hindi ka naka-log in." };
@@ -106,7 +115,6 @@ export async function completeOnboarding(): Promise<{ error: string | null }> {
   return { error: null };
 }
 
-// where to go after registration/login
 export function nextPathAfterLogin(p: Profile | null) {
   if (!p) {
     return "/login";
@@ -114,10 +122,7 @@ export function nextPathAfterLogin(p: Profile | null) {
 
   switch (p.role) {
     case "farmer":
-      // farmer must complete the full onboarding flow before reaching the dashboard.
-      return isOnboardingComplete(p)
-        ? "/farmer/dashboard"
-        : "/onboarding";
+      return isOnboardingComplete(p) ? "/farmer/dashboard" : "/onboarding";
 
     case "office":
       return "/office/dashboard";

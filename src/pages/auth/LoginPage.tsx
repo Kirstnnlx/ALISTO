@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, CircleAlert } from "lucide-react";
-import { signInWithEmail, signInWithGoogle } from "../../lib/services/auth";
+import { signInWithEmail, signInWithGoogle, signOut } from "../../lib/services/auth";
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
 import { authErrors, isInvalidCredentials } from "../../lib/authErrors";
 import { validateLogin } from "../../lib/validation/authValidation";
@@ -50,7 +50,10 @@ export default function LoginPage() {
   useEffect(() => {
     getMyProfile()
       .then((p) => {
-        if (p) navigate(nextPathAfterLogin(p), { replace: true });
+        if (p) {
+          if (p.is_active === false) return;
+          navigate(nextPathAfterLogin(p), { replace: true });
+        }
       })
       .catch(() => {
         // Not logged in or network issue: just show the login form.
@@ -114,6 +117,14 @@ export default function LoginPage() {
 
       if (!profile) {
         setErrors({ form: PROFILE_ERROR });
+        return;
+      }
+
+      if (profile.is_active === false) {
+        await signOut();
+        setErrors({
+          form: "Hindi aktibo ang account na ito. Makipag-ugnayan sa tagapamahala o Tanggapan ng Pagsasaka.",
+        });
         return;
       }
 

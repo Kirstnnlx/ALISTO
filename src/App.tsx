@@ -1,12 +1,20 @@
 
 import { Routes, Route, Navigate } from "react-router-dom";
 
-// Authentication pages
+// Farmer authentication pages
 import RegisterPage from "./pages/auth/RegisterPage";
 import LoginPage from "./pages/auth/LoginPage";
 import AuthCallback from "./pages/auth/AuthCallback";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+
+// Staff authentication pages
+import StaffLoginPage from "./pages/auth/StaffLoginPage";
+import StaffAcceptInvitePage from "./pages/auth/StaffAcceptInvitePage";
+
+// Developer-only staff invitation page
+// It Operators in real life
+import StaffInvitePage from "./pages/dev/StaffInvitePage";
 
 // Onboarding page
 import OnboardingPage from "./pages/farmer/OnboardingPage";
@@ -32,6 +40,15 @@ export default function App() {
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      {/* Public Staff Auth Routes */}
+      <Route path="/staff/login" element={<StaffLoginPage />} />
+      <Route path="/staff/invite" element={<StaffAcceptInvitePage />} />
+
+      {/* Developer-Only Staff Creation Route (stripped from production builds) */}
+      {import.meta.env.DEV && (
+        <Route path="/dev/staff-invite" element={<StaffInvitePage />} />
+      )}
 
       {/* Farmer-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["farmer"]} />}>

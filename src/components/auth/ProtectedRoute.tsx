@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
@@ -7,10 +6,9 @@ import {
   isOnboardingComplete,
   nextPathAfterLogin,
   type Profile,
+  type UserRole,
 } from "../../lib/services/profile";
 import AuthLoadingScreen from "./AuthLoadingScreen";
-
-type UserRole = "farmer" | "office" | "expert";
 
 type ProtectedRouteProps = {
   allowedRoles: UserRole[];
@@ -19,15 +17,16 @@ type ProtectedRouteProps = {
 type AuthState =
   | { status: "loading" }
   | { status: "unauthenticated" }
+  | { status: "inactive" }
   | { status: "error" }
   | { status: "authenticated"; profile: Profile };
 
-export default function ProtectedRoute({
-  allowedRoles,
-}: ProtectedRouteProps) {
-  const [authState, setAuthState] = useState<AuthState>({
-    status: "loading",
-  });
+export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
+  const [authState, setAuthState] = useState<AuthState>({ status: "loading" });
+
+  const isStaffRoute =
+    allowedRoles.length > 0 && allowedRoles.every((r) => r === "office" || r === "expert");
+  const loginFallback = isStaffRoute ? "/staff/login" : "/login";
 
   useEffect(() => {
     let active = true;
@@ -55,6 +54,12 @@ export default function ProtectedRoute({
           return;
         }
 
+        if (profile.is_active === false) {
+          await supabase.auth.signOut();
+          if (active) setAuthState({ status: "inactive" });
+          return;
+        }
+
         setAuthState({
           status: "authenticated",
           profile,
@@ -76,10 +81,8 @@ export default function ProtectedRoute({
       if (event === "SIGNED_OUT" || !session) {
         setAuthState({ status: "unauthenticated" });
       } else if (event === "SIGNED_IN") {
-        // only run full verification on initial sign-in, not on routine tab-switching or TOKEN_REFRESHED
         void checkAccess();
       } else if (event === "USER_UPDATED") {
-        // silently refresh profile in the background without resetting the page to "loading"
         void getMyProfile().then((refreshedProfile) => {
           if (active && refreshedProfile) {
             setAuthState({ status: "authenticated", profile: refreshedProfile });
@@ -98,15 +101,17 @@ export default function ProtectedRoute({
     return <AuthLoadingScreen />;
   }
 
-  if (authState.status === "unauthenticated") {
-    return <Navigate to="/login" replace />;
+  if (authState.status === "unauthenticated" || authState.status === "inactive") {
+    return <Navigate to={loginFallback} replace />;
   }
 
   if (authState.status === "error") {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <p role="alert">
-          Hindi makuha ang iyong profile. Subukang i-refresh ang pahina.
+          {isStaffRoute
+            ? "Unable to load your staff profile. Please refresh the page."
+            : "Hindi makuha ang iyong profile. Subukang i-refresh ang pahina."}
         </p>
       </div>
     );
@@ -114,21 +119,17 @@ export default function ProtectedRoute({
 
   const profile = authState.profile;
 
-  if (!allowedRoles.includes(profile.role as UserRole)) {
+  if (!allowedRoles.includes(profile.role)) {
     return <Navigate to={nextPathAfterLogin(profile)} replace />;
   }
 
-  const needsOnboarding =
-    profile.role === "farmer" && !isOnboardingComplete(profile);
-
+  const needsOnboarding = profile.role === "farmer" && !isOnboardingComplete(profile);
   const isOnOnboarding = window.location.pathname === "/onboarding";
 
-  // redirect incomplete farmer away from dashboard or other protected pages to /onboarding
   if (needsOnboarding && !isOnOnboarding) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  // redirect a fully onboarded farmer away from /onboarding to /farmer/dashboard
   if (!needsOnboarding && isOnOnboarding) {
     return <Navigate to="/farmer/dashboard" replace />;
   }
