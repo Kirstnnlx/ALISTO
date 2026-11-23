@@ -1,12 +1,15 @@
 
 import { Routes, Route, Navigate } from "react-router-dom";
 
-// Authentication pages
+// Farmer authentication pages
 import RegisterPage from "./pages/auth/RegisterPage";
 import LoginPage from "./pages/auth/LoginPage";
 import AuthCallback from "./pages/auth/AuthCallback";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+
+// Staff authentication pages
+import StaffLoginPage from "./pages/auth/StaffLoginPage";
 
 // Onboarding page
 import OnboardingPage from "./pages/farmer/OnboardingPage";
@@ -32,6 +35,9 @@ export default function App() {
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      {/* Public Staff Auth Routes */}
+      <Route path="/staff/login" element={<StaffLoginPage />} />
 
       {/* Farmer-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["farmer"]} />}>
