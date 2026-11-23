@@ -114,6 +114,34 @@ export default function ProtectedRoute({
 
   const profile = authState.profile;
 
+  // if the account has been deactivated, prevent access and allow signing out
+  if (profile.is_active === false) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFF8EC] p-6 text-center">
+        <div className="max-w-md rounded-[16px] border border-[#C9B9A3] bg-white p-6 shadow-lg">
+          <h2 className="text-lg font-bold text-[#493D50]">
+            Hindi Aktibo ang Account
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[#795D44]">
+            Ang iyong account ay kasalukuyang hindi aktibo. Mangyaring
+            makipag-ugnayan sa tagapamahala o Tanggapan ng Pagsasaka para
+            sa karagdagang impormasyon.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              window.location.href = "/login";
+            }}
+            className="mt-5 rounded-full bg-[#65851D] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#587717]"
+          >
+            Bumalik sa Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!allowedRoles.includes(profile.role as UserRole)) {
     return <Navigate to={nextPathAfterLogin(profile)} replace />;
   }

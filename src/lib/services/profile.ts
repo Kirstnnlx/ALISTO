@@ -11,6 +11,7 @@ export type Profile = {
   role: string;
   crops: string[];
   onboarding_completed: boolean;
+  is_active?: boolean;
 };
 
 export function isProfileComplete(

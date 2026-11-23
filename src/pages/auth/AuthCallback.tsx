@@ -27,6 +27,11 @@ export default function AuthCallback() {
     if (!hasSession) return;
     (async () => {
       const profile = await getMyProfile();
+      if (profile && profile.is_active === false) {
+        await supabase.auth.signOut();
+        navigate("/login", { replace: true });
+        return;
+      }
       navigate(nextPathAfterLogin(profile), { replace: true });
     })();
   }, [hasSession, navigate]);
