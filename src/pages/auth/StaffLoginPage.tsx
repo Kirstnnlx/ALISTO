@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, CheckCircle2, CircleAlert } from "lucide-react";
 import { signInWithEmail, signOut } from "../../lib/services/auth";
 import {
@@ -112,14 +112,6 @@ export default function StaffLoginPage() {
       title="Staff Sign In"
       subtitle="Sign in with your assigned Municipal Office or Agricultural Expert credentials."
       onSubmit={handleSubmit}
-      footer={
-        <>
-          Are you a farmer reporting a crop issue?{" "}
-          <Link to="/login" className="font-semibold text-alisto-primary hover:underline">
-            Go to Farmer Login
-          </Link>
-        </>
-      }
     >
       {activatedNotice && (
         <div
@@ -197,7 +189,7 @@ export default function StaffLoginPage() {
       )}
 
       <button type="submit" disabled={loading} className={`mt-6 ${submitClass}`}>
-        {loading ? "Signing in..." : "Sign In to Portal"}
+        {loading ? "Signing in..." : "Sign In to Portal"} // idk if it should be called portal
         {!loading && <ArrowRight size={17} />}
       </button>
     </StaffAuthShell>

@@ -11,7 +11,6 @@ interface StaffAuthShellProps {
   title: string;
   subtitle: string;
   onSubmit?: (e: FormEvent) => void;
-  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -20,7 +19,6 @@ export default function StaffAuthShell({
   title,
   subtitle,
   onSubmit,
-  footer,
   children,
 }: StaffAuthShellProps) {
   return (
@@ -61,12 +59,6 @@ export default function StaffAuthShell({
             </form>
           ) : (
             children
-          )}
-
-          {footer && (
-            <div className="mt-6 border-t border-alisto-primary/10 pt-4 text-center text-xs text-alisto-primary/70">
-              {footer}
-            </div>
           )}
         </div>
       </main>
