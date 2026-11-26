@@ -34,12 +34,13 @@ export function formatCropList(crops: unknown): string {
 
 export type ReportTimelineStatus =
   | "pending"
+  | "under_review"
+  | "needs_info"
   | "verified"
-  | "assigned"
-  | "in_field"
+  | "rejected"
   | "resolved";
 
-  // checklist in expert but can be seen office
+// checklist in expert but can be seen office
 export interface ReportWorkflowStep {
   step: number;
   statusKey: ReportTimelineStatus;
@@ -56,31 +57,31 @@ export const EXPERT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
   },
   {
     step: 2,
-    statusKey: "verified",
-    title: "Under Expert Review",
+    statusKey: "under_review",
+    title: "Assigned & Under Field Review",
     description:
-      "A field specialist is currently evaluating the reported crop issue.",
+      "A field specialist has been assigned and is evaluating the reported crop issue.",
   },
   {
     step: 3,
-    statusKey: "assigned",
-    title: "Expert Dispatched",
+    statusKey: "needs_info",
+    title: "Additional Field Info Requested",
     description:
-      "A field specialist is heading to the farm location for an on-site inspection.",
+      "Follow-up details or on-site verification notes are being gathered.",
   },
   {
     step: 4,
-    statusKey: "in_field",
-    title: "Action in Progress",
+    statusKey: "verified",
+    title: "Field Condition Verified",
     description:
-      "On-site assessment and necessary agricultural assistance are currently underway.",
+      "On-site validation is complete and the report is endorsed for OCVAS action.",
   },
   {
     step: 5,
     statusKey: "resolved",
-    title: "Issue Resolved",
+    title: "Issue Resolved & Dispatched",
     description:
-      "Field intervention and case handling for the reported problem have been completed.",
+      "Government resource allocation and case handling have been completed.",
   },
 ];
 
@@ -90,13 +91,11 @@ export function computeOfficeStats(
   const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
   const pendingReview = reports.filter((r) =>
-    ["pending", "pending_review", "submitted"].includes(r.status.toLowerCase()),
+    ["pending", "under_review", "needs_info"].includes(r.status.toLowerCase()),
   ).length;
 
   const verifiedApproved = reports.filter((r) =>
-    ["verified", "resolved", "approved", "dispatched"].includes(
-      r.status.toLowerCase(),
-    ),
+    ["verified", "resolved"].includes(r.status.toLowerCase()),
   ).length;
 
   const weeklyNew = reports.filter(

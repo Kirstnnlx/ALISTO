@@ -22,15 +22,24 @@ export default function ResourceDispatchTab({
   officerName = "OCVAS Supervising Agriculturist",
   onRefresh,
 }: ResourceDispatchTabProps) {
+  
+  const savedDispatch =
+    report.endorsed_resources &&
+      !Array.isArray(report.endorsed_resources) &&
+      typeof report.endorsed_resources === "object"
+      ? report.endorsed_resources
+      : null;
+
   const [approvedResource, setApprovedResource] = useState<string>(
-    DEFAULT_RESOURCE
+    savedDispatch?.approved_resource || DEFAULT_RESOURCE
   );
   const [fulfillmentMethod, setFulfillmentMethod] = useState<string>(
-    FULFILLMENT_METHODS[0]
+    savedDispatch?.fulfillment_method || FULFILLMENT_METHODS[0]
   );
-  const [releaseDate, setReleaseDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
+  const [releaseDate, setReleaseDate] = useState<string>(
+    savedDispatch?.release_date || new Date().toISOString().slice(0, 10)
   );
+
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -46,6 +55,7 @@ export default function ResourceDispatchTab({
     report.status.toLowerCase()
   );
   const activeFeedback = feedback?.reportId === report.id ? feedback : null;
+
 
   const handleDispatchResource = async () => {
     setSaving(true);

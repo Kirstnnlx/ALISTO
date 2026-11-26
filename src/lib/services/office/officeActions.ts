@@ -39,7 +39,7 @@ export async function assignExpertToReport(
   }
 
   if (expertId) {
-    await updateReportStatus(reportId, "in_field");
+    await updateReportStatus(reportId, "under_review");
   }
 }
 
@@ -105,10 +105,12 @@ export async function dispatchReportResource(
     .upsert(
       {
         report_id: reportId,
-        approved_resource: payload.approvedResource,
-        fulfillment_method: payload.fulfillmentMethod,
-        release_date: payload.releaseDate,
-        resource_endorsed: true,
+        endorsed_resources: {
+          approved_resource: payload.approvedResource,
+          fulfillment_method: payload.fulfillmentMethod,
+          release_date: payload.releaseDate,
+          endorsed_at: now,
+        },
         reviewed_by: payload.officerId ?? null,
         updated_at: now,
       },

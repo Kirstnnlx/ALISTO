@@ -1,3 +1,10 @@
+export interface EndorsedResourceRecord {
+  approved_resource: string;
+  fulfillment_method: string;
+  release_date: string;
+  endorsed_at?: string;
+}
+
 export interface OfficeReportItem {
   id: string;
   reference_code: string;
@@ -20,12 +27,11 @@ export interface OfficeReportItem {
   assigned_expert_id: string | null;
   expert_notes?: string | null;
   revisit_date?: string | null;
-  endorsed_resources?: string[] | null;
+  endorsed_resources?: EndorsedResourceRecord | string[] | null;
   ai_classification?: string | null;
   ai_confidence?: number | null;
   ai_rationale?: string | null;
 }
-
 export interface OutbreakMapCluster {
   id: string;
   barangay: string;

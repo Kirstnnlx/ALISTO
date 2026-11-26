@@ -130,9 +130,12 @@ export async function getAllOfficeReports(): Promise<OfficeReportItem[]> {
           (assessmentObj?.assigned_expert_id as string) || null,
         expert_notes: (assessmentObj?.expert_notes as string) || null,
         revisit_date: (assessmentObj?.revisit_date as string) || null,
-        endorsed_resources: Array.isArray(assessmentObj?.endorsed_resources)
-          ? (assessmentObj.endorsed_resources as string[])
-          : [],
+        endorsed_resources:
+          assessmentObj?.endorsed_resources &&
+          typeof assessmentObj.endorsed_resources === "object"
+            ? (assessmentObj.endorsed_resources as
+                | OfficeReportItem["endorsed_resources"])
+            : null,
         ai_classification:
           (assessmentObj?.ai_classification as string) || null,
         ai_confidence:
