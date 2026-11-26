@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { supabase } from "../../../lib/supabase";
+import { parseExpertNotes } from "../../../lib/services/expert";
 import {
   EXPERT_WORKFLOW_STEPS,
   type ReportTimelineStatus,
@@ -17,12 +20,17 @@ const STATUS_STAGE_ORDER: Record<ReportTimelineStatus, number> = {
 interface FieldValidationTabProps {
   report: OfficeReportItem;
   experts: ExpertWithCaseload[];
+  onRefresh?: () => Promise<void>;
 }
 
 export default function FieldValidationTab({
   report,
   experts,
+  onRefresh,
 }: FieldValidationTabProps) {
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const parsedNotes = parseExpertNotes(report.expert_notes);
   const assignedExpertObj = experts.find(
     (e) => e.id === report.assigned_expert_id
   );
@@ -122,7 +130,8 @@ export default function FieldValidationTab({
             On-Site Verification Findings
           </span>
           <p className="mt-1 rounded-xl border border-alisto-surface-border bg-white p-3 leading-relaxed text-alisto-text">
-            {report.expert_notes ||
+            {parsedNotes.findings ||
+              report.expert_notes ||
               "Awaiting on-site validation notes from assigned Field Verifier."}
           </p>
         </div>
@@ -132,9 +141,8 @@ export default function FieldValidationTab({
             Recommended Preventive / Field Action
           </span>
           <p className="mt-1 rounded-xl border border-alisto-surface-border bg-white p-3 leading-relaxed text-alisto-text">
-            {report.expert_notes
-              ? "Follow field specialist sanitation and crop protection guidance recorded during on-site inspection."
-              : "Pending specialist field recommendation."}
+            {parsedNotes.recommendedAction ||
+              "Pending specialist field recommendation."}
           </p>
         </div>
       </div>
@@ -166,6 +174,37 @@ export default function FieldValidationTab({
           )}
         </p>
       </div>
+
+      {normalizedStatus !== "resolved" && (
+        <div className="space-y-2 pt-1">
+          {resolveError && (
+            <p className="text-xs font-medium text-alisto-danger">
+              {resolveError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={resolving}
+            onClick={async () => {
+              setResolving(true);
+              setResolveError(null);
+              const { error } = await supabase
+                .from("incident_reports")
+                .update({ status: "resolved" })
+                .eq("id", report.id);
+              setResolving(false);
+              if (error) {
+                setResolveError(error.message);
+                return;
+              }
+              await onRefresh?.();
+            }}
+            className="w-full rounded-xl bg-alisto-leaf px-4 py-2.5 text-xs font-bold text-white transition hover:bg-alisto-green disabled:opacity-50"
+          >
+            {resolving ? "Marking as Resolved..." : "Mark as Resolved"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

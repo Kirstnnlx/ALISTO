@@ -120,7 +120,11 @@ export default function ReportInspectDrawer({
             />
           )}
           {activeTab === "validation" && (
-            <FieldValidationTab report={report} experts={experts} />
+            <FieldValidationTab
+              report={report}
+              experts={experts}
+              onRefresh={onRefresh}
+            />
           )}
           {activeTab === "dispatch" && (
             <ResourceDispatchTab

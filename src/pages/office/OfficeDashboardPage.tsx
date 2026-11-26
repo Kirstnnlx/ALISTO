@@ -65,9 +65,7 @@ export default function OfficeDashboardPage() {
           const activeCases = fetchedReports.filter(
             (rep) =>
               rep.assigned_expert_id === exp.id &&
-              !["resolved", "closed", "surveillance_logged"].includes(
-                rep.status.toLowerCase()
-              )
+              !["resolved", "rejected"].includes(rep.status.toLowerCase())
           ).length;
 
           return {

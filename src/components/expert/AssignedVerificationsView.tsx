@@ -23,7 +23,9 @@ export default function AssignedVerificationsView({
 
   const displayedCases = useMemo(() => {
     if (queueFilter === "ACTIVE") {
-      return cases.filter((c) => c.status.toLowerCase() !== "resolved");
+      return cases.filter(
+        (c) => !["resolved", "rejected"].includes(c.status.toLowerCase())
+      );
     }
     return cases;
   }, [cases, queueFilter]);

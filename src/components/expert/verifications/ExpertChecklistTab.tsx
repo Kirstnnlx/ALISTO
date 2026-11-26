@@ -73,8 +73,9 @@ export default function ExpertChecklistTab({
     setFeedback(null);
     try {
       const chosenStep =
-        EXPERT_WORKFLOW_STEPS.find((s) => s.step === selectedStep) ??
-        EXPERT_WORKFLOW_STEPS[1];
+        EXPERT_WORKFLOW_STEPS.find(
+          (s) => s.step === Math.min(selectedStep, 4)
+        ) ?? EXPERT_WORKFLOW_STEPS[1];
 
       const combinedNotes = serializeExpertNotes({
         findings,
@@ -143,12 +144,18 @@ export default function ExpertChecklistTab({
         <div className="space-y-2">
           {EXPERT_WORKFLOW_STEPS.map((stepItem) => {
             const checked = stepItem.step <= selectedStep;
+            const isOfficeOnly = stepItem.statusKey === "resolved";
             return (
               <button
                 key={stepItem.statusKey}
                 type="button"
-                onClick={() => setSelectedStep(stepItem.step)}
-                className="flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition hover:border-alisto-primary/40"
+                disabled={isOfficeOnly}
+                onClick={() => !isOfficeOnly && setSelectedStep(stepItem.step)}
+                className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${
+                  isOfficeOnly
+                    ? "cursor-not-allowed opacity-60"
+                    : "hover:border-alisto-primary/40"
+                }`}
               >
                 <span
                   className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded text-[11px] font-extrabold ${
