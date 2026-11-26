@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import { compressImage } from "../utils/imageCompression";
 
+// ------- farmer's interface ------- 
 export type ReportCategory = "pest" | "weather" | "water" | "other";
 
 export type AssistanceType =
@@ -247,7 +248,7 @@ export async function submitIncidentReport(
 }
 
 
-// OCVAS Office Portal Queries & Helpers
+// ------- OCVAS Office Portal Queries & Helpers ------- 
 export interface OfficeReportItem {
   id: string;
   reference_code: string;
@@ -282,7 +283,7 @@ export interface OutbreakMapCluster {
 
 export interface OfficeDashboardStats {
   totalReports: number;
-  pendingTriage: number;
+  pendingReview: number;
   verifiedApproved: number;
   weeklyNew: number;
 }
@@ -402,7 +403,7 @@ export function computeOfficeStats(
 ): OfficeDashboardStats {
   const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
-  const pendingTriage = reports.filter((r) =>
+  const pendingReview = reports.filter((r) =>
     ["pending", "pending_review", "submitted"].includes(r.status.toLowerCase())
   ).length;
 
@@ -418,7 +419,7 @@ export function computeOfficeStats(
 
   return {
     totalReports: reports.length,
-    pendingTriage,
+    pendingReview,
     verifiedApproved,
     weeklyNew,
   };
