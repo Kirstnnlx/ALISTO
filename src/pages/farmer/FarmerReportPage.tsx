@@ -16,7 +16,7 @@ import { supabase } from "../../lib/supabase";
 import {
   submitIncidentReport,
   type SubmitReportResult,
-} from "../../lib/services/report";
+} from "../../lib/services/farmerReport";
 
 type ReportCategory = "pest" | "weather" | "water" | "other";
 type AssistanceType =

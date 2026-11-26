@@ -1,5 +1,5 @@
 import { ArrowRight, Calendar, ImageOff } from "lucide-react";
-import type { OfficeReportItem } from "../../lib/services/report";
+import type { OfficeReportItem } from "../../lib/services/farmerReport";
 
 interface RecentFarmerReportsSectionProps {
   reports: OfficeReportItem[];

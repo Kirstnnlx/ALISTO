@@ -2,7 +2,7 @@
 // not yet integrated
 
 import { MapPin, ArrowRight, Sprout, AlertTriangle } from "lucide-react";
-import type { OutbreakMapCluster } from "../../lib/services/report";
+import type { OutbreakMapCluster } from "../../lib/services/officeReport";
 
 const PIN_POSITIONS = [
   { left: "44%", top: "34%" },
