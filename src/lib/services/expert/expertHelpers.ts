@@ -13,17 +13,77 @@ const STAGE_INDEX: Record<string, number> = {
   rejected: 1,
 };
 
+export interface ParsedExpertNotes {
+  findings: string;
+  recommendedAction: string;
+  followUpNotes: string;
+}
+
+const ACTION_MARKER = "\n\n[Recommended Action]:\n";
+const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
+
+export function parseExpertNotes(
+  raw: string | null | undefined
+): ParsedExpertNotes {
+  const text = (raw || "").trim();
+  if (!text) {
+    return { findings: "", recommendedAction: "", followUpNotes: "" };
+  }
+
+  let findingsPart = text;
+  let actionPart = "";
+  let followUpPart = "";
+
+  const followUpIdx = findingsPart.indexOf(FOLLOWUP_MARKER);
+  if (followUpIdx !== -1) {
+    followUpPart = findingsPart
+      .slice(followUpIdx + FOLLOWUP_MARKER.length)
+      .trim();
+    findingsPart = findingsPart.slice(0, followUpIdx).trim();
+  }
+
+  const actionIdx = findingsPart.indexOf(ACTION_MARKER);
+  if (actionIdx !== -1) {
+    actionPart = findingsPart.slice(actionIdx + ACTION_MARKER.length).trim();
+    findingsPart = findingsPart.slice(0, actionIdx).trim();
+  }
+
+  return {
+    findings: findingsPart,
+    recommendedAction: actionPart,
+    followUpNotes: followUpPart,
+  };
+}
+
+export function serializeExpertNotes(parts: ParsedExpertNotes): string {
+  const sections: string[] = [];
+
+  if (parts.findings.trim()) {
+    sections.push(parts.findings.trim());
+  }
+  if (parts.recommendedAction.trim()) {
+    sections.push(`[Recommended Action]:\n${parts.recommendedAction.trim()}`);
+  }
+  if (parts.followUpNotes.trim()) {
+    sections.push(`[10-Day Revisit Note]:\n${parts.followUpNotes.trim()}`);
+  }
+
+  return sections.join("\n\n");
+}
+
 export function getCaseStageIndex(status: string): number {
   return STAGE_INDEX[status.toLowerCase()] ?? 2;
 }
 
 export function getCaseChecklistProgress(item: ExpertAssignedCase) {
   const stageIdx = getCaseStageIndex(item.status);
+  const { findings } = parseExpertNotes(item.expert_notes);
+
   const steps = EXPERT_WORKFLOW_STEPS.map((s) => ({
     ...s,
     done:
       s.step <= stageIdx ||
-      (s.step === 3 && Boolean(item.expert_notes.trim())),
+      (s.step === 3 && Boolean(findings.trim())),
   }));
 
   const completedCount = steps.filter((s) => s.done).length;
