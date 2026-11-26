@@ -16,7 +16,7 @@ import {
   type OfficeReportItem,
   type OutbreakMapCluster,
   type OfficeDashboardStats,
-} from "../../lib/services/officeReport";
+} from "../../lib/services/office";
 import {
   getActiveExperts,
   getCurrentStaffProfile,
