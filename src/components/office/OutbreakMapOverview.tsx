@@ -1,7 +1,7 @@
 // not final
 // not yet integrated
 
-import { MapPin, ArrowRight, Sprout, AlertTriangle } from "lucide-react";
+import { MapPin, Sprout, AlertTriangle } from "lucide-react";
 import type { OutbreakMapCluster } from "../../lib/services/officeReport";
 
 const PIN_POSITIONS = [
@@ -29,24 +29,13 @@ export default function OutbreakMapOverview({
 }: OutbreakMapOverviewProps) {
   return (
     <div className="flex-1 rounded-2xl border border-alisto-surface-border bg-alisto-surface p-5 shadow-xs">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-base font-bold text-alisto-primary">
-            Outbreak Map Overview
-          </h2>
-          <p className="text-xs text-alisto-muted">
-            Grouped by Batangas City barangay • Select a marker to inspect
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onViewMore}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-primary/20 bg-white px-3.5 py-2 text-xs font-semibold text-alisto-primary hover:bg-alisto-primary hover:text-white"
-        >
-          <span>View More</span>
-          <ArrowRight size={14} />
-        </button>
+      <div className="mb-4">
+        <h2 className="font-display text-base font-bold text-alisto-primary">
+          Outbreak Map Overview
+        </h2>
+        <p className="text-xs text-alisto-muted">
+          Grouped by Batangas City barangay • Select a marker to inspect
+        </p>
       </div>
 
       {clusters.length === 0 && !loading ? (

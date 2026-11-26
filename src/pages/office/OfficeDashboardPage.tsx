@@ -209,7 +209,7 @@ export default function OfficeDashboardPage() {
 
           {/* Bottom Recent Reports Section */}
           <RecentFarmerReportsSection
-            reports={reports.slice(0, 3)}
+            reports={reports}
             loading={loading}
             onViewMore={() => setActiveNav("reports")}
             onSelectReport={() => setActiveNav("reports")}

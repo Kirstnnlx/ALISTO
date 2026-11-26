@@ -1,5 +1,5 @@
-import { ArrowRight, Calendar, ImageOff } from "lucide-react";
-import type { OfficeReportItem } from "../../lib/services/farmerReport";
+import { ArrowRight, Calendar, ImageOff, MapPin } from "lucide-react";
+import type { OfficeReportItem } from "../../lib/services/officeReport";
 
 interface RecentFarmerReportsSectionProps {
   reports: OfficeReportItem[];
@@ -8,7 +8,7 @@ interface RecentFarmerReportsSectionProps {
   onSelectReport: (reportId: string) => void;
 }
 
-export default function RecentFarmerReports({
+export default function RecentFarmerReportsSection({
   reports,
   loading,
   onViewMore,
@@ -69,19 +69,28 @@ export default function RecentFarmerReports({
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="font-mono text-[11px] font-bold text-alisto-muted">
                         {report.reference_code}
                       </span>
-                      <h3 className="font-display text-sm font-bold text-alisto-primary">
-                        {report.crop_type} • {report.barangay}
+
+                      <h3 className="mt-0.5 truncate font-display text-sm font-bold capitalize text-alisto-primary">
+                        {report.crop_type}
                       </h3>
-                      <p className="text-[11px] text-alisto-muted">
-                        Farmer:{" "}
-                        <span className="font-medium text-alisto-text">
-                          {report.farmer_name}
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-alisto-muted">
+                        <span className="inline-flex items-center gap-1 font-medium text-alisto-terracotta-dark">
+                          <MapPin size={11} className="shrink-0" />
+                          Brgy. {report.barangay}
                         </span>
-                      </p>
+                        <span aria-hidden="true">•</span>
+                        <span>
+                          Farmer:{" "}
+                          <span className="font-medium text-alisto-text">
+                            {report.farmer_name}
+                          </span>
+                        </span>
+                      </div>
                     </div>
 
                     <span

@@ -55,6 +55,20 @@ const ASSISTANCE_TYPE_LABELS: Record<string, string> = {
   unsure: "Hindi Tiyak",
 };
 
+function formatCropList(crops: unknown): string {
+  if (!Array.isArray(crops) || crops.length === 0) {
+    return "Unspecified Crop";
+  }
+
+  return crops
+    .map((crop) =>
+      String(crop)
+        .trim()
+        .replace(/\b\w/g, (char) => char.toUpperCase())
+    )
+    .join(", ");
+}
+
 export async function getAllOfficeReports(): Promise<OfficeReportItem[]> {
   const { data, error } = await supabase
     .from("incident_reports")
@@ -222,7 +236,7 @@ export function buildOutbreakClusters(
       return {
         id: `CL-${i + 1}`,
         barangay,
-        crop: latest.crop_type,
+        crop: formatCropList(latest.crop_type),
         issue: latest.category,
         severity: hasCritical ? "Critical" : hasHigh ? "High" : "Moderate",
         reportCount: items.length,

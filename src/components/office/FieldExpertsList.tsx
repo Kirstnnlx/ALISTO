@@ -17,6 +17,10 @@ export default function FieldExpertsList({
   loading,
   onAssignCase,
 }: FieldExpertsRosterProps) {
+  const sortedExperts = [...experts].sort(
+    (a, b) => b.activeCases - a.activeCases
+  );
+
   return (
     <div className="flex flex-col rounded-2xl border border-alisto-surface-border bg-alisto-surface p-5 shadow-xs xl:col-span-4">
       <div className="mb-4 flex items-center justify-between">
@@ -33,14 +37,14 @@ export default function FieldExpertsList({
         </div>
       </div>
 
-      <div className="flex-1 space-y-3.5">
-        {experts.length === 0 && !loading ? (
+      <div className="flex-1 space-y-3.5 overflow-y-auto max-h-[540px] pr-1">
+        {sortedExperts.length === 0 && !loading ? (
           <div className="rounded-xl border border-dashed border-alisto-surface-border bg-white p-6 text-center text-xs text-alisto-muted">
             No active experts found in{" "}
             <code className="font-mono">profiles</code>.
           </div>
         ) : (
-          experts.map((expert) => (
+          sortedExperts.map((expert) => (
             <div
               key={expert.id}
               className="rounded-xl border border-alisto-surface-border bg-white p-4 transition hover:border-alisto-primary/35"
