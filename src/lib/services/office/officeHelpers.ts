@@ -58,30 +58,30 @@ export const EXPERT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
   {
     step: 2,
     statusKey: "under_review",
-    title: "Assigned & Under Field Review",
+    title: "Under Expert Review",
     description:
-      "A field specialist has been assigned and is evaluating the reported crop issue.",
+      "A field specialist is currently evaluating the reported crop issue.",
   },
   {
     step: 3,
     statusKey: "needs_info",
-    title: "Additional Field Info Requested",
+    title: "Expert Dispatched",
     description:
-      "Follow-up details or on-site verification notes are being gathered.",
+      "A field specialist is heading to the farm location for an on-site inspection.",
   },
   {
     step: 4,
     statusKey: "verified",
-    title: "Field Condition Verified",
+    title: "Action in Progress",
     description:
-      "On-site validation is complete and the report is endorsed for OCVAS action.",
+      "On-site assessment and necessary agricultural assistance are currently underway.",
   },
   {
     step: 5,
     statusKey: "resolved",
-    title: "Issue Resolved & Dispatched",
+    title: "Issue Resolved",
     description:
-      "Government resource allocation and case handling have been completed.",
+      "Field intervention and case handling for the reported problem have been completed.",
   },
 ];
 

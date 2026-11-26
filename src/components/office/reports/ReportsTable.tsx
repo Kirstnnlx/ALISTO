@@ -53,8 +53,21 @@ function getStatusBadge(status: string) {
   }
   if (["in_field", "under_review", "in_progress"].includes(normalized)) {
     return {
-      label: "In Field",
+      label: "Under Review",
       className: "border border-sky-200 bg-sky-50 text-sky-700",
+    };
+  }
+  if (normalized === "needs_info") {
+    return {
+      label: "Needs Info",
+      className: "border border-orange-200 bg-orange-50 text-orange-700",
+    };
+  }
+  if (normalized === "rejected") {
+    return {
+      label: "Rejected",
+      className:
+        "border border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger",
     };
   }
   if (["resolved", "dispatched"].includes(normalized)) {

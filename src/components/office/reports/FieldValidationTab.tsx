@@ -1,5 +1,18 @@
-import type { OfficeReportItem } from "../../../lib/services/office";
+import {
+  EXPERT_WORKFLOW_STEPS,
+  type ReportTimelineStatus,
+} from "../../../lib/services/office/officeHelpers";
+import type { OfficeReportItem } from "../../../lib/services/office/types";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
+
+const STATUS_STAGE_ORDER: Record<ReportTimelineStatus, number> = {
+  pending: 1,
+  under_review: 2,
+  needs_info: 3,
+  verified: 4,
+  resolved: 5,
+  rejected: 1,
+};
 
 interface FieldValidationTabProps {
   report: OfficeReportItem;
@@ -14,35 +27,20 @@ export default function FieldValidationTab({
     (e) => e.id === report.assigned_expert_id
   );
 
-  const hasExpert = Boolean(report.assigned_expert_id);
-  const hasNotes = Boolean(report.expert_notes?.trim());
-  const isResolved = ["verified", "resolved", "approved"].includes(
-    report.status.toLowerCase()
-  );
+  const normalizedStatus = report.status.toLowerCase() as ReportTimelineStatus;
+  const currentStage =
+    STATUS_STAGE_ORDER[normalizedStatus] ??
+    (report.assigned_expert_id ? 2 : 1);
 
-  const validationSteps = [
-    {
-      label: "Coordinate farm visit schedule with registered farmer",
-      done: hasExpert,
-    },
-    {
-      label: "Verify reported field condition & symptom severity on-site",
-      done: hasNotes || isResolved,
-    },
-    {
-      label: "Document field validation findings & observations",
-      done: hasNotes,
-    },
-    {
-      label: "Validate eligibility for requested government resources",
-      done: isResolved,
-    },
-    {
-      label:
-        "Submit field validation, preventive action & endorsement to OCVAS",
-      done: isResolved,
-    },
-  ];
+  const isResolved = ["verified", "resolved"].includes(normalizedStatus);
+
+  const validationSteps = EXPERT_WORKFLOW_STEPS.map((item) => ({
+    ...item,
+    done:
+      item.step <= currentStage ||
+      (item.step === 2 && Boolean(report.assigned_expert_id)) ||
+      (item.step === 3 && Boolean(report.expert_notes?.trim())),
+  }));
 
   const completedSteps = validationSteps.filter((s) => s.done).length;
   const progressPct = Math.round(
@@ -70,16 +68,16 @@ export default function FieldValidationTab({
           />
         </div>
 
-        <div className="space-y-2 pt-1">
-          {validationSteps.map((step, idx) => (
+        <div className="space-y-2.5 pt-1">
+          {validationSteps.map((step) => (
             <div
-              key={step.label}
-              className={`flex items-center gap-2 text-xs ${
+              key={step.statusKey}
+              className={`flex items-start gap-2.5 text-xs ${
                 step.done ? "text-alisto-text" : "text-alisto-muted"
               }`}
             >
               <span
-                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-extrabold ${
+                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-extrabold ${
                   step.done
                     ? "bg-alisto-leaf text-white"
                     : "border border-alisto-surface-border bg-white"
@@ -87,9 +85,14 @@ export default function FieldValidationTab({
               >
                 {step.done ? "✓" : ""}
               </span>
-              <span>
-                {idx + 1}. {step.label}
-              </span>
+              <div className="leading-snug">
+                <div className={step.done ? "font-semibold" : "font-medium"}>
+                  {step.step}. {step.title}
+                </div>
+                <p className="mt-0.5 text-[11px] text-alisto-muted">
+                  {step.description}
+                </p>
+              </div>
             </div>
           ))}
         </div>
