@@ -5,20 +5,7 @@ import {
   type OfficeReportItem,
 } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
-
-const RESOURCE_OPTIONS = [
-  "Biocontrol Agents / Trichogramma Pack",
-  "Certified Resistant Seeds / Grafted Seedlings",
-  "Foliar Fertilizer & Micronutrient Kit",
-  "Soil Analysis & Agricultural Lime Allocation",
-  "PCIC Crop Insurance & Calamity Endorsement",
-];
-
-const FULFILLMENT_METHODS = [
-  "Barangay Hall Drop-off",
-  "OCVAS Warehouse Pickup",
-  "Field Delivery",
-];
+import { RESOURCE_GROUPS, DEFAULT_RESOURCE, FULFILLMENT_METHODS } from "../../../data/resources";
 
 interface ResourceDispatchTabProps {
   report: OfficeReportItem;
@@ -36,7 +23,7 @@ export default function ResourceDispatchTab({
   onRefresh,
 }: ResourceDispatchTabProps) {
   const [approvedResource, setApprovedResource] = useState<string>(
-    RESOURCE_OPTIONS[1]
+    DEFAULT_RESOURCE
   );
   const [fulfillmentMethod, setFulfillmentMethod] = useState<string>(
     FULFILLMENT_METHODS[0]
@@ -107,11 +94,10 @@ export default function ResourceDispatchTab({
         {activeFeedback && (
           <div
             role="alert"
-            className={`rounded-xl border p-3 text-xs font-medium ${
-              activeFeedback.type === "success"
-                ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
-                : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
-            }`}
+            className={`rounded-xl border p-3 text-xs font-medium ${activeFeedback.type === "success"
+              ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
+              : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
+              }`}
           >
             {activeFeedback.message}
           </div>
@@ -135,10 +121,14 @@ export default function ResourceDispatchTab({
               onChange={(e) => setApprovedResource(e.target.value)}
               className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
             >
-              {RESOURCE_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
+              {RESOURCE_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.items.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
