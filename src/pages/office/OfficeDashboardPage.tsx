@@ -9,6 +9,7 @@ import FieldExpertsRoster, {
   type ExpertWithCaseload,
 } from "../../components/office/FieldExpertsList";
 import RecentFarmerReportsSection from "../../components/office/RecentFarmerReports";
+import ReportsQueueView from "../../components/office/ReportsQueueView";
 import {
   getAllOfficeReports,
   computeOfficeStats,
@@ -27,6 +28,7 @@ import { supabase } from "../../lib/supabase";
 
 export default function OfficeDashboardPage() {
   const [activeNav, setActiveNav] = useState<OfficeNavKey>("dashboard");
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [officer, setOfficer] = useState<CurrentOfficerProfile | null>(null);
 
   const [reports, setReports] = useState<OfficeReportItem[]>([]);
@@ -131,6 +133,11 @@ export default function OfficeDashboardPage() {
     }
   };
 
+  const handleOpenReport = (reportId: string) => {
+    setSelectedReportId(reportId);
+    setActiveNav("reports");
+  };
+
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     window.location.href = "/staff/login";
@@ -139,7 +146,10 @@ export default function OfficeDashboardPage() {
   return (
     <OfficeShell
       activeNav={activeNav}
-      onNavigate={setActiveNav}
+      onNavigate={(nav) => {
+        if (nav !== "reports") setSelectedReportId(null);
+        setActiveNav(nav);
+      }}
       pendingCount={stats.pendingReview}
       officerName={officer?.full_name || "Engr. Corazon Magpantay"}
       officerTitle={
@@ -174,7 +184,6 @@ export default function OfficeDashboardPage() {
                 />
                 <span>Refresh</span>
               </button>
-
             </div>
           </div>
 
@@ -203,7 +212,10 @@ export default function OfficeDashboardPage() {
             <FieldExpertsRoster
               experts={experts}
               loading={loading}
-              onAssignCase={() => setActiveNav("reports")}
+              onAssignCase={() => {
+                setSelectedReportId(null);
+                setActiveNav("reports");
+              }}
             />
           </div>
 
@@ -211,10 +223,21 @@ export default function OfficeDashboardPage() {
           <RecentFarmerReportsSection
             reports={reports}
             loading={loading}
-            onViewMore={() => setActiveNav("reports")}
-            onSelectReport={() => setActiveNav("reports")}
+            onViewMore={() => {
+              setSelectedReportId(null);
+              setActiveNav("reports");
+            }}
+            onSelectReport={handleOpenReport}
           />
         </div>
+      ) : activeNav === "reports" ? (
+        <ReportsQueueView
+          reports={reports}
+          experts={experts}
+          officerId={officer?.id}
+          initialReportId={selectedReportId}
+          onRefresh={loadDashboard}
+        />
       ) : (
         <div className="rounded-2xl border border-alisto-surface-border bg-alisto-surface p-6">
           <div className="flex items-center justify-between">

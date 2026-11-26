@@ -6,7 +6,7 @@ export interface ExpertWithCaseload extends OfficeExpertProfile {
   dutyStatus: "In Field" | "Available";
 }
 
-interface FieldExpertsRosterProps {
+interface FieldExpertsListsProps {
   experts: ExpertWithCaseload[];
   loading: boolean;
   onAssignCase: (expertId: string) => void;
@@ -16,7 +16,7 @@ export default function FieldExpertsList({
   experts,
   loading,
   onAssignCase,
-}: FieldExpertsRosterProps) {
+}: FieldExpertsListsProps) {
   const sortedExperts = [...experts].sort(
     (a, b) => b.activeCases - a.activeCases
   );
@@ -37,7 +37,7 @@ export default function FieldExpertsList({
         </div>
       </div>
 
-      <div className="flex-1 space-y-3.5 overflow-y-auto max-h-[540px] pr-1">
+      <div className="flex-1 space-y-3.5 overflow-y-auto max-h-135 pr-1">
         {sortedExperts.length === 0 && !loading ? (
           <div className="rounded-xl border border-dashed border-alisto-surface-border bg-white p-6 text-center text-xs text-alisto-muted">
             No active experts found in{" "}

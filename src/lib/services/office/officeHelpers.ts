@@ -32,6 +32,58 @@ export function formatCropList(crops: unknown): string {
     .join(", ");
 }
 
+export type ReportTimelineStatus =
+  | "pending"
+  | "verified"
+  | "assigned"
+  | "in_field"
+  | "resolved";
+
+  // checklist in expert but can be seen office
+export interface ReportWorkflowStep {
+  step: number;
+  statusKey: ReportTimelineStatus;
+  title: string;
+  description: string;
+}
+
+export const EXPERT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
+  {
+    step: 1,
+    statusKey: "pending",
+    title: "Report Received",
+    description: "The agriculture office has received the submitted report.",
+  },
+  {
+    step: 2,
+    statusKey: "verified",
+    title: "Under Expert Review",
+    description:
+      "A field specialist is currently evaluating the reported crop issue.",
+  },
+  {
+    step: 3,
+    statusKey: "assigned",
+    title: "Expert Dispatched",
+    description:
+      "A field specialist is heading to the farm location for an on-site inspection.",
+  },
+  {
+    step: 4,
+    statusKey: "in_field",
+    title: "Action in Progress",
+    description:
+      "On-site assessment and necessary agricultural assistance are currently underway.",
+  },
+  {
+    step: 5,
+    statusKey: "resolved",
+    title: "Issue Resolved",
+    description:
+      "Field intervention and case handling for the reported problem have been completed.",
+  },
+];
+
 export function computeOfficeStats(
   reports: OfficeReportItem[],
 ): OfficeDashboardStats {

@@ -45,8 +45,8 @@ export async function assignExpertToReport(
 
 export async function confirmReportSeverity(
   reportId: string,
-  confirmedSeverity: "Critical" | "High" | "Moderate",
-  officerId?: string,
+  confirmedSeverity: "Critical" | "High" | "Moderate" | "Low",
+  officerId?: string
 ): Promise<void> {
   const { error } = await supabase.from("report_assessments").upsert(
     {
@@ -56,7 +56,7 @@ export async function confirmReportSeverity(
       reviewed_by: officerId ?? null,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "report_id" },
+    { onConflict: "report_id" }
   );
 
   if (error) {
@@ -89,6 +89,51 @@ export async function saveFieldValidation(
   await updateReportStatus(reportId, payload.status);
 }
 
+export async function dispatchReportResource(
+  reportId: string,
+  payload: {
+    approvedResource: string;
+    fulfillmentMethod: string;
+    releaseDate: string;
+    officerId?: string;
+  }
+): Promise<void> {
+  const now = new Date().toISOString();
+
+  const { error: assessmentError } = await supabase
+    .from("report_assessments")
+    .upsert(
+      {
+        report_id: reportId,
+        approved_resource: payload.approvedResource,
+        fulfillment_method: payload.fulfillmentMethod,
+        release_date: payload.releaseDate,
+        resource_endorsed: true,
+        reviewed_by: payload.officerId ?? null,
+        updated_at: now,
+      },
+      { onConflict: "report_id" }
+    );
+
+  if (assessmentError) {
+    throw new Error(
+      `Failed to save resource allocation: ${assessmentError.message}`
+    );
+  }
+
+  const { error: reportError } = await supabase
+    .from("incident_reports")
+    .update({
+      status: "resolved",
+      updated_at: now,
+    })
+    .eq("id", reportId);
+
+  if (reportError) {
+    throw new Error(`Failed to mark report resolved: ${reportError.message}`);
+  }
+}
+
 export async function saveResourceDispatch(
   reportId: string,
   endorsedResources: string[],
@@ -108,3 +153,4 @@ export async function saveResourceDispatch(
     throw new Error(`Failed to save resource dispatch: ${error.message}`);
   }
 }
+

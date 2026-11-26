@@ -1,0 +1,182 @@
+import { useState, useMemo } from "react";
+import type { OfficeReportItem } from "../../lib/services/office";
+import type { ExpertWithCaseload } from "./FieldExpertsList";
+import ReportsFilterBar, {
+  type ReportStatusTab,
+} from "./reports/ReportsFilterBar";
+import ReportsTable from "./reports/ReportsTable";
+import ReportInspectDrawer from "./reports/ReportInspectDrawer";
+
+interface ReportsQueueViewProps {
+  reports: OfficeReportItem[];
+  experts: ExpertWithCaseload[];
+  officerId?: string;
+  initialReportId?: string | null;
+  onRefresh: () => Promise<void>;
+}
+
+const PAGE_SIZE = 5;
+
+export default function ReportsQueueView({
+  reports,
+  experts,
+  officerId,
+  initialReportId,
+  onRefresh,
+}: ReportsQueueViewProps) {
+  const [statusTab, setStatusTab] = useState<ReportStatusTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const [barangayFilter, setBarangayFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [inspectedReportId, setInspectedReportId] = useState<string | null>(
+    initialReportId ?? null
+  );
+
+  const counts = useMemo(() => {
+    let pending = 0;
+    let verified = 0;
+    let inField = 0;
+    let resolved = 0;
+
+    for (const r of reports) {
+      const s = r.status.toLowerCase();
+      if (["verified", "approved"].includes(s)) verified++;
+      else if (["in_field", "under_review", "in_progress"].includes(s))
+        inField++;
+      else if (["resolved", "dispatched"].includes(s)) resolved++;
+      else pending++;
+    }
+
+    return {
+      all: reports.length,
+      pending,
+      verified,
+      in_field: inField,
+      resolved,
+    };
+  }, [reports]);
+
+  const barangayOptions = useMemo(() => {
+    const unique = new Set(reports.map((r) => r.barangay).filter(Boolean));
+    return Array.from(unique).sort();
+  }, [reports]);
+
+  const filteredReports = useMemo(() => {
+    return reports.filter((r) => {
+      const s = r.status.toLowerCase();
+
+      if (
+        statusTab === "pending" &&
+        !["pending", "pending_review", "submitted"].includes(s)
+      ) {
+        return false;
+      }
+      if (statusTab === "verified" && !["verified", "approved"].includes(s)) {
+        return false;
+      }
+      if (
+        statusTab === "in_field" &&
+        !["in_field", "under_review", "in_progress"].includes(s)
+      ) {
+        return false;
+      }
+      if (
+        statusTab === "resolved" &&
+        !["resolved", "dispatched"].includes(s)
+      ) {
+        return false;
+      }
+
+      if (
+        severityFilter !== "all" &&
+        r.ai_severity.toLowerCase() !== severityFilter
+      ) {
+        return false;
+      }
+
+      if (barangayFilter !== "all" && r.barangay !== barangayFilter) {
+        return false;
+      }
+
+      if (searchQuery.trim() !== "") {
+        const q = searchQuery.toLowerCase();
+        const hit =
+          r.reference_code.toLowerCase().includes(q) ||
+          r.farmer_name.toLowerCase().includes(q) ||
+          r.crop_type.toLowerCase().includes(q) ||
+          r.barangay.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+
+      return true;
+    });
+  }, [reports, statusTab, severityFilter, barangayFilter, searchQuery]);
+
+  const paginatedReports = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredReports.slice(start, start + PAGE_SIZE);
+  }, [filteredReports, page]);
+
+  const inspectedReport = useMemo(
+    () => reports.find((r) => r.id === inspectedReportId) ?? null,
+    [reports, inspectedReportId]
+  );
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-alisto-primary">
+          Reports &amp; Resources
+        </h1>
+        <p className="mt-0.5 text-sm text-alisto-muted">
+          Triage farmer reports, validate field findings, and endorse OCVAS
+          agricultural resources
+        </p>
+      </div>
+
+      <ReportsFilterBar
+        counts={counts}
+        statusTab={statusTab}
+        onStatusTabChange={(tab) => {
+          setStatusTab(tab);
+          setPage(1);
+        }}
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        severityFilter={severityFilter}
+        onSeverityChange={(val) => {
+          setSeverityFilter(val);
+          setPage(1);
+        }}
+        barangayFilter={barangayFilter}
+        onBarangayChange={(val) => {
+          setBarangayFilter(val);
+          setPage(1);
+        }}
+        barangayOptions={barangayOptions}
+      />
+
+      <ReportsTable
+        reports={paginatedReports}
+        totalFilteredCount={filteredReports.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        onInspect={(report) => setInspectedReportId(report.id)}
+      />
+
+      <ReportInspectDrawer
+        key={inspectedReport?.id ?? "closed"}
+        report={inspectedReport}
+        experts={experts}
+        officerId={officerId}
+        onClose={() => setInspectedReportId(null)}
+        onRefresh={onRefresh}
+      />
+    </div>
+  );
+}
