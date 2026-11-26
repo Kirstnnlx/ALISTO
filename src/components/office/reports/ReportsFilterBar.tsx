@@ -3,16 +3,20 @@ import { Search, ChevronDown } from "lucide-react";
 export type ReportStatusTab =
   | "all"
   | "pending"
+  | "under_review"
+  | "needs_info"
   | "verified"
-  | "in_field"
-  | "resolved";
+  | "resolved"
+  | "rejected";
 
 interface StatusCounts {
   all: number;
   pending: number;
+  under_review: number;
+  needs_info: number;
   verified: number;
-  in_field: number;
   resolved: number;
+  rejected: number;
 }
 
 interface ReportsFilterBarProps {
@@ -43,9 +47,15 @@ export default function ReportsFilterBar({
   const tabs: Array<{ key: ReportStatusTab; label: string }> = [
     { key: "all", label: `All (${counts.all})` },
     { key: "pending", label: `Pending Review (${counts.pending})` },
+    { key: "under_review", label: `Under Review (${counts.under_review})` },
+    ...(counts.needs_info > 0
+      ? [{ key: "needs_info" as const, label: `Needs Info (${counts.needs_info})` }]
+      : []),
     { key: "verified", label: `Verified (${counts.verified})` },
-    { key: "in_field", label: `In Field (${counts.in_field})` },
     { key: "resolved", label: `Resolved (${counts.resolved})` },
+    ...(counts.rejected > 0
+      ? [{ key: "rejected" as const, label: `Rejected (${counts.rejected})` }]
+      : []),
   ];
 
   return (
@@ -59,10 +69,11 @@ export default function ReportsFilterBar({
               key={tab.key}
               type="button"
               onClick={() => onStatusTabChange(tab.key)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${active
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                active
                   ? "bg-alisto-primary text-white shadow-2xs"
                   : "border border-alisto-surface-border bg-alisto-surface/60 text-alisto-text hover:border-alisto-primary/40"
-                }`}
+              }`}
             >
               {tab.label}
             </button>

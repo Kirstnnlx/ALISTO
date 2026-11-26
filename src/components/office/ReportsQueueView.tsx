@@ -35,15 +35,20 @@ export default function ReportsQueueView({
 
   const counts = useMemo(() => {
     let pending = 0;
+    let underReview = 0;
+    let needsInfo = 0;
     let verified = 0;
-    let inField = 0;
+    let rejected = 0;
     let resolved = 0;
 
     for (const r of reports) {
       const s = r.status.toLowerCase();
       if (["verified", "approved"].includes(s)) verified++;
-      else if (["in_field", "under_review", "in_progress"].includes(s))
-        inField++;
+      else if (["under_review", "in_field", "in_progress"].includes(s))
+        underReview++;
+      else if (["needs_info", "returned", "incomplete"].includes(s))
+        needsInfo++;
+      else if (["rejected", "declined"].includes(s)) rejected++;
       else if (["resolved", "dispatched"].includes(s)) resolved++;
       else pending++;
     }
@@ -51,8 +56,10 @@ export default function ReportsQueueView({
     return {
       all: reports.length,
       pending,
+      under_review: underReview,
+      needs_info: needsInfo,
       verified,
-      in_field: inField,
+      rejected,
       resolved,
     };
   }, [reports]);
@@ -72,13 +79,22 @@ export default function ReportsQueueView({
       ) {
         return false;
       }
-      if (statusTab === "verified" && !["verified", "approved"].includes(s)) {
+      if (
+        statusTab === "under_review" &&
+        !["under_review", "in_field", "in_progress"].includes(s)
+      ) {
         return false;
       }
       if (
-        statusTab === "in_field" &&
-        !["in_field", "under_review", "in_progress"].includes(s)
+        statusTab === "needs_info" &&
+        !["needs_info", "returned", "incomplete"].includes(s)
       ) {
+        return false;
+      }
+      if (statusTab === "verified" && !["verified", "approved"].includes(s)) {
+        return false;
+      }
+      if (statusTab === "rejected" && !["rejected", "declined"].includes(s)) {
         return false;
       }
       if (
