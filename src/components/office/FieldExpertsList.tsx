@@ -59,34 +59,34 @@ export default function FieldExpertsList({
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    expert.activeCases >= 3
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expert.activeCases >= 3
                       ? "bg-alisto-amber/20 text-alisto-earth"
                       : "bg-alisto-leaf/15 text-alisto-leaf"
-                  }`}
+                    }`}
                 >
                   {expert.activeCases}{" "}
                   {expert.activeCases === 1 ? "Active Case" : "Active Cases"}
                 </span>
               </div>
 
-              {expert.barangay && (
+              {expert.assigned_barangays.length > 0 && (
                 <p className="mt-2 text-[11px] text-alisto-muted">
                   <span className="font-semibold text-alisto-text">
-                    Base Zone:
+                    Coverage ({expert.assigned_barangays.length}):
                   </span>{" "}
-                  {expert.barangay}
+                  {expert.assigned_barangays.slice(0, 3).join(", ")}
+                  {expert.assigned_barangays.length > 3 &&
+                    ` +${expert.assigned_barangays.length - 3} more`}
                 </p>
               )}
 
               <div className="mt-3 flex items-center justify-between border-t border-alisto-surface-border pt-2.5 text-[11px]">
                 <span className="flex items-center gap-1.5 font-medium text-alisto-muted">
                   <span
-                    className={`h-2 w-2 rounded-full ${
-                      expert.dutyStatus === "In Field"
+                    className={`h-2 w-2 rounded-full ${expert.dutyStatus === "In Field"
                         ? "bg-alisto-amber"
                         : "bg-alisto-leaf"
-                    }`}
+                      }`}
                   />
                   {expert.dutyStatus}
                 </span>

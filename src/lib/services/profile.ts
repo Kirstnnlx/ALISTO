@@ -21,7 +21,7 @@ export interface OfficeExpertProfile {
   id: string;
   full_name: string;
   specialization: string | null;
-  barangay: string | null;
+  assigned_barangays: string[];
   is_active: boolean;
 }
 
@@ -157,7 +157,7 @@ export function nextPathAfterLogin(p: Profile | null) {
 export async function getActiveExperts(): Promise<OfficeExpertProfile[]> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, specialization, barangay, is_active")
+    .select("id, full_name, specialization, assigned_barangays, is_active")
     .eq("role", "expert")
     .eq("is_active", true)
     .order("full_name", { ascending: true });
@@ -166,7 +166,12 @@ export async function getActiveExperts(): Promise<OfficeExpertProfile[]> {
     throw new Error(`Failed to load active field experts: ${error.message}`);
   }
 
-  return (data ?? []) as OfficeExpertProfile[];
+  return (data ?? []).map((row) => ({
+    ...row,
+    assigned_barangays: Array.isArray(row.assigned_barangays)
+      ? row.assigned_barangays
+      : [],
+  }));
 }
 
 export async function getCurrentStaffProfile(): Promise<CurrentOfficerProfile | null> {
