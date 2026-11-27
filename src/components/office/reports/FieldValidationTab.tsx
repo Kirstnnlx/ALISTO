@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { parseExpertNotes } from "../../../lib/services/expert";
 import {
-  EXPERT_WORKFLOW_STEPS,
+  OFFICE_WORKFLOW_STEPS,
   type ReportTimelineStatus,
 } from "../../../lib/services/office/officeHelpers";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
@@ -42,7 +42,7 @@ export default function FieldValidationTab({
 
   const isResolved = ["verified", "resolved"].includes(normalizedStatus);
 
-  const validationSteps = EXPERT_WORKFLOW_STEPS.map((item) => ({
+  const validationSteps = OFFICE_WORKFLOW_STEPS.map((item) => ({
     ...item,
     done:
       item.step <= currentStage ||

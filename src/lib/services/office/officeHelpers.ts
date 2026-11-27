@@ -48,7 +48,8 @@ export interface ReportWorkflowStep {
   description: string;
 }
 
-export const EXPERT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
+// this is for farmers website
+export const REPORT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
   {
     step: 1,
     statusKey: "pending",
@@ -84,6 +85,49 @@ export const EXPERT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
       "Field intervention and case handling for the reported problem have been completed.",
   },
 ];
+
+export const OFFICE_WORKFLOW_STEPS: readonly {
+  step: number;
+  statusKey: ReportTimelineStatus;
+  title: string;
+  description: string;
+}[] = [
+  {
+    step: 1,
+    statusKey: "pending",
+    title: "Report Received & Assesment",
+    description:
+      "Incident logged in the OCVAS queue and awaiting initial severity confirmation.",
+  },
+  {
+    step: 2,
+    statusKey: "under_review",
+    title: "Specialist Assigned",
+    description:
+      "Assigned to a Field Expert for desk review and verification scheduling.",
+  },
+  {
+    step: 3,
+    statusKey: "needs_info",
+    title: "On-Site Inspection Underway",
+    description:
+      "Field Expert dispatched to the farm location for physical crop assessment.",
+  },
+  {
+    step: 4,
+    statusKey: "verified",
+    title: "Findings Validated & Ready for Release",
+    description:
+      "On-site diagnosis confirmed; ready for OCVAS government resource allocation.",
+  },
+  {
+    step: 5,
+    statusKey: "resolved",
+    title: "Resource Dispatched & Case Resolved",
+    description:
+      "Approved inputs released to the farmer and incident record closed.",
+  },
+] as const;
 
 export function computeOfficeStats(
   reports: OfficeReportItem[],
@@ -147,4 +191,38 @@ export function buildOutbreakClusters(
         status: latest.status,
       };
     });
+}
+
+export function formatAuditDateTime(iso?: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const datePart = date.toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  });
+  const timePart = date.toLocaleTimeString("en-PH", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Manila",
+  });
+
+  return `${datePart} • ${timePart}`;
+}
+
+export function formatAuditDateOnly(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  // Append T00:00:00 so YYYY-MM-DD parses in local time without shifting a day
+  const date = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return dateStr;
+
+  return date.toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }

@@ -85,7 +85,7 @@ export default function ReportInspectDrawer({
           <div className="mt-4 flex gap-6">
             {(
               [
-                { key: "triage", label: "1. Triage & Verifier" },
+                { key: "triage", label: "1. Assessment & Verification" },
                 { key: "validation", label: "2. Field Validation" },
                 { key: "dispatch", label: "3. Resource Dispatch & PDF" },
               ] as const

@@ -1,8 +1,56 @@
-import {
-  EXPERT_WORKFLOW_STEPS,
-  type ReportTimelineStatus,
-} from "../office/officeHelpers";
+import type { ReportTimelineStatus } from "../office/officeHelpers";
 import type { ExpertAssignedCase } from "./types";
+
+export interface ExpertWorkflowStep {
+  step: number;
+  statusKey: ReportTimelineStatus;
+  title: string;
+  description: string;
+  owner: "office" | "expert" | "shared";
+}
+
+export const EXPERT_FIELD_STEPS: readonly ExpertWorkflowStep[] = [
+  {
+    step: 1,
+    statusKey: "pending",
+    title: "1. Case Intake & OCVAS Assignment",
+    description:
+      "Report logged by OCVAS Office and routed to your field verification queue.",
+    owner: "office",
+  },
+  {
+    step: 2,
+    statusKey: "under_review",
+    title: "2. Desk & Photo Evidence Review",
+    description:
+      "Review farmer's submitted crop photos, problem category, and farm GPS pin.",
+    owner: "expert",
+  },
+  {
+    step: 3,
+    statusKey: "needs_info",
+    title: "3. On-Site Farm Visit & Inspection",
+    description:
+      "Visit the farm location, inspect affected crops on-site, and log field findings.",
+    owner: "expert",
+  },
+  {
+    step: 4,
+    statusKey: "verified",
+    title: "4. Field Findings Validated & Endorsed",
+    description:
+      "Confirm on-site diagnosis and endorse the report to OCVAS for resource release.",
+    owner: "expert",
+  },
+  {
+    step: 5,
+    statusKey: "resolved",
+    title: "5. Resource Released & Case Closed",
+    description:
+      "OCVAS assistance dispatched and case closed (track 10-day revisit if scheduled).",
+    owner: "office",
+  },
+] as const;
 
 const STAGE_INDEX: Record<string, number> = {
   pending: 1,
@@ -79,7 +127,7 @@ export function getCaseChecklistProgress(item: ExpertAssignedCase) {
   const stageIdx = getCaseStageIndex(item.status);
   const { findings } = parseExpertNotes(item.expert_notes);
 
-  const steps = EXPERT_WORKFLOW_STEPS.map((s) => ({
+  const steps = EXPERT_FIELD_STEPS.map((s) => ({
     ...s,
     done:
       s.step <= stageIdx ||
@@ -94,12 +142,15 @@ export function getCaseChecklistProgress(item: ExpertAssignedCase) {
     completedCount,
     totalCount: steps.length,
     percent,
-    currentStatusKey: (EXPERT_WORKFLOW_STEPS[stageIdx - 1]?.statusKey ??
+    currentStatusKey: (EXPERT_FIELD_STEPS[stageIdx - 1]?.statusKey ??
       "under_review") as ReportTimelineStatus,
   };
 }
 
-export function addDaysToIsoDate(baseDateStr?: string | null, days = 10): string {
+export function addDaysToIsoDate(
+  baseDateStr?: string | null,
+  days = 10
+): string {
   const base = baseDateStr ? new Date(baseDateStr) : new Date();
   if (Number.isNaN(base.getTime())) {
     const fallback = new Date();

@@ -4,8 +4,17 @@ import {
   dispatchReportResource,
   type OfficeReportItem,
 } from "../../../lib/services/office";
+import {
+  formatAuditDateTime,
+  formatAuditDateOnly,
+} from "../../../lib/services/office/officeHelpers";
+import { parseExpertNotes } from "../../../lib/services/expert/expertHelpers";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
-import { RESOURCE_GROUPS, DEFAULT_RESOURCE, FULFILLMENT_METHODS } from "../../../data/resources";
+import {
+  RESOURCE_GROUPS,
+  DEFAULT_RESOURCE,
+  FULFILLMENT_METHODS,
+} from "../../../data/resources";
 
 interface ResourceDispatchTabProps {
   report: OfficeReportItem;
@@ -22,11 +31,10 @@ export default function ResourceDispatchTab({
   officerName = "OCVAS Supervising Agriculturist",
   onRefresh,
 }: ResourceDispatchTabProps) {
-  
   const savedDispatch =
     report.endorsed_resources &&
-      !Array.isArray(report.endorsed_resources) &&
-      typeof report.endorsed_resources === "object"
+    !Array.isArray(report.endorsed_resources) &&
+    typeof report.endorsed_resources === "object"
       ? report.endorsed_resources
       : null;
 
@@ -55,7 +63,7 @@ export default function ResourceDispatchTab({
     report.status.toLowerCase()
   );
   const activeFeedback = feedback?.reportId === report.id ? feedback : null;
-
+  const parsedNotes = parseExpertNotes(report.expert_notes);
 
   const handleDispatchResource = async () => {
     setSaving(true);
@@ -87,11 +95,12 @@ export default function ResourceDispatchTab({
     }
   };
 
-  const formattedDate = new Date(report.created_at).toLocaleDateString("en-PH", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  const submittedDateTime = formatAuditDateTime(report.created_at);
+  const assessmentDateTime = formatAuditDateTime(report.assessment_updated_at);
+  const resolvedDateTime = formatAuditDateTime(
+    savedDispatch?.endorsed_at || report.updated_at
+  );
+  const formattedReleaseDate = formatAuditDateOnly(releaseDate);
 
   const coordsText =
     report.latitude && report.longitude
@@ -104,10 +113,11 @@ export default function ResourceDispatchTab({
         {activeFeedback && (
           <div
             role="alert"
-            className={`rounded-xl border p-3 text-xs font-medium ${activeFeedback.type === "success"
-              ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
-              : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
-              }`}
+            className={`rounded-xl border p-3 text-xs font-medium ${
+              activeFeedback.type === "success"
+                ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
+                : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
+            }`}
           >
             {activeFeedback.message}
           </div>
@@ -215,21 +225,46 @@ export default function ResourceDispatchTab({
           </div>
           <ul className="space-y-1.5 pl-4 text-[11.5px] leading-relaxed text-alisto-muted">
             <li>
-              • {formattedDate} — Farmer {report.farmer_name} (Brgy.{" "}
-              {report.barangay}) submitted report via ALIS&apos;TO Farmer
-              Portal.
+              •{" "}
+              <strong className="font-semibold text-alisto-primary">
+                {submittedDateTime}
+              </strong>{" "}
+              — Farmer {report.farmer_name} (Brgy. {report.barangay}) submitted
+              report via ALIS&apos;TO Farmer Portal.
             </li>
             {assignedExpertObj && (
               <li>
-                • Assigned {assignedExpertObj.full_name} (
+                •{" "}
+                {assessmentDateTime && (
+                  <>
+                    <strong className="font-semibold text-alisto-primary">
+                      {assessmentDateTime}
+                    </strong>{" "}
+                    —{" "}
+                  </>
+                )}
+                Assigned {assignedExpertObj.full_name} (
                 {assignedExpertObj.specialization || "Field Specialist"}) for
                 field verification.
               </li>
             )}
             {isResolved && (
               <li>
-                • Approved &amp; marked Resolved: {approvedResource} (
-                {fulfillmentMethod}, release {releaseDate}).
+                •{" "}
+                {resolvedDateTime && (
+                  <>
+                    <strong className="font-semibold text-alisto-primary">
+                      {resolvedDateTime}
+                    </strong>{" "}
+                    —{" "}
+                  </>
+                )}
+                Approved &amp; marked{" "}
+                {report.status.toLowerCase() === "resolved"
+                  ? "Resolved"
+                  : "Verified"}
+                : {approvedResource} ({fulfillmentMethod}, release{" "}
+                {formattedReleaseDate}).
               </li>
             )}
           </ul>
@@ -315,7 +350,7 @@ export default function ResourceDispatchTab({
                       {report.reference_code}
                     </p>
                     <p className="text-[11px] text-stone-500">
-                      Submitted: {formattedDate}
+                      Submitted: {submittedDateTime}
                     </p>
                   </div>
                 </div>
@@ -361,18 +396,19 @@ export default function ResourceDispatchTab({
                   </p>
                   <p className="text-stone-900">
                     <strong>Findings:</strong>{" "}
-                    {report.expert_notes ||
+                    {parsedNotes.findings ||
                       "Validated on-site by OCVAS Field Verification Unit."}
                   </p>
                   <p className="text-stone-700">
                     <strong>Recommended Action:</strong>{" "}
-                    {report.expert_notes
-                      ? "Follow field specialist sanitation and crop protection protocol."
-                      : "Standard crop protection and sanitation protocol."}
+                    {parsedNotes.recommendedAction ||
+                      "Standard crop protection and sanitation protocol."}
                   </p>
                   <p className="text-[11px] text-stone-500">
                     <strong>10-Day Follow-Up Revisit:</strong>{" "}
-                    {report.revisit_date || "Not Required"}
+                    {report.revisit_date
+                      ? formatAuditDateOnly(report.revisit_date)
+                      : "Not Required"}
                   </p>
                 </div>
 
@@ -385,7 +421,7 @@ export default function ResourceDispatchTab({
                   </p>
                   <p className="text-[11px] text-stone-600">
                     Fulfillment: <strong>{fulfillmentMethod}</strong> • Release
-                    Date: <strong>{releaseDate}</strong>
+                    Date: <strong>{formattedReleaseDate}</strong>
                   </p>
                 </div>
 

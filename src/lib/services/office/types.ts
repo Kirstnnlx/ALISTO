@@ -21,6 +21,8 @@ export interface OfficeReportItem {
   photo_url: string | null;
   photo_filename?: string | null;
   created_at: string;
+  updated_at?: string | null;
+  assessment_updated_at?: string | null;
   farmer_name: string;
   farmer_phone?: string | null;
   farm_size_ha?: number | null;

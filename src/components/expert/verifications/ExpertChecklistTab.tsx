@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { Loader2, CalendarClock, CheckCircle2 } from "lucide-react";
+import type { ReportTimelineStatus } from "../../../lib/services/office";
 import {
-  EXPERT_WORKFLOW_STEPS,
-  type ReportTimelineStatus,
-} from "../../../lib/services/office";
-import {
+  EXPERT_FIELD_STEPS,
   addDaysToIsoDate,
   getCaseStageIndex,
   saveExpertFieldVerification,
@@ -13,11 +11,6 @@ import {
   type ExpertAssignedCase,
   type FollowUpStatus,
 } from "../../../lib/services/expert";
-
-interface ExpertChecklistTabProps {
-  report: ExpertAssignedCase;
-  onRefresh: () => Promise<void>;
-}
 
 interface ExpertChecklistTabProps {
   report: ExpertAssignedCase;
@@ -58,7 +51,7 @@ export default function ExpertChecklistTab({
   } | null>(null);
 
   const progressPct = Math.round(
-    (selectedStep / EXPERT_WORKFLOW_STEPS.length) * 100
+    (selectedStep / EXPERT_FIELD_STEPS.length) * 100
   );
 
   const handleAutoSet10Days = () => {
@@ -73,9 +66,9 @@ export default function ExpertChecklistTab({
     setFeedback(null);
     try {
       const chosenStep =
-        EXPERT_WORKFLOW_STEPS.find(
+        EXPERT_FIELD_STEPS.find(
           (s) => s.step === Math.min(selectedStep, 4)
-        ) ?? EXPERT_WORKFLOW_STEPS[1];
+        ) ?? EXPERT_FIELD_STEPS[1];
 
       const combinedNotes = serializeExpertNotes({
         findings,
@@ -123,14 +116,14 @@ export default function ExpertChecklistTab({
         </div>
       )}
 
-      {/* 5-Step Field Verification Checklist (Synced with EXPERT_WORKFLOW_STEPS) */}
+      {/* 5-Step Field Verification Checklist */}
       <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4">
         <div className="flex items-center justify-between text-xs">
           <strong className="text-alisto-primary">
             5-Step Field Verification Checklist
           </strong>
           <strong className="text-alisto-green">
-            {selectedStep}/{EXPERT_WORKFLOW_STEPS.length} ({progressPct}%)
+            {selectedStep}/{EXPERT_FIELD_STEPS.length} ({progressPct}%)
           </strong>
         </div>
 
@@ -142,9 +135,9 @@ export default function ExpertChecklistTab({
         </div>
 
         <div className="space-y-2">
-          {EXPERT_WORKFLOW_STEPS.map((stepItem) => {
+          {EXPERT_FIELD_STEPS.map((stepItem) => {
             const checked = stepItem.step <= selectedStep;
-            const isOfficeOnly = stepItem.statusKey === "resolved";
+            const isOfficeOnly = stepItem.owner === "office";
             return (
               <button
                 key={stepItem.statusKey}
@@ -153,7 +146,7 @@ export default function ExpertChecklistTab({
                 onClick={() => !isOfficeOnly && setSelectedStep(stepItem.step)}
                 className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${
                   isOfficeOnly
-                    ? "cursor-not-allowed opacity-60"
+                    ? "cursor-not-allowed opacity-65"
                     : "hover:border-alisto-primary/40"
                 }`}
               >
@@ -174,7 +167,7 @@ export default function ExpertChecklistTab({
                         : "text-alisto-text"
                     }`}
                   >
-                    {stepItem.step}. {stepItem.title}
+                    {stepItem.title}
                   </div>
                   <p className="mt-0.5 text-[11px] text-alisto-muted">
                     {stepItem.description}
