@@ -11,14 +11,28 @@ import type {
 interface AssignedVerificationsViewProps {
   cases: ExpertAssignedCase[];
   onRefresh: () => Promise<void>;
+  initialSelectedCaseId?: string | null;
 }
 
 export default function AssignedVerificationsView({
   cases,
   onRefresh,
+  initialSelectedCaseId = null,
 }: AssignedVerificationsViewProps) {
-  const [queueFilter, setQueueFilter] = useState<ExpertQueueFilter>("ACTIVE");
-  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<ExpertQueueFilter>(() => {
+    if (!initialSelectedCaseId) return "ACTIVE";
+    const target = cases.find((c) => c.id === initialSelectedCaseId);
+    if (
+      target &&
+      ["resolved", "rejected"].includes(target.status.toLowerCase())
+    ) {
+      return "ALL";
+    }
+    return "ACTIVE";
+  });
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(
+    initialSelectedCaseId
+  );
   const [activeTab, setActiveTab] = useState<ExpertCaseTab>("verification");
 
   const displayedCases = useMemo(() => {

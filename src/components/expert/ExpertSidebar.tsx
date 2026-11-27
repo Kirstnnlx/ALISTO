@@ -28,18 +28,18 @@ export default function ExpertSidebar({
       .join("") || "FE";
 
   return (
-    <aside className="flex w-full shrink-0 flex-col justify-between border-b border-white/10 bg-alisto-primary text-alisto-cream lg:w-64 lg:border-r lg:border-b-0">
+    <aside className="flex w-full shrink-0 flex-col justify-between border-b border-white/10 bg-alisto-primary text-alisto-cream lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-r lg:border-b-0">
       {/* Top Profile & Navigation */}
       <div className="space-y-5 p-4">
-        <div className="flex items-center gap-3 px-1">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alisto-terracotta font-display text-xs font-extrabold text-white">
+        <div className="flex items-start gap-3 px-1">
+          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alisto-terracotta font-display text-xs font-extrabold text-white">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-sm font-bold text-alisto-cream">
+            <div className="font-display text-sm font-bold leading-snug text-alisto-cream">
               {expertName}
             </div>
-            <div className="truncate text-[11px] text-alisto-cream/75">
+            <div className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-alisto-cream/75">
               {expertRole}
             </div>
           </div>
@@ -58,9 +58,9 @@ export default function ExpertSidebar({
                 : "text-alisto-cream/85 hover:bg-white/10"
             }`}
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex items-center gap-2.5 leading-snug">
               <ClipboardCheck size={16} className="shrink-0" />
-              <span className="truncate">Assigned Verifications</span>
+              <span>Assigned Verifications</span>
             </span>
             {assignedCount > 0 && (
               <span className="shrink-0 rounded-full bg-alisto-terracotta px-2 py-0.5 text-[10.5px] font-bold text-white">
@@ -78,9 +78,9 @@ export default function ExpertSidebar({
                 : "text-alisto-cream/85 hover:bg-white/10"
             }`}
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex items-center gap-2.5 leading-snug">
               <CalendarDays size={16} className="shrink-0" />
-              <span className="truncate">Field Schedule</span>
+              <span>Field Schedule</span>
             </span>
           </button>
         </nav>

@@ -11,6 +11,7 @@ import ExpertSidebar, {
   type ExpertNavSection,
 } from "../../components/expert/ExpertSidebar";
 import AssignedVerificationsView from "../../components/expert/AssignedVerificationsView";
+import FieldScheduleView from "../../components/expert/FieldScheduleView";
 
 async function fetchExpertWorkspaceData() {
   const {
@@ -44,6 +45,7 @@ export default function ExpertDashboardPage() {
 
   const [activeSection, setActiveSection] =
     useState<ExpertNavSection>("verifications");
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
   const [expertName, setExpertName] = useState("Field Specialist");
   const [expertRole, setExpertRole] = useState(
     "OCVAS Agricultural Field Verifier"
@@ -106,19 +108,24 @@ export default function ExpertDashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-alisto-surface lg:flex-row">
-      <ExpertSidebar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        assignedCount={cases.length}
-        expertName={expertName}
-        expertRole={expertRole}
-        onSignOut={handleSignOut}
-      />
+    <div className="flex min-h-screen flex-col bg-alisto-surface lg:flex-row print:bg-white">
+      <div className="print:hidden">
+        <ExpertSidebar
+          activeSection={activeSection}
+          onSelectSection={(section) => {
+            if (section === "verifications") setSelectedCaseId(null);
+            setActiveSection(section);
+          }}
+          assignedCount={cases.length}
+          expertName={expertName}
+          expertRole={expertRole}
+          onSignOut={handleSignOut}
+        />
+      </div>
 
       <main className="flex min-w-0 flex-1 flex-col">
         {/* Page Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-alisto-surface-border bg-white px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-alisto-surface-border bg-white px-6 py-4 print:hidden">
           <div>
             <h1 className="font-display text-lg font-bold text-alisto-text">
               {activeSection === "verifications"
@@ -147,11 +154,11 @@ export default function ExpertDashboardPage() {
         </header>
 
         {/* Page Body */}
-        <div className="mx-auto w-full max-w-7xl flex-1 space-y-5 p-6">
+        <div className="mx-auto w-full max-w-7xl flex-1 space-y-5 p-6 print:max-w-none print:p-0">
           {error && (
             <div
               role="alert"
-              className="rounded-2xl border border-alisto-danger/30 bg-alisto-danger/10 p-4 text-xs font-medium text-alisto-danger"
+              className="rounded-2xl border border-alisto-danger/30 bg-alisto-danger/10 p-4 text-xs font-medium text-alisto-danger print:hidden"
             >
               {error}
             </div>
@@ -167,21 +174,20 @@ export default function ExpertDashboardPage() {
             </div>
           ) : activeSection === "verifications" ? (
             <AssignedVerificationsView
+              key={selectedCaseId ?? "default"}
               cases={cases}
               onRefresh={handleRefresh}
+              initialSelectedCaseId={selectedCaseId}
             />
           ) : (
-            <div className="rounded-2xl border border-alisto-surface-border bg-white p-8 text-center text-xs text-alisto-muted shadow-2xs">
-              Field Schedule view is next — switch back to{" "}
-              <button
-                type="button"
-                onClick={() => setActiveSection("verifications")}
-                className="font-bold text-alisto-terracotta-dark underline"
-              >
-                Assigned Verifications
-              </button>{" "}
-              to inspect active cases.
-            </div>
+            <FieldScheduleView
+              cases={cases}
+              expertName={expertName}
+              onSelectCase={(report) => {
+                setSelectedCaseId(report.id);
+                setActiveSection("verifications");
+              }}
+            />
           )}
         </div>
       </main>
