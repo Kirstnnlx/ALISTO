@@ -70,12 +70,13 @@ export default function ReportReviewTab({
         reasons.push("Specialization match");
       }
 
-      if (
-        exp.barangay &&
-        exp.barangay.toLowerCase() === report.barangay.toLowerCase()
-      ) {
+      const coversReportBarangay = exp.assigned_barangays.some(
+        (b) => b.toLowerCase() === report.barangay.toLowerCase()
+      );
+
+      if (coversReportBarangay) {
         score += 4;
-        reasons.push(`Brgy. ${report.barangay} zone`);
+        reasons.push(`Covers Brgy. ${report.barangay}`);
       }
 
       score -= exp.activeCases;
@@ -148,9 +149,8 @@ export default function ReportReviewTab({
       setFeedback({
         reportId: report.id,
         type: "success",
-        message: `Assigned ${chosen?.full_name ?? "specialist"} to ${
-          report.reference_code
-        }.`,
+        message: `Assigned ${chosen?.full_name ?? "specialist"} to ${report.reference_code
+          }.`,
       });
     } catch (err) {
       setFeedback({
@@ -198,11 +198,10 @@ export default function ReportReviewTab({
       {activeFeedback && (
         <div
           role="alert"
-          className={`rounded-xl border p-3 text-xs font-medium ${
-            activeFeedback.type === "success"
+          className={`rounded-xl border p-3 text-xs font-medium ${activeFeedback.type === "success"
               ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
               : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
-          }`}
+            }`}
         >
           {activeFeedback.message}
         </div>
@@ -216,11 +215,10 @@ export default function ReportReviewTab({
             <span>AI Preliminary Severity &amp; Classification</span>
           </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-              report.severity_confirmed
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${report.severity_confirmed
                 ? "bg-green-100 text-green-800"
                 : "bg-amber-100 text-amber-800"
-            }`}
+              }`}
           >
             {report.severity_confirmed
               ? "OCVAS Confirmed"

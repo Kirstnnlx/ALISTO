@@ -1,5 +1,8 @@
+import { useState } from "react";
+import { supabase } from "../../../lib/supabase";
+import { parseExpertNotes } from "../../../lib/services/expert";
 import {
-  EXPERT_WORKFLOW_STEPS,
+  OFFICE_WORKFLOW_STEPS,
   type ReportTimelineStatus,
 } from "../../../lib/services/office/officeHelpers";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
@@ -17,12 +20,17 @@ const STATUS_STAGE_ORDER: Record<ReportTimelineStatus, number> = {
 interface FieldValidationTabProps {
   report: OfficeReportItem;
   experts: ExpertWithCaseload[];
+  onRefresh?: () => Promise<void>;
 }
 
 export default function FieldValidationTab({
   report,
   experts,
+  onRefresh,
 }: FieldValidationTabProps) {
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const parsedNotes = parseExpertNotes(report.expert_notes, report.revisit_date);
   const assignedExpertObj = experts.find(
     (e) => e.id === report.assigned_expert_id
   );
@@ -33,8 +41,13 @@ export default function FieldValidationTab({
     (report.assigned_expert_id ? 2 : 1);
 
   const isResolved = ["verified", "resolved"].includes(normalizedStatus);
+  const isRevisitCompleted =
+    parsedNotes.followUpStatus === "Follow-Up Completed";
+  const hasRevisit =
+    Boolean(report.revisit_date) ||
+    parsedNotes.followUpStatus !== "Not Required";
 
-  const validationSteps = EXPERT_WORKFLOW_STEPS.map((item) => ({
+  const validationSteps = OFFICE_WORKFLOW_STEPS.map((item) => ({
     ...item,
     done:
       item.step <= currentStage ||
@@ -122,7 +135,8 @@ export default function FieldValidationTab({
             On-Site Verification Findings
           </span>
           <p className="mt-1 rounded-xl border border-alisto-surface-border bg-white p-3 leading-relaxed text-alisto-text">
-            {report.expert_notes ||
+            {parsedNotes.findings ||
+              report.expert_notes ||
               "Awaiting on-site validation notes from assigned Field Verifier."}
           </p>
         </div>
@@ -132,40 +146,90 @@ export default function FieldValidationTab({
             Recommended Preventive / Field Action
           </span>
           <p className="mt-1 rounded-xl border border-alisto-surface-border bg-white p-3 leading-relaxed text-alisto-text">
-            {report.expert_notes
-              ? "Follow field specialist sanitation and crop protection guidance recorded during on-site inspection."
-              : "Pending specialist field recommendation."}
+            {parsedNotes.recommendedAction ||
+              "Pending specialist field recommendation."}
           </p>
         </div>
       </div>
 
-      {/* 10-Day Follow-Up Revisit Schedule (Read-Only) */}
-      <div className="space-y-1.5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
+      {/* 10-Day Follow-Up Revisit Schedule & Findings (Read-Only) */}
+      <div className="space-y-2.5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
         <div className="flex items-center justify-between">
           <strong className="text-alisto-primary">
             10-Day Follow-Up Revisit Schedule
           </strong>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-              report.revisit_date
+              isRevisitCompleted
+                ? "bg-green-100 text-green-800"
+                : hasRevisit
                 ? "bg-sky-100 text-sky-800"
                 : "bg-alisto-pill-bg text-alisto-muted"
             }`}
           >
-            {report.revisit_date ? "Scheduled (+10 Days)" : "Not Required"}
+            {isRevisitCompleted
+              ? "Follow-Up Completed ✓"
+              : hasRevisit
+              ? "Scheduled (+10 Days)"
+              : "Not Required"}
           </span>
         </div>
+
         <p className="text-alisto-muted">
-          {report.revisit_date ? (
+          {hasRevisit ? (
             <>
-              Revisit Date: <strong>{report.revisit_date}</strong> — Scheduled
-              by Field Expert for post-inspection follow-up.
+              Revisit Date: <strong>{report.revisit_date ?? "Pending date"}</strong> —{" "}
+              {isRevisitCompleted
+                ? "Follow-up inspection completed by Field Expert."
+                : "Scheduled by Field Expert for post-inspection follow-up."}
             </>
           ) : (
             "No 10-day follow-up revisit scheduled by Field Expert."
           )}
         </p>
+
+        {parsedNotes.followUpNotes && (
+          <div>
+            <span className="block text-[11px] font-bold text-alisto-muted">
+              10-Day Revisit Observations &amp; Crop Recovery Notes
+            </span>
+            <p className="mt-1 rounded-xl border border-alisto-surface-border bg-white p-3 leading-relaxed text-alisto-text">
+              {parsedNotes.followUpNotes}
+            </p>
+          </div>
+        )}
       </div>
+
+      {normalizedStatus !== "resolved" && (
+        <div className="space-y-2 pt-1">
+          {resolveError && (
+            <p className="text-xs font-medium text-alisto-danger">
+              {resolveError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={resolving}
+            onClick={async () => {
+              setResolving(true);
+              setResolveError(null);
+              const { error } = await supabase
+                .from("incident_reports")
+                .update({ status: "resolved" })
+                .eq("id", report.id);
+              setResolving(false);
+              if (error) {
+                setResolveError(error.message);
+                return;
+              }
+              await onRefresh?.();
+            }}
+            className="w-full rounded-xl bg-alisto-leaf px-4 py-2.5 text-xs font-bold text-white transition hover:bg-alisto-green disabled:opacity-50"
+          >
+            {resolving ? "Marking as Resolved..." : "Mark as Resolved"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

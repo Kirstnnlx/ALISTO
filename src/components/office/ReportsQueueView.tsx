@@ -146,7 +146,7 @@ export default function ReportsQueueView({
           Reports &amp; Resources
         </h1>
         <p className="mt-0.5 text-sm text-alisto-muted">
-          Triage farmer reports, validate field findings, and endorse OCVAS
+          Review farmer reports, validate field findings, and endorse OCVAS
           agricultural resources
         </p>
       </div>
