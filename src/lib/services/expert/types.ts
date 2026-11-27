@@ -1,8 +1,6 @@
-import type {
-  EndorsedResourceRecord,
-} from "../office/types";
-
+import type { EndorsedResourceRecord } from "../office/types";
 import type { ReportTimelineStatus } from "../office";
+
 export type ExpertQueueFilter = "ACTIVE" | "ALL";
 export type ExpertCaseTab = "verification" | "farmer";
 
@@ -44,4 +42,18 @@ export interface SaveExpertVerificationPayload {
   expertNotes: string;
   revisitDate: string | null;
   endorseForResources: boolean;
+}
+
+export interface ParsedExpertNotes {
+  findings: string;
+  recommendedAction: string;
+  followUpNotes: string;
+  followUpStatus: FollowUpStatus;
+}
+
+export interface ExpertChecklistStep {
+  step: number;
+  title: string;
+  description: string;
+  completed: boolean;
 }

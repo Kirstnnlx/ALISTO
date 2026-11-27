@@ -1,24 +1,33 @@
 import { ClipboardCheck, CalendarDays, LogOut } from "lucide-react";
+import type { ExpertAssignedCase } from "../../lib/services/expert";
 
 export type ExpertNavSection = "verifications" | "schedule";
 
 interface ExpertSidebarProps {
   activeSection: ExpertNavSection;
   onSelectSection: (section: ExpertNavSection) => void;
-  assignedCount: number;
+  cases?: ExpertAssignedCase[];
+  assignedCount?: number;
   expertName: string;
   expertRole: string;
   onSignOut: () => void;
 }
 
+const CLOSED_STATUSES = new Set(["resolved", "rejected"]);
+
 export default function ExpertSidebar({
   activeSection,
   onSelectSection,
-  assignedCount,
+  cases,
+  assignedCount = 0,
   expertName,
   expertRole,
   onSignOut,
 }: ExpertSidebarProps) {
+  const activeCount = cases
+    ? cases.filter((c) => !CLOSED_STATUSES.has(c.status.toLowerCase())).length
+    : assignedCount;
+
   const initials =
     expertName
       .split(" ")
@@ -62,9 +71,12 @@ export default function ExpertSidebar({
               <ClipboardCheck size={16} className="shrink-0" />
               <span>Assigned Verifications</span>
             </span>
-            {assignedCount > 0 && (
-              <span className="shrink-0 rounded-full bg-alisto-terracotta px-2 py-0.5 text-[10.5px] font-bold text-white">
-                {assignedCount}
+            {activeCount > 0 && (
+              <span
+                title="Active reports requiring attention"
+                className="shrink-0 rounded-full bg-alisto-terracotta px-2 py-0.5 text-[10.5px] font-bold text-white"
+              >
+                {activeCount}
               </span>
             )}
           </button>

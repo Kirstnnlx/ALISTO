@@ -107,20 +107,23 @@ export default function ExpertDashboardPage() {
     navigate("/login", { replace: true });
   }
 
+  const activeCasesCount = cases.filter(
+    (c) => !["resolved", "rejected"].includes(c.status.toLowerCase())
+  ).length;
+
   return (
     <div className="flex min-h-screen flex-col bg-alisto-surface lg:flex-row print:bg-white">
       <div className="print:hidden">
+
         <ExpertSidebar
           activeSection={activeSection}
-          onSelectSection={(section) => {
-            if (section === "verifications") setSelectedCaseId(null);
-            setActiveSection(section);
-          }}
-          assignedCount={cases.length}
+          onSelectSection={setActiveSection}
+          assignedCount={activeCasesCount}
           expertName={expertName}
           expertRole={expertRole}
           onSignOut={handleSignOut}
         />
+
       </div>
 
       <main className="flex min-w-0 flex-1 flex-col">

@@ -1,5 +1,5 @@
 import type { ReportTimelineStatus } from "../office/officeHelpers";
-import type { ExpertAssignedCase } from "./types";
+import type { ExpertAssignedCase, FollowUpStatus } from "./types";
 
 export interface ExpertWorkflowStep {
   step: number;
@@ -65,22 +65,35 @@ export interface ParsedExpertNotes {
   findings: string;
   recommendedAction: string;
   followUpNotes: string;
+  followUpStatus: FollowUpStatus;
 }
 
 const ACTION_MARKER = "\n\n[Recommended Action]:\n";
+const STATUS_MARKER = "\n\n[10-Day Revisit Status]:\n";
 const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
 
 export function parseExpertNotes(
-  raw: string | null | undefined
+  raw: string | null | undefined,
+  revisitDate?: string | null
 ): ParsedExpertNotes {
+  const defaultStatus: FollowUpStatus = revisitDate
+    ? "Scheduled (+10 Days)"
+    : "Not Required";
+
   const text = (raw || "").trim();
   if (!text) {
-    return { findings: "", recommendedAction: "", followUpNotes: "" };
+    return {
+      findings: "",
+      recommendedAction: "",
+      followUpNotes: "",
+      followUpStatus: defaultStatus,
+    };
   }
 
   let findingsPart = text;
   let actionPart = "";
   let followUpPart = "";
+  let statusPart: FollowUpStatus = defaultStatus;
 
   const followUpIdx = findingsPart.indexOf(FOLLOWUP_MARKER);
   if (followUpIdx !== -1) {
@@ -88,6 +101,21 @@ export function parseExpertNotes(
       .slice(followUpIdx + FOLLOWUP_MARKER.length)
       .trim();
     findingsPart = findingsPart.slice(0, followUpIdx).trim();
+  }
+
+  const statusIdx = findingsPart.indexOf(STATUS_MARKER);
+  if (statusIdx !== -1) {
+    const rawStatus = findingsPart
+      .slice(statusIdx + STATUS_MARKER.length)
+      .trim();
+    if (
+      rawStatus === "Not Required" ||
+      rawStatus === "Scheduled (+10 Days)" ||
+      rawStatus === "Follow-Up Completed"
+    ) {
+      statusPart = rawStatus;
+    }
+    findingsPart = findingsPart.slice(0, statusIdx).trim();
   }
 
   const actionIdx = findingsPart.indexOf(ACTION_MARKER);
@@ -100,6 +128,7 @@ export function parseExpertNotes(
     findings: findingsPart,
     recommendedAction: actionPart,
     followUpNotes: followUpPart,
+    followUpStatus: statusPart,
   };
 }
 
@@ -111,6 +140,9 @@ export function serializeExpertNotes(parts: ParsedExpertNotes): string {
   }
   if (parts.recommendedAction.trim()) {
     sections.push(`[Recommended Action]:\n${parts.recommendedAction.trim()}`);
+  }
+  if (parts.followUpStatus && parts.followUpStatus !== "Not Required") {
+    sections.push(`[10-Day Revisit Status]:\n${parts.followUpStatus}`);
   }
   if (parts.followUpNotes.trim()) {
     sections.push(`[10-Day Revisit Note]:\n${parts.followUpNotes.trim()}`);
@@ -125,13 +157,11 @@ export function getCaseStageIndex(status: string): number {
 
 export function getCaseChecklistProgress(item: ExpertAssignedCase) {
   const stageIdx = getCaseStageIndex(item.status);
-  const { findings } = parseExpertNotes(item.expert_notes);
+  const { findings } = parseExpertNotes(item.expert_notes, item.revisit_date);
 
   const steps = EXPERT_FIELD_STEPS.map((s) => ({
     ...s,
-    done:
-      s.step <= stageIdx ||
-      (s.step === 3 && Boolean(findings.trim())),
+    done: s.step <= stageIdx || (s.step === 3 && Boolean(findings.trim())),
   }));
 
   const completedCount = steps.filter((s) => s.done).length;
