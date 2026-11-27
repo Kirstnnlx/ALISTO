@@ -1,14 +1,31 @@
 import { useState, useMemo } from "react";
-import { Cpu, Camera, ImageOff, Zap, Loader2 } from "lucide-react";
+import {
+  Cpu,
+  Camera,
+  ImageOff,
+  Zap,
+  Loader2,
+  ClipboardCheck,
+  Ban,
+} from "lucide-react";
+import { supabase } from "../../../lib/supabase";
 import {
   assignExpertToReport,
   confirmReportSeverity,
   type OfficeReportItem,
 } from "../../../lib/services/office";
+import { parseExpertNotes } from "../../../lib/services/expert";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
 
 const SEVERITY_OPTIONS = ["Critical", "High", "Moderate", "Low"] as const;
 type SeverityLevel = (typeof SEVERITY_OPTIONS)[number];
+
+const REJECTION_REASONS = [
+  "Duplicate report",
+  "Outside Batangas City jurisdiction",
+  "Non-agricultural / invalid submission",
+  "Insufficient or unclear evidence",
+] as const;
 
 interface ReportReviewTabProps {
   report: OfficeReportItem;
@@ -33,6 +50,23 @@ export default function ReportReviewTab({
     type: "success" | "error";
     message: string;
   } | null>(null);
+
+  // Reject report state
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState<string>(REJECTION_REASONS[0]);
+  const [rejectDetails, setRejectDetails] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+
+  const parsedExpertNotes = useMemo(
+    () => parseExpertNotes(report.expert_notes, report.revisit_date),
+    [report.expert_notes, report.revisit_date]
+  );
+
+  const hasExpertReportData =
+    Boolean(parsedExpertNotes.findings) ||
+    Boolean(parsedExpertNotes.recommendedAction) ||
+    Boolean(parsedExpertNotes.followUpNotes) ||
+    parsedExpertNotes.followUpStatus !== "Not Required";
 
   const expertsBySpecialization = useMemo(() => {
     const groups = new Map<string, ExpertWithCaseload[]>();
@@ -105,6 +139,9 @@ export default function ReportReviewTab({
   const currentSeverity = selectedSeverity ?? normalizedSeverity;
   const currentExpertId = selectedExpertId ?? report.assigned_expert_id ?? "";
   const activeFeedback = feedback?.reportId === report.id ? feedback : null;
+  const isClosed = ["rejected", "resolved"].includes(
+    report.status.toLowerCase()
+  );
 
   const handleConfirmSeverity = async () => {
     setSavingAction("severity");
@@ -149,8 +186,9 @@ export default function ReportReviewTab({
       setFeedback({
         reportId: report.id,
         type: "success",
-        message: `Assigned ${chosen?.full_name ?? "specialist"} to ${report.reference_code
-          }.`,
+        message: `Assigned ${chosen?.full_name ?? "specialist"} to ${
+          report.reference_code
+        }.`,
       });
     } catch (err) {
       setFeedback({
@@ -193,15 +231,61 @@ export default function ReportReviewTab({
     }
   };
 
+  const handleRejectReport = async () => {
+    const finalReason = [rejectReason, rejectDetails.trim()]
+      .filter(Boolean)
+      .join(" — ");
+
+    setRejecting(true);
+    setFeedback(null);
+    try {
+      const updatedNotes = [
+        report.expert_notes?.trim(),
+        `[OCVAS Rejection Reason]: ${finalReason}`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      const { error } = await supabase
+        .from("incident_reports")
+        .update({
+          status: "rejected",
+          expert_notes: updatedNotes,
+        })
+        .eq("id", report.id);
+
+      if (error) throw error;
+
+      setShowRejectBox(false);
+      setRejectDetails("");
+      await onRefresh();
+      setFeedback({
+        reportId: report.id,
+        type: "success",
+        message: `Marked ${report.reference_code} as Rejected.`,
+      });
+    } catch (err) {
+      setFeedback({
+        reportId: report.id,
+        type: "error",
+        message:
+          err instanceof Error ? err.message : "Failed to reject report.",
+      });
+    } finally {
+      setRejecting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {activeFeedback && (
         <div
           role="alert"
-          className={`rounded-xl border p-3 text-xs font-medium ${activeFeedback.type === "success"
+          className={`rounded-xl border p-3 text-xs font-medium ${
+            activeFeedback.type === "success"
               ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
               : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
-            }`}
+          }`}
         >
           {activeFeedback.message}
         </div>
@@ -215,10 +299,11 @@ export default function ReportReviewTab({
             <span>AI Preliminary Severity &amp; Classification</span>
           </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${report.severity_confirmed
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              report.severity_confirmed
                 ? "bg-green-100 text-green-800"
                 : "bg-amber-100 text-amber-800"
-              }`}
+            }`}
           >
             {report.severity_confirmed
               ? "OCVAS Confirmed"
@@ -342,7 +427,7 @@ export default function ReportReviewTab({
         </div>
       </div>
 
-      {/* Specialist Assignment (Grouped by Specialization, No Date, No Surveillance) */}
+      {/* Specialist Assignment */}
       <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-alisto-primary">
@@ -403,6 +488,141 @@ export default function ReportReviewTab({
           </button>
         </div>
       </div>
+
+      {/* Field Specialist Findings & 10-Day Revisit Report */}
+      {hasExpertReportData && (
+        <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-bold text-alisto-primary">
+              <ClipboardCheck size={15} />
+              <span>Field Specialist Findings &amp; Revisit Report</span>
+            </div>
+
+            {parsedExpertNotes.followUpStatus !== "Not Required" && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  parsedExpertNotes.followUpStatus === "Follow-Up Completed"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {parsedExpertNotes.followUpStatus}
+                {report.revisit_date ? ` (${report.revisit_date})` : ""}
+              </span>
+            )}
+          </div>
+
+          {parsedExpertNotes.findings && (
+            <div>
+              <span className="block text-[11px] font-semibold text-alisto-muted">
+                On-Site Inspection Findings
+              </span>
+              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
+                {parsedExpertNotes.findings}
+              </p>
+            </div>
+          )}
+
+          {parsedExpertNotes.recommendedAction && (
+            <div>
+              <span className="block text-[11px] font-semibold text-alisto-muted">
+                Recommended Preventive / Field Action
+              </span>
+              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
+                {parsedExpertNotes.recommendedAction}
+              </p>
+            </div>
+          )}
+
+          {parsedExpertNotes.followUpNotes && (
+            <div className="border-t border-alisto-surface-border/70 pt-2.5">
+              <span className="block text-[11px] font-semibold text-alisto-muted">
+                10-Day Revisit Observations &amp; Crop Recovery Notes
+              </span>
+              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
+                {parsedExpertNotes.followUpNotes}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* OCVAS Report Rejection */}
+      {!isClosed && (
+        <div className="rounded-2xl border border-alisto-danger/25 bg-alisto-danger/5 p-4 text-xs">
+          {!showRejectBox ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong className="text-alisto-danger">
+                  Invalid or Duplicate Report?
+                </strong>
+                <p className="mt-0.5 text-[11px] text-alisto-muted">
+                  Close this submission without dispatching a field specialist.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRejectBox(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-danger/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-alisto-danger hover:bg-alisto-danger hover:text-white"
+              >
+                <Ban size={13} />
+                <span>Reject Report</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="font-bold text-alisto-danger">
+                Reject Report ({report.reference_code})
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {REJECTION_REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setRejectReason(reason)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      rejectReason === reason
+                        ? "bg-alisto-danger text-white"
+                        : "border border-alisto-surface-border bg-white text-alisto-text hover:bg-alisto-bubble-bg"
+                    }`}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={2}
+                value={rejectDetails}
+                onChange={(e) => setRejectDetails(e.target.value)}
+                placeholder="Optional note for farmer / audit log..."
+                className="w-full rounded-xl border border-alisto-surface-border bg-white p-2.5 text-xs text-alisto-text focus:border-alisto-danger focus:outline-none"
+              />
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={rejecting}
+                  onClick={() => setShowRejectBox(false)}
+                  className="rounded-xl border border-alisto-surface-border bg-white px-3 py-1.5 text-xs font-semibold text-alisto-muted hover:text-alisto-text"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={rejecting}
+                  onClick={handleRejectReport}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-alisto-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {rejecting && <Loader2 size={12} className="animate-spin" />}
+                  <span>Confirm Rejection</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
