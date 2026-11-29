@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Printer, CheckCircle2, Loader2, X } from "lucide-react";
+import {
+  Printer,
+  CheckCircle2,
+  Loader2,
+  X,
+  Ban,
+  PackageCheck,
+  MessageSquareCheck,
+} from "lucide-react";
 import {
   dispatchReportResource,
   type OfficeReportItem,
@@ -25,6 +33,9 @@ interface ResourceDispatchTabProps {
   onRefresh: () => Promise<void>;
 }
 
+const NO_RESOURCE_LABEL =
+  "No Physical Inputs Required (Advisory / Inspection Only)";
+
 export default function ResourceDispatchTab({
   report,
   experts,
@@ -39,11 +50,23 @@ export default function ResourceDispatchTab({
       ? report.endorsed_resources
       : null;
 
+  const isAdvisoryByDefault =
+    savedDispatch?.approved_resource === NO_RESOURCE_LABEL;
+
+  const [resolutionMode, setResolutionMode] = useState<"resources" | "advisory">(
+    isAdvisoryByDefault ? "advisory" : "resources"
+  );
   const [approvedResource, setApprovedResource] = useState<string>(
-    savedDispatch?.approved_resource || DEFAULT_RESOURCE
+    savedDispatch?.approved_resource &&
+      savedDispatch.approved_resource !== NO_RESOURCE_LABEL
+      ? savedDispatch.approved_resource
+      : DEFAULT_RESOURCE
   );
   const [fulfillmentMethod, setFulfillmentMethod] = useState<string>(
-    savedDispatch?.fulfillment_method || FULFILLMENT_METHODS[0]
+    savedDispatch?.fulfillment_method &&
+      savedDispatch.fulfillment_method !== "Field / Digital Advisory"
+      ? savedDispatch.fulfillment_method
+      : FULFILLMENT_METHODS[0]
   );
   const [releaseDate, setReleaseDate] = useState<string>(
     savedDispatch?.release_date || new Date().toISOString().slice(0, 10)
@@ -60,16 +83,26 @@ export default function ResourceDispatchTab({
   const assignedExpertObj = experts.find(
     (e) => e.id === report.assigned_expert_id
   );
+  const isRejected = report.status.toLowerCase() === "rejected";
+  const isResolved = report.status.toLowerCase() === "resolved";
   const activeFeedback = feedback?.reportId === report.id ? feedback : null;
-  const parsedNotes = parseExpertNotes(report.expert_notes);
+  const parsedNotes = parseExpertNotes(report.expert_notes, report.revisit_date);
 
-  const handleDispatchResource = async () => {
+  const effectiveResource =
+    resolutionMode === "advisory" ? NO_RESOURCE_LABEL : approvedResource;
+  const effectiveMethod =
+    resolutionMode === "advisory"
+      ? "Field / Digital Advisory"
+      : fulfillmentMethod;
+
+  const handleResolveReport = async () => {
+    if (isRejected) return;
     setSaving(true);
     setFeedback(null);
     try {
       await dispatchReportResource(report.id, {
-        approvedResource,
-        fulfillmentMethod,
+        approvedResource: effectiveResource,
+        fulfillmentMethod: effectiveMethod,
         releaseDate,
         officerId,
       });
@@ -77,16 +110,17 @@ export default function ResourceDispatchTab({
       setFeedback({
         reportId: report.id,
         type: "success",
-        message: `Approved resources and marked ${report.reference_code} as Resolved.`,
+        message:
+          resolutionMode === "advisory"
+            ? `Closed ${report.reference_code} as Resolved (Advisory / Inspection Only).`
+            : `Allocated ${approvedResource} and marked ${report.reference_code} as Resolved.`,
       });
     } catch (err) {
       setFeedback({
         reportId: report.id,
         type: "error",
         message:
-          err instanceof Error
-            ? err.message
-            : "Failed to approve and dispatch resources.",
+          err instanceof Error ? err.message : "Failed to resolve report.",
       });
     } finally {
       setSaving(false);
@@ -104,7 +138,10 @@ export default function ResourceDispatchTab({
       return {
         ...entry,
         actorName: officerName,
-        detail: `Approved & released ${approvedResource} (${fulfillmentMethod}, release ${formattedReleaseDate}).`,
+        detail:
+          resolutionMode === "advisory"
+            ? `Closed with technical advisory / field inspection only on ${formattedReleaseDate} (no physical inputs required).`
+            : `Allocated & released ${approvedResource} (${fulfillmentMethod}, release ${formattedReleaseDate}).`,
       };
     }
     if (
@@ -140,102 +177,198 @@ export default function ResourceDispatchTab({
           </div>
         )}
 
-        <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
-          <div className="font-bold text-alisto-primary">
-            Government Resource Allocation &amp; Release
-          </div>
-
-          <div>
-            <label
-              htmlFor="drawer-resource"
-              className="mb-1.5 block font-semibold text-alisto-text"
-            >
-              Approved Government Resource Allocation
-            </label>
-            <select
-              id="drawer-resource"
-              value={approvedResource}
-              onChange={(e) => setApprovedResource(e.target.value)}
-              className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
-            >
-              {RESOURCE_GROUPS.map((group) => (
-                <optgroup key={group.id} label={group.label}>
-                  {group.items.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="drawer-method"
-                className="mb-1.5 block font-semibold text-alisto-text"
-              >
-                Fulfillment Method
-              </label>
-              <select
-                id="drawer-method"
-                value={fulfillmentMethod}
-                onChange={(e) => setFulfillmentMethod(e.target.value)}
-                className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
-              >
-                {FULFILLMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {method}
-                  </option>
-                ))}
-              </select>
+        {isRejected ? (
+          <div className="space-y-1.5 rounded-2xl border border-alisto-danger/25 bg-alisto-danger/5 p-4 text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-alisto-danger">
+              <Ban size={14} />
+              <span>Report Rejected — Closed Without Resolution</span>
             </div>
-
-            <div>
-              <label
-                htmlFor="drawer-release-date"
-                className="mb-1.5 block font-semibold text-alisto-text"
-              >
-                Release Date
-              </label>
-              <input
-                id="drawer-release-date"
-                type="date"
-                value={releaseDate}
-                onChange={(e) => setReleaseDate(e.target.value)}
-                className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
-              />
-            </div>
+            <p className="leading-relaxed text-alisto-text">
+              {parsedNotes.rejectionReason ||
+                "This report was closed by OCVAS Office without agricultural input allocation."}
+            </p>
           </div>
-
-          <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleDispatchResource}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-leaf px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-alisto-green disabled:opacity-50"
-            >
-              {saving ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <CheckCircle2 size={13} />
+        ) : (
+          <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-alisto-primary">
+                Case Closure &amp; Resource Allocation
+              </span>
+              {isResolved && (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                  Resolved
+                </span>
               )}
-              <span>Approve &amp; Mark Resolved</span>
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setVoucherOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-terracotta-dark px-3.5 py-2.5 text-xs font-semibold text-alisto-cream hover:opacity-90"
-            >
-              <Printer size={13} />
-              <span>Open Printable Incident &amp; Resource PDF</span>
-            </button>
+            {/* Two-mode selector: Physical Inputs vs Advisory/Inspection Only */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setResolutionMode("resources")}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                  resolutionMode === "resources"
+                    ? "border-alisto-leaf bg-alisto-leaf/10 text-alisto-primary"
+                    : "border-alisto-surface-border bg-white text-alisto-muted hover:text-alisto-text"
+                }`}
+              >
+                <PackageCheck size={15} className="shrink-0" />
+                <div>
+                  <div>Allocate Government Inputs</div>
+                  <div className="text-[10.5px] font-normal opacity-80">
+                    Seeds, fertilizers, biologics, or equipment
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setResolutionMode("advisory")}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                  resolutionMode === "advisory"
+                    ? "border-alisto-leaf bg-alisto-leaf/10 text-alisto-primary"
+                    : "border-alisto-surface-border bg-white text-alisto-muted hover:text-alisto-text"
+                }`}
+              >
+                <MessageSquareCheck size={15} className="shrink-0" />
+                <div>
+                  <div>Advisory / Inspection Only</div>
+                  <div className="text-[10.5px] font-normal opacity-80">
+                    No physical inputs needed to close case
+                  </div>
+                </div>
+              </button>
+            </div>
+
+            {resolutionMode === "resources" ? (
+              <>
+                <div>
+                  <label
+                    htmlFor="drawer-resource"
+                    className="mb-1.5 block font-semibold text-alisto-text"
+                  >
+                    Approved Government Resource Allocation
+                  </label>
+                  <select
+                    id="drawer-resource"
+                    value={approvedResource}
+                    onChange={(e) => setApprovedResource(e.target.value)}
+                    className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
+                  >
+                    {RESOURCE_GROUPS.map((group) => (
+                      <optgroup key={group.id} label={group.label}>
+                        {group.items.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="drawer-method"
+                      className="mb-1.5 block font-semibold text-alisto-text"
+                    >
+                      Fulfillment Method
+                    </label>
+                    <select
+                      id="drawer-method"
+                      value={fulfillmentMethod}
+                      onChange={(e) => setFulfillmentMethod(e.target.value)}
+                      className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
+                    >
+                      {FULFILLMENT_METHODS.map((method) => (
+                        <option key={method} value={method}>
+                          {method}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="drawer-release-date"
+                      className="mb-1.5 block font-semibold text-alisto-text"
+                    >
+                      Release Date
+                    </label>
+                    <input
+                      id="drawer-release-date"
+                      type="date"
+                      value={releaseDate}
+                      onChange={(e) => setReleaseDate(e.target.value)}
+                      className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-alisto-surface-border bg-white p-3 sm:grid-cols-12">
+                <div className="sm:col-span-7">
+                  <div className="font-semibold text-alisto-primary">
+                    Technical Advisory &amp; Inspection Closure
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-alisto-muted">
+                    Marks this report as resolved without logging a physical
+                    supply release.
+                  </p>
+                </div>
+                <div className="sm:col-span-5">
+                  <label
+                    htmlFor="drawer-closure-date"
+                    className="mb-1 block text-[11px] font-semibold text-alisto-text"
+                  >
+                    Closure Date
+                  </label>
+                  <input
+                    id="drawer-closure-date"
+                    type="date"
+                    value={releaseDate}
+                    onChange={(e) => setReleaseDate(e.target.value)}
+                    className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-1.5 text-xs text-alisto-text focus:border-alisto-terracotta focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleResolveReport}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-leaf px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-alisto-green disabled:opacity-50"
+              >
+                {saving ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <CheckCircle2 size={13} />
+                )}
+                <span>
+                  {isResolved
+                    ? "Update Closure Details"
+                    : resolutionMode === "advisory"
+                      ? "Close Case & Mark Resolved"
+                      : "Dispatch Resources & Mark Resolved"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVoucherOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-terracotta-dark px-3.5 py-2.5 text-xs font-semibold text-alisto-cream hover:opacity-90"
+              >
+                <Printer size={13} />
+                <span>Open Printable Incident Summary PDF</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Audit & Fulfillment History (Farmer + OCVAS Office + Field Expert) */}
+        {/* Audit & Fulfillment History */}
         <div className="space-y-2.5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-bold text-alisto-primary">
@@ -324,7 +457,7 @@ export default function ResourceDispatchTab({
             >
               <div className="flex items-center justify-between bg-alisto-primary px-5 py-3.5 text-alisto-cream">
                 <span className="font-display text-xs font-bold">
-                  OCVAS Incident, Damage &amp; Resource Summary PDF
+                  OCVAS Incident, Damage &amp; Resolution Summary PDF
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -360,8 +493,8 @@ export default function ResourceDispatchTab({
                       (OCVAS)
                     </h2>
                     <p className="text-[11px] text-stone-600">
-                      ALIS&apos;TO Official Incident Damage Summary &amp;
-                      Resource Release Voucher
+                      ALIS&apos;TO Official Incident Damage Summary &amp; Case
+                      Closure Record
                     </p>
                   </div>
                   <div className="text-right">
@@ -433,13 +566,13 @@ export default function ResourceDispatchTab({
 
                 <div className="space-y-1 rounded-xl border border-stone-200 p-3.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
-                    Approved Government Resource Allocation
+                    Case Resolution &amp; Resource Disposition
                   </p>
                   <p className="font-display text-sm font-bold text-alisto-green">
-                    {approvedResource}
+                    {effectiveResource}
                   </p>
                   <p className="text-[11px] text-stone-600">
-                    Fulfillment: <strong>{fulfillmentMethod}</strong> • Release
+                    Disposition Method: <strong>{effectiveMethod}</strong> •
                     Date: <strong>{formattedReleaseDate}</strong>
                   </p>
                 </div>

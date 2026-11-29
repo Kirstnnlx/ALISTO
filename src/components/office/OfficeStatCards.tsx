@@ -1,5 +1,5 @@
 import { FileText, Clock, CheckCircle2 } from "lucide-react";
-import type { OfficeDashboardStats } from "../../lib/services/officeReport";
+import type { OfficeDashboardStats } from "../../lib/services/office";
 
 interface OfficeStatCardsProps {
   stats: OfficeDashboardStats;

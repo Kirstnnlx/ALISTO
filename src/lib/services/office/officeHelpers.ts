@@ -252,12 +252,14 @@ export function buildReportAuditTrail(
     return match?.[1]?.trim() ?? "";
   };
 
-  const endorsedResourceAt =
+  const endorsedResourceObj =
     report.endorsed_resources &&
     !Array.isArray(report.endorsed_resources) &&
     typeof report.endorsed_resources === "object"
-      ? report.endorsed_resources.endorsed_at
-      : undefined;
+      ? report.endorsed_resources
+      : null;
+
+  const endorsedResourceAt = endorsedResourceObj?.endorsed_at;
 
   const fallbackTimestamp = formatAuditDateTime(
     report.updated_at || report.assessment_updated_at || report.created_at,
@@ -303,7 +305,21 @@ export function buildReportAuditTrail(
     });
   }
 
-  // 3. OCVAS Specialist Assignment
+  // 3. OCVAS Specialist Unassignment (if previously unassigned before inspection)
+  const unassignedDetail = extractTag("[OCVAS Unassigned]:");
+  if (unassignedDetail) {
+    entries.push({
+      id: "ocvas-unassigned",
+      actorRole: "OCVAS Office",
+      actorName: "OCVAS Desk Officer",
+      title: "Field Specialist Unassigned",
+      detail: unassignedDetail,
+      timestamp: triageTimestamp,
+      tone: "neutral",
+    });
+  }
+
+  // 4. OCVAS Specialist Assignment
   if (report.assigned_expert_id) {
     entries.push({
       id: "ocvas-assign",
@@ -316,13 +332,14 @@ export function buildReportAuditTrail(
     });
   }
 
-  // 4. Field Expert On-Site Findings & Recommended Action
+  // 5. Field Expert On-Site Findings & Recommended Action
   const cleanSummary = notes
     .split("\n\n[")[0]
     .replace(
-      /^\[(OCVAS Rejection Reason|Expert Findings At|Revisit Completed At|Expert Endorsed At)\]:[\s\S]*/i,
+      /^\[(OCVAS Rejection Reason|OCVAS Unassigned|Expert Findings At|Revisit Completed At|Expert Endorsed At)\]:[\s\S]*/i,
       "",
     )
+    .replace(/\n\[OCVAS Unassigned\]:[^\n]*/g, "")
     .trim();
 
   if (cleanSummary) {
@@ -337,7 +354,7 @@ export function buildReportAuditTrail(
     });
   }
 
-  // 5. Field Expert 10-Day Revisit Status
+  // 6. Field Expert 10-Day Revisit Status
   if (notes.includes("Follow-Up Completed")) {
     const followUpNoteMatch = notes.match(
       /\[10-Day Revisit Note\]:\s*([\s\S]*?)(?=\n\n\[|$)/,
@@ -374,7 +391,7 @@ export function buildReportAuditTrail(
     });
   }
 
-  // 6. Field Expert Validation & Resource Endorsement
+  // 7. Field Expert Validation & Resource Endorsement
   if (["verified", "resolved"].includes(status)) {
     entries.push({
       id: "expert-endorsed",
@@ -382,21 +399,28 @@ export function buildReportAuditTrail(
       actorName: expertName || "Field Verifier",
       title: "Field Findings Validated & Endorsed",
       detail:
-        "Confirmed on-site diagnosis and endorsed report for OCVAS agricultural resource release.",
+        "Confirmed on-site diagnosis and endorsed report for OCVAS case resolution.",
       timestamp: expertEndorsedTimestamp,
       tone: "success",
     });
   }
 
-  // 7. Final OCVAS Closure (Resolved or Rejected)
+  // 8. Final OCVAS Closure (Resolved or Rejected)
   if (status === "resolved") {
+    const isAdvisoryClosure = endorsedResourceObj?.approved_resource?.includes(
+      "Advisory / Inspection Only",
+    );
+
     entries.push({
       id: "ocvas-resolved",
       actorRole: "OCVAS Office",
       actorName: "OCVAS Desk Officer",
-      title: "Resource Dispatched & Case Resolved",
-      detail:
-        "Approved government agricultural assistance released to farmer and incident closed.",
+      title: isAdvisoryClosure
+        ? "Case Closed (Advisory / Inspection Only)"
+        : "Resource Dispatched & Case Resolved",
+      detail: isAdvisoryClosure
+        ? "Closed with technical advisory / field inspection only (no physical inputs required)."
+        : "Approved government agricultural assistance released to farmer and incident closed.",
       timestamp: closureTimestamp,
       tone: "success",
     });

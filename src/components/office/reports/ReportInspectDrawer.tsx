@@ -2,9 +2,9 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
-import TriageVerifierTab from "./ReportReviewTab";
+import TriageVerifierTab from "./Assessment&AssignmentTab";
 import FieldValidationTab from "./FieldValidationTab";
-import ResourceDispatchTab from "./ResourceDispatchTab";
+import ResourceDispatchTab from "./ResolutionDispatchTab";
 
 type DrawerTab = "triage" | "validation" | "dispatch";
 
@@ -85,9 +85,9 @@ export default function ReportInspectDrawer({
           <div className="mt-4 flex gap-6">
             {(
               [
-                { key: "triage", label: "1. Assessment & Verification" },
+                { key: "triage", label: "1. Assessment & Assignment" },
                 { key: "validation", label: "2. Field Validation" },
-                { key: "dispatch", label: "3. Resource Dispatch & PDF" },
+                { key: "dispatch", label: "3. Resolution, Dispatch & PDF" },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.key;

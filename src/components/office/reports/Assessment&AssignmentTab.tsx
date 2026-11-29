@@ -5,8 +5,8 @@ import {
   ImageOff,
   Zap,
   Loader2,
-  ClipboardCheck,
   Ban,
+  UserX,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import {
@@ -14,7 +14,10 @@ import {
   confirmReportSeverity,
   type OfficeReportItem,
 } from "../../../lib/services/office";
-import { parseExpertNotes } from "../../../lib/services/expert";
+import {
+  parseExpertNotes,
+  serializeExpertNotes,
+} from "../../../lib/services/expert";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
 
 const SEVERITY_OPTIONS = ["Critical", "High", "Moderate", "Low"] as const;
@@ -62,11 +65,9 @@ export default function ReportReviewTab({
     [report.expert_notes, report.revisit_date]
   );
 
-  const hasExpertReportData =
-    Boolean(parsedExpertNotes.findings) ||
-    Boolean(parsedExpertNotes.recommendedAction) ||
-    Boolean(parsedExpertNotes.followUpNotes) ||
-    parsedExpertNotes.followUpStatus !== "Not Required";
+  const hasActualExpertFindings = Boolean(
+    parsedExpertNotes.findings || parsedExpertNotes.recommendedAction
+  );
 
   const expertsBySpecialization = useMemo(() => {
     const groups = new Map<string, ExpertWithCaseload[]>();
@@ -143,6 +144,12 @@ export default function ReportReviewTab({
     report.status.toLowerCase()
   );
 
+  // Only allow unassigning BEFORE field findings are logged so official evidence is never orphaned
+  const canUnassign =
+    Boolean(report.assigned_expert_id) &&
+    !isClosed &&
+    !hasActualExpertFindings;
+
   const handleConfirmSeverity = async () => {
     setSavingAction("severity");
     setFeedback(null);
@@ -186,9 +193,9 @@ export default function ReportReviewTab({
       setFeedback({
         reportId: report.id,
         type: "success",
-        message: `Assigned ${chosen?.full_name ?? "specialist"} to ${
-          report.reference_code
-        }.`,
+        message: `${
+          report.assigned_expert_id ? "Reassigned" : "Assigned"
+        } ${chosen?.full_name ?? "specialist"} to ${report.reference_code}.`,
       });
     } catch (err) {
       setFeedback({
@@ -231,6 +238,87 @@ export default function ReportReviewTab({
     }
   };
 
+  const handleUnassignExpert = async () => {
+    if (!canUnassign || !report.assigned_expert_id) return;
+    setSavingAction("unassign-expert");
+    setFeedback(null);
+    try {
+      const now = new Date().toISOString();
+      const prevExpert = experts.find(
+        (e) => e.id === report.assigned_expert_id
+      );
+
+      const existingNotes = (report.expert_notes ?? "")
+        .split("\n")
+        .filter((line) => !line.startsWith("[OCVAS Unassigned]:"))
+        .join("\n")
+        .trim();
+
+      const formattedDate = new Date().toLocaleDateString("en-PH", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+
+      const unassignStamp = `[OCVAS Unassigned]: ${
+        prevExpert?.full_name ?? "Field Specialist"
+      } unassigned before field inspection on ${formattedDate}`;
+
+      const updatedNotes = [existingNotes, unassignStamp]
+        .filter(Boolean)
+        .join("\n");
+
+      const { error: assessError } = await supabase
+        .from("report_assessments")
+        .update({
+          assigned_expert_id: null,
+          expert_notes: updatedNotes,
+          revisit_date: null,
+          updated_at: now,
+        })
+        .eq("report_id", report.id);
+
+      if (assessError) {
+        throw new Error(`Failed to unassign expert: ${assessError.message}`);
+      }
+
+      if (["under_review", "needs_info"].includes(report.status.toLowerCase())) {
+        const { error: reportError } = await supabase
+          .from("incident_reports")
+          .update({
+            status: "pending",
+            updated_at: now,
+          })
+          .eq("id", report.id);
+
+        if (reportError) {
+          throw new Error(
+            `Failed to update report status: ${reportError.message}`
+          );
+        }
+      }
+
+      await onRefresh();
+      setSelectedExpertId(null);
+      setFeedback({
+        reportId: report.id,
+        type: "success",
+        message: `Unassigned ${
+          prevExpert?.full_name ?? "Field Expert"
+        } from ${report.reference_code} and returned case to pending queue.`,
+      });
+    } catch (err) {
+      setFeedback({
+        reportId: report.id,
+        type: "error",
+        message:
+          err instanceof Error ? err.message : "Failed to unassign expert.",
+      });
+    } finally {
+      setSavingAction(null);
+    }
+  };
+
   const handleRejectReport = async () => {
     const finalReason = [rejectReason, rejectDetails.trim()]
       .filter(Boolean)
@@ -239,22 +327,42 @@ export default function ReportReviewTab({
     setRejecting(true);
     setFeedback(null);
     try {
-      const updatedNotes = [
-        report.expert_notes?.trim(),
-        `[OCVAS Rejection Reason]: ${finalReason}`,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+      const now = new Date().toISOString();
+      const updatedNotes = serializeExpertNotes({
+        ...parsedExpertNotes,
+        rejectionReason: finalReason,
+      });
 
-      const { error } = await supabase
+      const { error: assessError } = await supabase
+        .from("report_assessments")
+        .upsert(
+          {
+            report_id: report.id,
+            assigned_expert_id: null,
+            expert_notes: updatedNotes,
+            revisit_date: null,
+            updated_at: now,
+          },
+          { onConflict: "report_id" }
+        );
+
+      if (assessError) {
+        throw new Error(
+          `Failed to record rejection reason: ${assessError.message}`
+        );
+      }
+
+      const { error: reportError } = await supabase
         .from("incident_reports")
         .update({
           status: "rejected",
-          expert_notes: updatedNotes,
+          updated_at: now,
         })
         .eq("id", report.id);
 
-      if (error) throw error;
+      if (reportError) {
+        throw new Error(`Failed to reject report: ${reportError.message}`);
+      }
 
       setShowRejectBox(false);
       setRejectDetails("");
@@ -323,11 +431,12 @@ export default function ReportReviewTab({
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <select
             aria-label="Severity level"
+            disabled={isClosed}
             value={currentSeverity}
             onChange={(e) =>
               setSelectedSeverity(e.target.value as SeverityLevel)
             }
-            className="rounded-xl border border-alisto-surface-border bg-white px-3 py-1.5 text-xs font-semibold text-alisto-primary focus:border-alisto-terracotta focus:outline-none"
+            className="rounded-xl border border-alisto-surface-border bg-white px-3 py-1.5 text-xs font-semibold text-alisto-primary focus:border-alisto-terracotta focus:outline-none disabled:opacity-50"
           >
             {SEVERITY_OPTIONS.map((sev) => (
               <option key={sev} value={sev}>
@@ -338,7 +447,7 @@ export default function ReportReviewTab({
 
           <button
             type="button"
-            disabled={savingAction === "severity"}
+            disabled={isClosed || savingAction === "severity"}
             onClick={handleConfirmSeverity}
             className="inline-flex items-center gap-1.5 rounded-xl bg-alisto-leaf px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-alisto-green disabled:opacity-50"
           >
@@ -436,7 +545,7 @@ export default function ReportReviewTab({
           {recommendedMatch && (
             <button
               type="button"
-              disabled={savingAction === "auto-expert"}
+              disabled={isClosed || savingAction === "auto-expert"}
               onClick={handleAutoAssign}
               className="inline-flex items-center gap-1 rounded-xl bg-alisto-terracotta-dark px-3 py-1.5 text-[11.5px] font-semibold text-alisto-cream hover:opacity-90 disabled:opacity-50"
             >
@@ -459,9 +568,12 @@ export default function ReportReviewTab({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
           <select
             aria-label="Select Field Expert by specialization"
+            disabled={isClosed}
             value={currentExpertId}
             onChange={(e) => setSelectedExpertId(e.target.value)}
-            className="rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs font-medium text-alisto-primary focus:border-alisto-terracotta focus:outline-none sm:col-span-8"
+            className={`rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs font-medium text-alisto-primary focus:border-alisto-terracotta focus:outline-none disabled:opacity-50 ${
+              canUnassign ? "sm:col-span-6" : "sm:col-span-8"
+            }`}
           >
             <option value="">Select Field Expert...</option>
             {expertsBySpecialization.map(([specialization, list]) => (
@@ -477,75 +589,48 @@ export default function ReportReviewTab({
 
           <button
             type="button"
-            disabled={savingAction === "expert"}
+            disabled={isClosed || savingAction === "expert"}
             onClick={handleAssignManual}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-primary px-4 py-2 text-xs font-semibold text-alisto-cream hover:bg-alisto-plum disabled:opacity-50 sm:col-span-4"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-alisto-primary px-4 py-2 text-xs font-semibold text-alisto-cream hover:bg-alisto-plum disabled:opacity-50 ${
+              canUnassign ? "sm:col-span-3" : "sm:col-span-4"
+            }`}
           >
             {savingAction === "expert" && (
               <Loader2 size={12} className="animate-spin" />
             )}
-            <span>Assign Selected</span>
+            <span>
+              {report.assigned_expert_id ? "Reassign" : "Assign Selected"}
+            </span>
           </button>
+
+          {canUnassign && (
+            <button
+              type="button"
+              disabled={savingAction === "unassign-expert"}
+              onClick={handleUnassignExpert}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-alisto-danger/40 bg-white px-3 py-2 text-xs font-semibold text-alisto-danger hover:bg-alisto-danger hover:text-white disabled:opacity-50 sm:col-span-3"
+            >
+              {savingAction === "unassign-expert" ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <UserX size={13} />
+              )}
+              <span>Unassign</span>
+            </button>
+          )}
         </div>
+
+        {Boolean(report.assigned_expert_id) &&
+          hasActualExpertFindings &&
+          !isClosed && (
+            <p className="text-[11px] text-alisto-muted">
+              On-site inspection findings are already logged. Unassigning is
+              locked to preserve the audit record; you may still{" "}
+              <strong>Reassign</strong> to another specialist if needed.
+            </p>
+          )}
       </div>
 
-      {/* Field Specialist Findings & 10-Day Revisit Report */}
-      {hasExpertReportData && (
-        <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-bold text-alisto-primary">
-              <ClipboardCheck size={15} />
-              <span>Field Specialist Findings &amp; Revisit Report</span>
-            </div>
-
-            {parsedExpertNotes.followUpStatus !== "Not Required" && (
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  parsedExpertNotes.followUpStatus === "Follow-Up Completed"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {parsedExpertNotes.followUpStatus}
-                {report.revisit_date ? ` (${report.revisit_date})` : ""}
-              </span>
-            )}
-          </div>
-
-          {parsedExpertNotes.findings && (
-            <div>
-              <span className="block text-[11px] font-semibold text-alisto-muted">
-                On-Site Inspection Findings
-              </span>
-              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
-                {parsedExpertNotes.findings}
-              </p>
-            </div>
-          )}
-
-          {parsedExpertNotes.recommendedAction && (
-            <div>
-              <span className="block text-[11px] font-semibold text-alisto-muted">
-                Recommended Preventive / Field Action
-              </span>
-              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
-                {parsedExpertNotes.recommendedAction}
-              </p>
-            </div>
-          )}
-
-          {parsedExpertNotes.followUpNotes && (
-            <div className="border-t border-alisto-surface-border/70 pt-2.5">
-              <span className="block text-[11px] font-semibold text-alisto-muted">
-                10-Day Revisit Observations &amp; Crop Recovery Notes
-              </span>
-              <p className="mt-0.5 whitespace-pre-line leading-relaxed text-alisto-text">
-                {parsedExpertNotes.followUpNotes}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
       {/* OCVAS Report Rejection */}
       {!isClosed ? (
         <div className="rounded-2xl border border-alisto-danger/25 bg-alisto-danger/5 p-4 text-xs">
