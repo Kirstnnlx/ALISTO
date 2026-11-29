@@ -1,4 +1,5 @@
 import { supabase } from "../../supabase";
+import { parseExpertNotes, serializeExpertNotes } from "./expertHelpers";
 import type { SaveExpertVerificationPayload } from "./types";
 
 export async function saveExpertFieldVerification(
@@ -7,10 +8,48 @@ export async function saveExpertFieldVerification(
 ): Promise<void> {
   const now = new Date().toISOString();
 
+  const { data: existing } = await supabase
+    .from("report_assessments")
+    .select("expert_notes")
+    .eq("report_id", reportId)
+    .maybeSingle();
+
+  const prevParsed = parseExpertNotes(existing?.expert_notes);
+  const nextParsed = parseExpertNotes(
+    payload.expertNotes,
+    payload.revisitDate
+  );
+
+  const nextStatus =
+    payload.endorseForResources && payload.status !== "resolved"
+      ? "verified"
+      : payload.status;
+
+  const hasFindingsNow = Boolean(
+    nextParsed.findings.trim() || nextParsed.recommendedAction.trim()
+  );
+
+  const stampedNotes = serializeExpertNotes({
+    ...nextParsed,
+    rejectionReason: nextParsed.rejectionReason || prevParsed.rejectionReason,
+    findingsLoggedAt: hasFindingsNow
+      ? prevParsed.findingsLoggedAt || now
+      : undefined,
+    revisitCompletedAt:
+      nextParsed.followUpStatus === "Follow-Up Completed"
+        ? prevParsed.revisitCompletedAt || now
+        : undefined,
+    endorsedAt:
+      payload.endorseForResources ||
+      ["verified", "resolved"].includes(nextStatus.toLowerCase())
+        ? prevParsed.endorsedAt || now
+        : undefined,
+  });
+
   const { error: assessError } = await supabase
     .from("report_assessments")
     .update({
-      expert_notes: payload.expertNotes,
+      expert_notes: stampedNotes,
       revisit_date: payload.revisitDate || null,
       updated_at: now,
     })
@@ -21,11 +60,6 @@ export async function saveExpertFieldVerification(
       `Failed to save field validation notes: ${assessError.message}`
     );
   }
-
-  const nextStatus =
-    payload.endorseForResources && payload.status !== "resolved"
-      ? "verified"
-      : payload.status;
 
   const { error: reportError } = await supabase
     .from("incident_reports")

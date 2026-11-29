@@ -86,6 +86,7 @@ export const REPORT_WORKFLOW_STEPS: ReportWorkflowStep[] = [
   },
 ];
 
+// checklist in office website
 export const OFFICE_WORKFLOW_STEPS: readonly {
   step: number;
   statusKey: ReportTimelineStatus;
@@ -95,7 +96,7 @@ export const OFFICE_WORKFLOW_STEPS: readonly {
   {
     step: 1,
     statusKey: "pending",
-    title: "Report Received & Assesment",
+    title: "Report Received & Assessment",
     description:
       "Incident logged in the OCVAS queue and awaiting initial severity confirmation.",
   },
@@ -216,7 +217,6 @@ export function formatAuditDateTime(iso?: string | null): string {
 
 export function formatAuditDateOnly(dateStr?: string | null): string {
   if (!dateStr) return "";
-  // Append T00:00:00 so YYYY-MM-DD parses in local time without shifting a day
   const date = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
   if (Number.isNaN(date.getTime())) return dateStr;
 
@@ -225,4 +225,197 @@ export function formatAuditDateOnly(dateStr?: string | null): string {
     day: "numeric",
     year: "numeric",
   });
+}
+
+export interface AuditTrailEntry {
+  id: string;
+  actorRole: "Farmer" | "OCVAS Office" | "Field Expert";
+  actorName: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+  tone: "neutral" | "info" | "success" | "danger";
+}
+
+export function buildReportAuditTrail(
+  report: OfficeReportItem,
+  expertName?: string | null,
+): AuditTrailEntry[] {
+  const entries: AuditTrailEntry[] = [];
+  const status = report.status.toLowerCase();
+  const notes = report.expert_notes ?? "";
+
+  const extractTag = (prefix: string): string => {
+    const match = notes.match(
+      new RegExp(`${prefix.replace(/[[\]]/g, "\\$&")}\\s*([^\\n]+)`),
+    );
+    return match?.[1]?.trim() ?? "";
+  };
+
+  const endorsedResourceAt =
+    report.endorsed_resources &&
+    !Array.isArray(report.endorsed_resources) &&
+    typeof report.endorsed_resources === "object"
+      ? report.endorsed_resources.endorsed_at
+      : undefined;
+
+  const fallbackTimestamp = formatAuditDateTime(
+    report.updated_at || report.assessment_updated_at || report.created_at,
+  );
+  const triageTimestamp = formatAuditDateTime(
+    report.assessment_updated_at || report.created_at,
+  );
+  const findingsTimestamp =
+    formatAuditDateTime(extractTag("[Expert Findings At]:")) ||
+    fallbackTimestamp;
+  const revisitDoneTimestamp =
+    formatAuditDateTime(extractTag("[Revisit Completed At]:")) ||
+    (report.revisit_date
+      ? formatAuditDateOnly(report.revisit_date)
+      : fallbackTimestamp);
+  const expertEndorsedTimestamp =
+    formatAuditDateTime(extractTag("[Expert Endorsed At]:")) ||
+    findingsTimestamp;
+  const closureTimestamp =
+    formatAuditDateTime(endorsedResourceAt) || fallbackTimestamp;
+
+  // 1. Farmer Submission
+  entries.push({
+    id: "farmer-intake",
+    actorRole: "Farmer",
+    actorName: report.farmer_name || "Registered Farmer",
+    title: "Incident Report Submitted",
+    detail: `Submitted ${report.category} report for ${report.crop_type} in Brgy. ${report.barangay}.`,
+    timestamp: formatAuditDateTime(report.created_at),
+    tone: "neutral",
+  });
+
+  // 2. OCVAS Severity Confirmation
+  if (report.severity_confirmed) {
+    entries.push({
+      id: "ocvas-severity",
+      actorRole: "OCVAS Office",
+      actorName: "OCVAS Desk Officer",
+      title: `Severity Confirmed: ${report.ai_severity}`,
+      detail: `Verified preliminary AI classification and set official priority level to ${report.ai_severity}.`,
+      timestamp: triageTimestamp,
+      tone: "info",
+    });
+  }
+
+  // 3. OCVAS Specialist Assignment
+  if (report.assigned_expert_id) {
+    entries.push({
+      id: "ocvas-assign",
+      actorRole: "OCVAS Office",
+      actorName: "OCVAS Desk Officer",
+      title: "Field Specialist Assigned",
+      detail: `Dispatched to ${expertName || "Assigned Field Specialist"} for on-site verification.`,
+      timestamp: triageTimestamp,
+      tone: "info",
+    });
+  }
+
+  // 4. Field Expert On-Site Findings & Recommended Action
+  const cleanSummary = notes
+    .split("\n\n[")[0]
+    .replace(
+      /^\[(OCVAS Rejection Reason|Expert Findings At|Revisit Completed At|Expert Endorsed At)\]:[\s\S]*/i,
+      "",
+    )
+    .trim();
+
+  if (cleanSummary) {
+    entries.push({
+      id: "expert-findings",
+      actorRole: "Field Expert",
+      actorName: expertName || "Field Verifier",
+      title: "On-Site Inspection Findings Logged",
+      detail: cleanSummary,
+      timestamp: findingsTimestamp,
+      tone: "info",
+    });
+  }
+
+  // 5. Field Expert 10-Day Revisit Status
+  if (notes.includes("Follow-Up Completed")) {
+    const followUpNoteMatch = notes.match(
+      /\[10-Day Revisit Note\]:\s*([\s\S]*?)(?=\n\n\[|$)/,
+    );
+    entries.push({
+      id: "expert-revisit-done",
+      actorRole: "Field Expert",
+      actorName: expertName || "Field Verifier",
+      title: "10-Day Follow-Up Revisit Completed",
+      detail:
+        followUpNoteMatch?.[1]?.trim() ||
+        `Post-treatment field inspection completed${
+          report.revisit_date
+            ? ` (${formatAuditDateOnly(report.revisit_date)})`
+            : ""
+        }.`,
+      timestamp: revisitDoneTimestamp,
+      tone: "success",
+    });
+  } else if (
+    report.revisit_date ||
+    notes.includes("Scheduled (+10 Days)")
+  ) {
+    entries.push({
+      id: "expert-revisit-scheduled",
+      actorRole: "Field Expert",
+      actorName: expertName || "Field Verifier",
+      title: "10-Day Follow-Up Revisit Scheduled",
+      detail: `Scheduled return visit for ${
+        formatAuditDateOnly(report.revisit_date) || "+10 days post-inspection"
+      }.`,
+      timestamp: findingsTimestamp,
+      tone: "info",
+    });
+  }
+
+  // 6. Field Expert Validation & Resource Endorsement
+  if (["verified", "resolved"].includes(status)) {
+    entries.push({
+      id: "expert-endorsed",
+      actorRole: "Field Expert",
+      actorName: expertName || "Field Verifier",
+      title: "Field Findings Validated & Endorsed",
+      detail:
+        "Confirmed on-site diagnosis and endorsed report for OCVAS agricultural resource release.",
+      timestamp: expertEndorsedTimestamp,
+      tone: "success",
+    });
+  }
+
+  // 7. Final OCVAS Closure (Resolved or Rejected)
+  if (status === "resolved") {
+    entries.push({
+      id: "ocvas-resolved",
+      actorRole: "OCVAS Office",
+      actorName: "OCVAS Desk Officer",
+      title: "Resource Dispatched & Case Resolved",
+      detail:
+        "Approved government agricultural assistance released to farmer and incident closed.",
+      timestamp: closureTimestamp,
+      tone: "success",
+    });
+  } else if (status === "rejected") {
+    const rejectionMatch = notes.match(
+      /\[OCVAS Rejection Reason\]:\s*([\s\S]*?)(?=\n\n\[|$)/,
+    );
+    entries.push({
+      id: "ocvas-rejected",
+      actorRole: "OCVAS Office",
+      actorName: "OCVAS Desk Officer",
+      title: "Report Rejected & Closed",
+      detail:
+        rejectionMatch?.[1]?.trim() ||
+        "Closed by OCVAS Office during administrative triage.",
+      timestamp: closureTimestamp,
+      tone: "danger",
+    });
+  }
+
+  return entries;
 }

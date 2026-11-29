@@ -13,18 +13,18 @@ export const EXPERT_FIELD_STEPS: readonly ExpertWorkflowStep[] = [
   {
     step: 1,
     statusKey: "pending",
-    title: "1. Case Intake & OCVAS Assignment",
+    title: "1. Case Intake & OCVAS Triage",
     description:
-      "Report logged by OCVAS Office and routed to your field verification queue.",
+      "Report received by OCVAS Office and logged into the Batangas City queue.",
     owner: "office",
   },
   {
     step: 2,
     statusKey: "under_review",
-    title: "2. Desk & Photo Evidence Review",
+    title: "2. Assigned to Your Field Queue",
     description:
-      "Review farmer's submitted crop photos, problem category, and farm GPS pin.",
-    owner: "expert",
+      "Routed to you for desk photo review and farm visit scheduling.",
+    owner: "office",
   },
   {
     step: 3,
@@ -45,9 +45,9 @@ export const EXPERT_FIELD_STEPS: readonly ExpertWorkflowStep[] = [
   {
     step: 5,
     statusKey: "resolved",
-    title: "5. Resource Released & Case Closed",
+    title: "5. OCVAS Resource Dispatch & Closure",
     description:
-      "OCVAS assistance dispatched and case closed (track 10-day revisit if scheduled).",
+      "Approved farm inputs released by OCVAS and case closed (track 10-day revisit if scheduled).",
     owner: "office",
   },
 ] as const;
@@ -67,12 +67,18 @@ export interface ParsedExpertNotes {
   followUpNotes: string;
   followUpStatus: FollowUpStatus;
   rejectionReason?: string;
+  findingsLoggedAt?: string;
+  revisitCompletedAt?: string;
+  endorsedAt?: string;
 }
 
 const ACTION_MARKER = "\n\n[Recommended Action]:\n";
 const STATUS_MARKER = "\n\n[10-Day Revisit Status]:\n";
 const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
 const REJECTION_PREFIX = "[OCVAS Rejection Reason]:";
+const FINDINGS_AT_PREFIX = "[Expert Findings At]:";
+const REVISIT_DONE_AT_PREFIX = "[Revisit Completed At]:";
+const ENDORSED_AT_PREFIX = "[Expert Endorsed At]:";
 
 export function parseExpertNotes(
   raw: string | null | undefined,
@@ -97,20 +103,27 @@ export function parseExpertNotes(
   let actionPart = "";
   let followUpPart = "";
   let statusPart: FollowUpStatus = defaultStatus;
-  let rejectionPart = "";
 
-  // Extract [OCVAS Rejection Reason]: ... whether at the start or appended after \n\n
-  const rejectionInlineMarker = `\n\n${REJECTION_PREFIX}`;
-  const rejectionInlineIdx = findingsPart.indexOf(rejectionInlineMarker);
-  if (rejectionInlineIdx !== -1) {
-    rejectionPart = findingsPart
-      .slice(rejectionInlineIdx + rejectionInlineMarker.length)
-      .trim();
-    findingsPart = findingsPart.slice(0, rejectionInlineIdx).trim();
-  } else if (findingsPart.startsWith(REJECTION_PREFIX)) {
-    rejectionPart = findingsPart.slice(REJECTION_PREFIX.length).trim();
-    findingsPart = "";
-  }
+  const stripMetaTag = (prefix: string): string => {
+    const inlineMarker = `\n\n${prefix}`;
+    const inlineIdx = findingsPart.indexOf(inlineMarker);
+    if (inlineIdx !== -1) {
+      const val = findingsPart.slice(inlineIdx + inlineMarker.length).trim();
+      findingsPart = findingsPart.slice(0, inlineIdx).trim();
+      return val;
+    }
+    if (findingsPart.startsWith(prefix)) {
+      const val = findingsPart.slice(prefix.length).trim();
+      findingsPart = "";
+      return val;
+    }
+    return "";
+  };
+
+  const endorsedAt = stripMetaTag(ENDORSED_AT_PREFIX);
+  const revisitCompletedAt = stripMetaTag(REVISIT_DONE_AT_PREFIX);
+  const findingsLoggedAt = stripMetaTag(FINDINGS_AT_PREFIX);
+  const rejectionPart = stripMetaTag(REJECTION_PREFIX);
 
   const followUpIdx = findingsPart.indexOf(FOLLOWUP_MARKER);
   if (followUpIdx !== -1) {
@@ -147,6 +160,9 @@ export function parseExpertNotes(
     followUpNotes: followUpPart,
     followUpStatus: statusPart,
     rejectionReason: rejectionPart,
+    findingsLoggedAt,
+    revisitCompletedAt,
+    endorsedAt,
   };
 }
 
@@ -168,6 +184,15 @@ export function serializeExpertNotes(parts: ParsedExpertNotes): string {
   if (parts.rejectionReason?.trim()) {
     sections.push(`${REJECTION_PREFIX} ${parts.rejectionReason.trim()}`);
   }
+  if (parts.findingsLoggedAt?.trim()) {
+    sections.push(`${FINDINGS_AT_PREFIX} ${parts.findingsLoggedAt.trim()}`);
+  }
+  if (parts.revisitCompletedAt?.trim()) {
+    sections.push(`${REVISIT_DONE_AT_PREFIX} ${parts.revisitCompletedAt.trim()}`);
+  }
+  if (parts.endorsedAt?.trim()) {
+    sections.push(`${ENDORSED_AT_PREFIX} ${parts.endorsedAt.trim()}`);
+  }
 
   return sections.join("\n\n");
 }
@@ -182,7 +207,10 @@ export function getCaseChecklistProgress(item: ExpertAssignedCase) {
 
   const steps = EXPERT_FIELD_STEPS.map((s) => ({
     ...s,
-    done: s.step <= stageIdx || (s.step === 3 && Boolean(findings.trim())),
+    done:
+      s.step <= stageIdx ||
+      s.step === 2 ||
+      (s.step === 3 && Boolean(findings.trim())),
   }));
 
   const completedCount = steps.filter((s) => s.done).length;

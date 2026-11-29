@@ -8,6 +8,41 @@ interface RecentFarmerReportsSectionProps {
   onSelectReport: (reportId: string) => void;
 }
 
+function getOfficeStatusBadge(status: string): {
+  label: string;
+  className: string;
+} {
+  switch (status.toLowerCase()) {
+    case "resolved":
+      return {
+        label: "Resolved",
+        className: "bg-emerald-100 text-emerald-800",
+      };
+    case "rejected":
+      return {
+        label: "Rejected",
+        className: "bg-rose-100 text-rose-800",
+      };
+    case "verified":
+      return {
+        label: "Ready for Release",
+        className: "bg-teal-100 text-teal-800",
+      };
+    case "under_review":
+    case "needs_info":
+      return {
+        label: "In Progress",
+        className: "bg-sky-100 text-sky-800",
+      };
+    case "pending":
+    default:
+      return {
+        label: "Pending",
+        className: "bg-amber-100 text-amber-800",
+      };
+  }
+}
+
 export default function RecentFarmerReportsSection({
   reports,
   loading,
@@ -22,7 +57,7 @@ export default function RecentFarmerReportsSection({
             Recent Farmer Reports
           </h2>
           <p className="text-xs text-alisto-muted">
-            Latest field submissions synced from Supabase
+            Latest farmer incident submissions across Batangas City
           </p>
         </div>
 
@@ -53,6 +88,7 @@ export default function RecentFarmerReportsSection({
             const severityLabel = report.severity_confirmed
               ? `✓ ${report.ai_severity}`
               : `AI • ${report.ai_severity}`;
+            const statusBadge = getOfficeStatusBadge(report.status);
 
             return (
               <div
@@ -93,15 +129,22 @@ export default function RecentFarmerReportsSection({
                       </div>
                     </div>
 
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        report.ai_severity.toLowerCase() === "critical"
-                          ? "bg-alisto-danger/10 text-alisto-danger"
-                          : "bg-alisto-amber/20 text-alisto-earth"
-                      }`}
-                    >
-                      {severityLabel}
-                    </span>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusBadge.className}`}
+                      >
+                        {statusBadge.label}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          report.ai_severity.toLowerCase() === "critical"
+                            ? "bg-alisto-danger/10 text-alisto-danger"
+                            : "bg-alisto-amber/20 text-alisto-earth"
+                        }`}
+                      >
+                        {severityLabel}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mt-3 flex items-start gap-3">

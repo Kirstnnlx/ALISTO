@@ -7,6 +7,7 @@ import {
 import {
   formatAuditDateTime,
   formatAuditDateOnly,
+  buildReportAuditTrail,
 } from "../../../lib/services/office/officeHelpers";
 import { parseExpertNotes } from "../../../lib/services/expert/expertHelpers";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
@@ -59,9 +60,6 @@ export default function ResourceDispatchTab({
   const assignedExpertObj = experts.find(
     (e) => e.id === report.assigned_expert_id
   );
-  const isResolved = ["verified", "resolved", "approved"].includes(
-    report.status.toLowerCase()
-  );
   const activeFeedback = feedback?.reportId === report.id ? feedback : null;
   const parsedNotes = parseExpertNotes(report.expert_notes);
 
@@ -96,11 +94,30 @@ export default function ResourceDispatchTab({
   };
 
   const submittedDateTime = formatAuditDateTime(report.created_at);
-  const assessmentDateTime = formatAuditDateTime(report.assessment_updated_at);
-  const resolvedDateTime = formatAuditDateTime(
-    savedDispatch?.endorsed_at || report.updated_at
-  );
   const formattedReleaseDate = formatAuditDateOnly(releaseDate);
+
+  const auditEntries = buildReportAuditTrail(
+    report,
+    assignedExpertObj?.full_name
+  ).map((entry) => {
+    if (entry.id === "ocvas-resolved") {
+      return {
+        ...entry,
+        actorName: officerName,
+        detail: `Approved & released ${approvedResource} (${fulfillmentMethod}, release ${formattedReleaseDate}).`,
+      };
+    }
+    if (
+      entry.actorRole === "OCVAS Office" &&
+      entry.actorName === "OCVAS Desk Officer"
+    ) {
+      return {
+        ...entry,
+        actorName: officerName,
+      };
+    }
+    return entry;
+  });
 
   const coordsText =
     report.latitude && report.longitude
@@ -218,56 +235,58 @@ export default function ResourceDispatchTab({
           </div>
         </div>
 
-        {/* Audit & Fulfillment History */}
-        <div className="space-y-2 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
-          <div className="font-bold text-alisto-primary">
-            Audit &amp; Fulfillment History
+        {/* Audit & Fulfillment History (Farmer + OCVAS Office + Field Expert) */}
+        <div className="space-y-2.5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-alisto-primary">
+              Audit &amp; Fulfillment History
+            </span>
+            <span className="text-[11px] font-medium text-alisto-muted">
+              {auditEntries.length}{" "}
+              {auditEntries.length === 1 ? "record" : "records"}
+            </span>
           </div>
-          <ul className="space-y-1.5 pl-4 text-[11.5px] leading-relaxed text-alisto-muted">
-            <li>
-              •{" "}
-              <strong className="font-semibold text-alisto-primary">
-                {submittedDateTime}
-              </strong>{" "}
-              — Farmer {report.farmer_name} (Brgy. {report.barangay}) submitted
-              report via ALIS&apos;TO Farmer Portal.
-            </li>
-            {assignedExpertObj && (
-              <li>
-                •{" "}
-                {assessmentDateTime && (
-                  <>
+
+          <div className="space-y-2">
+            {auditEntries.map((entry) => (
+              <div
+                key={entry.id}
+                className="rounded-xl border border-alisto-surface-border bg-white p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        entry.actorRole === "Field Expert"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : entry.actorRole === "OCVAS Office"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-alisto-pill-bg text-alisto-muted"
+                      }`}
+                    >
+                      {entry.actorRole}
+                    </span>
                     <strong className="font-semibold text-alisto-primary">
-                      {assessmentDateTime}
-                    </strong>{" "}
-                    —{" "}
-                  </>
-                )}
-                Assigned {assignedExpertObj.full_name} (
-                {assignedExpertObj.specialization || "Field Specialist"}) for
-                field verification.
-              </li>
-            )}
-            {isResolved && (
-              <li>
-                •{" "}
-                {resolvedDateTime && (
-                  <>
-                    <strong className="font-semibold text-alisto-primary">
-                      {resolvedDateTime}
-                    </strong>{" "}
-                    —{" "}
-                  </>
-                )}
-                Approved &amp; marked{" "}
-                {report.status.toLowerCase() === "resolved"
-                  ? "Resolved"
-                  : "Verified"}
-                : {approvedResource} ({fulfillmentMethod}, release{" "}
-                {formattedReleaseDate}).
-              </li>
-            )}
-          </ul>
+                      {entry.title}
+                    </strong>
+                  </div>
+                  {entry.timestamp && (
+                    <span className="text-[11px] text-alisto-muted">
+                      {entry.timestamp}
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-1 whitespace-pre-line text-[11.5px] leading-relaxed text-alisto-text">
+                  {entry.detail}
+                </p>
+
+                <div className="mt-1 text-[10.5px] text-alisto-muted">
+                  By: {entry.actorName}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

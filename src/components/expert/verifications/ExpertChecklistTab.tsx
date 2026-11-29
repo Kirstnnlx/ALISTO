@@ -21,7 +21,7 @@ export default function ExpertChecklistTab({
   report,
   onRefresh,
 }: ExpertChecklistTabProps) {
-  const initialStage = getCaseStageIndex(report.status);
+  const initialStage = Math.max(2, getCaseStageIndex(report.status));
   const parsedNotes = parseExpertNotes(
     report.expert_notes,
     report.revisit_date
@@ -34,7 +34,7 @@ export default function ExpertChecklistTab({
   );
   const [followUpScheduled, setFollowUpScheduled] = useState<boolean>(
     Boolean(report.revisit_date) ||
-    parsedNotes.followUpStatus !== "Not Required"
+      parsedNotes.followUpStatus !== "Not Required"
   );
   const [revisitDate, setRevisitDate] = useState<string>(
     report.revisit_date || addDaysToIsoDate(new Date().toISOString(), 10)
@@ -71,8 +71,8 @@ export default function ExpertChecklistTab({
     try {
       const chosenStep =
         EXPERT_FIELD_STEPS.find(
-          (s) => s.step === Math.max(1, Math.min(selectedStep, 4))
-        ) ?? EXPERT_FIELD_STEPS[0];
+          (s) => s.step === Math.max(2, Math.min(selectedStep, 4))
+        ) ?? EXPERT_FIELD_STEPS[1];
 
       const effectiveFollowUpStatus: FollowUpStatus = followUpScheduled
         ? followUpStatus === "Not Required"
@@ -85,6 +85,7 @@ export default function ExpertChecklistTab({
         recommendedAction,
         followUpStatus: effectiveFollowUpStatus,
         followUpNotes: followUpScheduled ? followUpNotes : "",
+        rejectionReason: parsedNotes.rejectionReason,
       });
 
       await saveExpertFieldVerification(report.id, {
@@ -117,10 +118,11 @@ export default function ExpertChecklistTab({
       {feedback && (
         <div
           role="alert"
-          className={`rounded-xl border p-3 text-xs font-medium ${feedback.type === "success"
-            ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
-            : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
-            }`}
+          className={`rounded-xl border p-3 text-xs font-medium ${
+            feedback.type === "success"
+              ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
+              : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
+          }`}
         >
           {feedback.message}
         </div>
@@ -156,30 +158,33 @@ export default function ExpertChecklistTab({
                 onClick={() => {
                   if (isOfficeOnly) return;
                   if (selectedStep === stepItem.step) {
-                    setSelectedStep(Math.max(1, stepItem.step - 1));
+                    setSelectedStep(Math.max(2, stepItem.step - 1));
                   } else {
                     setSelectedStep(stepItem.step);
                   }
                 }}
-                className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${isOfficeOnly
-                  ? "cursor-not-allowed opacity-65"
-                  : "hover:border-alisto-primary/40"
-                  }`}
+                className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${
+                  isOfficeOnly
+                    ? "cursor-not-allowed opacity-65"
+                    : "hover:border-alisto-primary/40"
+                }`}
               >
                 <span
-                  className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded text-[11px] font-extrabold ${checked
-                    ? "bg-alisto-leaf text-white"
-                    : "border border-alisto-surface-border bg-white"
-                    }`}
+                  className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded text-[11px] font-extrabold ${
+                    checked
+                      ? "bg-alisto-leaf text-white"
+                      : "border border-alisto-surface-border bg-white"
+                  }`}
                 >
                   {checked ? "✓" : ""}
                 </span>
                 <div className="text-xs leading-snug">
                   <div
-                    className={`font-semibold ${checked
-                      ? "text-alisto-text line-through opacity-75"
-                      : "text-alisto-text"
-                      }`}
+                    className={`font-semibold ${
+                      checked
+                        ? "text-alisto-text line-through opacity-75"
+                        : "text-alisto-text"
+                    }`}
                   >
                     {stepItem.title}
                   </div>
@@ -276,12 +281,13 @@ export default function ExpertChecklistTab({
                       }
                     }
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${active
-                    ? option.value === "Follow-Up Completed"
-                      ? "bg-alisto-leaf text-white"
-                      : "bg-alisto-primary text-alisto-cream"
-                    : "text-alisto-muted hover:text-alisto-text"
-                    }`}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? option.value === "Follow-Up Completed"
+                        ? "bg-alisto-leaf text-white"
+                        : "bg-alisto-primary text-alisto-cream"
+                      : "text-alisto-muted hover:text-alisto-text"
+                  }`}
                 >
                   {option.label}
                 </button>
