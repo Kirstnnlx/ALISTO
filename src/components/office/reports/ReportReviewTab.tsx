@@ -546,9 +546,8 @@ export default function ReportReviewTab({
           )}
         </div>
       )}
-
       {/* OCVAS Report Rejection */}
-      {!isClosed && (
+      {!isClosed ? (
         <div className="rounded-2xl border border-alisto-danger/25 bg-alisto-danger/5 p-4 text-xs">
           {!showRejectBox ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -622,6 +621,18 @@ export default function ReportReviewTab({
             </div>
           )}
         </div>
+      ) : (
+        parsedExpertNotes.rejectionReason && (
+          <div className="rounded-2xl border border-alisto-danger/25 bg-alisto-danger/5 p-4 text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-alisto-danger">
+              <Ban size={13} />
+              <span>OCVAS Rejection Reason</span>
+            </div>
+            <p className="mt-1 leading-relaxed text-alisto-text">
+              {parsedExpertNotes.rejectionReason}
+            </p>
+          </div>
+        )
       )}
     </div>
   );

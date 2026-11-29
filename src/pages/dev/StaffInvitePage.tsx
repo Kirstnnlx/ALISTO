@@ -1,9 +1,12 @@
+// must be IT Administrator in real workflows
+// only for this project
+
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import { CheckCircle2, CircleAlert, Send, Search, ChevronDown, X, MapPin } from "lucide-react";
 import StaffAuthShell from "../../components/auth/StaffAuthShell";
 import { inputClass, labelClass, submitClass, errorClass } from "../../components/auth/AuthStyles";
 import { EXPERT_SPECIALIZATIONS } from "../../data/specializations";
-import { BARANGAYS } from "../../data/barangays"; // adjust path to your BARANGAYS file
+import { BARANGAYS } from "../../data/barangays";
 
 type StaffRole = "expert" | "office";
 

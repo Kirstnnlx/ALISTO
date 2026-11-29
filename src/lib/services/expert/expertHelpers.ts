@@ -66,11 +66,13 @@ export interface ParsedExpertNotes {
   recommendedAction: string;
   followUpNotes: string;
   followUpStatus: FollowUpStatus;
+  rejectionReason?: string;
 }
 
 const ACTION_MARKER = "\n\n[Recommended Action]:\n";
 const STATUS_MARKER = "\n\n[10-Day Revisit Status]:\n";
 const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
+const REJECTION_PREFIX = "[OCVAS Rejection Reason]:";
 
 export function parseExpertNotes(
   raw: string | null | undefined,
@@ -87,6 +89,7 @@ export function parseExpertNotes(
       recommendedAction: "",
       followUpNotes: "",
       followUpStatus: defaultStatus,
+      rejectionReason: "",
     };
   }
 
@@ -94,6 +97,20 @@ export function parseExpertNotes(
   let actionPart = "";
   let followUpPart = "";
   let statusPart: FollowUpStatus = defaultStatus;
+  let rejectionPart = "";
+
+  // Extract [OCVAS Rejection Reason]: ... whether at the start or appended after \n\n
+  const rejectionInlineMarker = `\n\n${REJECTION_PREFIX}`;
+  const rejectionInlineIdx = findingsPart.indexOf(rejectionInlineMarker);
+  if (rejectionInlineIdx !== -1) {
+    rejectionPart = findingsPart
+      .slice(rejectionInlineIdx + rejectionInlineMarker.length)
+      .trim();
+    findingsPart = findingsPart.slice(0, rejectionInlineIdx).trim();
+  } else if (findingsPart.startsWith(REJECTION_PREFIX)) {
+    rejectionPart = findingsPart.slice(REJECTION_PREFIX.length).trim();
+    findingsPart = "";
+  }
 
   const followUpIdx = findingsPart.indexOf(FOLLOWUP_MARKER);
   if (followUpIdx !== -1) {
@@ -129,6 +146,7 @@ export function parseExpertNotes(
     recommendedAction: actionPart,
     followUpNotes: followUpPart,
     followUpStatus: statusPart,
+    rejectionReason: rejectionPart,
   };
 }
 
@@ -146,6 +164,9 @@ export function serializeExpertNotes(parts: ParsedExpertNotes): string {
   }
   if (parts.followUpNotes.trim()) {
     sections.push(`[10-Day Revisit Note]:\n${parts.followUpNotes.trim()}`);
+  }
+  if (parts.rejectionReason?.trim()) {
+    sections.push(`${REJECTION_PREFIX} ${parts.rejectionReason.trim()}`);
   }
 
   return sections.join("\n\n");
