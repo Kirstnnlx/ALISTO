@@ -1,4 +1,8 @@
-import { getCaseChecklistProgress } from "../../../lib/services/expert";
+import {
+  getCaseChecklistProgress,
+  parseExpertNotes,
+} from "../../../lib/services/expert";
+import { formatAuditDateOnly } from "../../../lib/services/office/officeHelpers";
 import type {
   ExpertAssignedCase,
   ExpertQueueFilter,
@@ -19,8 +23,7 @@ function getSeverityClasses(sev: string) {
     return "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger";
   if (s === "high")
     return "border-alisto-terracotta/40 bg-alisto-terracotta/10 text-alisto-terracotta-dark";
-  if (s === "low")
-    return "border-sky-300 bg-sky-50 text-sky-800";
+  if (s === "low") return "border-sky-300 bg-sky-50 text-sky-800";
   return "border-alisto-amber/50 bg-alisto-amber/20 text-alisto-earth";
 }
 
@@ -73,6 +76,13 @@ export default function AssignedCasesList({
         displayedCases.map((item) => {
           const isSelected = item.id === selectedCaseId;
           const { completedCount, totalCount } = getCaseChecklistProgress(item);
+          const { assignedAt } = parseExpertNotes(
+            item.expert_notes,
+            item.revisit_date
+          );
+          const displayDate = formatAuditDateOnly(
+            assignedAt || item.created_at
+          );
 
           return (
             <button
@@ -119,9 +129,17 @@ export default function AssignedCasesList({
                 </span>
               </div>
 
-              <div className="mt-2.5 flex items-center justify-between border-t border-alisto-surface-border pt-2 text-[11px] text-alisto-muted">
-                <span>{item.farmer_name}</span>
-                <strong className="text-alisto-green">
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-alisto-surface-border pt-2 text-[11px] text-alisto-muted">
+                <span className="truncate">
+                  {item.farmer_name}
+                  {displayDate && (
+                    <>
+                      {" "}
+                      • {assignedAt ? "Assigned" : "Submitted"} {displayDate}
+                    </>
+                  )}
+                </span>
+                <strong className="shrink-0 text-alisto-green">
                   {completedCount}/{totalCount} verified
                 </strong>
               </div>

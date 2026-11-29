@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2, CalendarClock, CheckCircle2 } from "lucide-react";
 import type { ReportTimelineStatus } from "../../../lib/services/office";
+import { formatAuditDateTime } from "../../../lib/services/office/officeHelpers";
 import {
   EXPERT_FIELD_STEPS,
   addDaysToIsoDate,
@@ -54,6 +55,11 @@ export default function ExpertChecklistTab({
     message: string;
   } | null>(null);
 
+  const formattedSubmittedAt = formatAuditDateTime(report.created_at);
+  const formattedAssignedAt = formatAuditDateTime(parsedNotes.assignedAt);
+  const formattedFindingsAt = formatAuditDateTime(parsedNotes.findingsLoggedAt);
+  const formattedEndorsedAt = formatAuditDateTime(parsedNotes.endorsedAt);
+
   const progressPct = Math.round(
     (selectedStep / EXPERT_FIELD_STEPS.length) * 100
   );
@@ -69,6 +75,7 @@ export default function ExpertChecklistTab({
     setSaving(true);
     setFeedback(null);
     try {
+      const now = new Date().toISOString();
       const chosenStep =
         EXPERT_FIELD_STEPS.find(
           (s) => s.step === Math.max(2, Math.min(selectedStep, 4))
@@ -86,6 +93,19 @@ export default function ExpertChecklistTab({
         followUpStatus: effectiveFollowUpStatus,
         followUpNotes: followUpScheduled ? followUpNotes : "",
         rejectionReason: parsedNotes.rejectionReason,
+        assignedAt: parsedNotes.assignedAt,
+        unassignedNote: parsedNotes.unassignedNote,
+        findingsLoggedAt: findings.trim()
+          ? parsedNotes.findingsLoggedAt || now
+          : undefined,
+        revisitCompletedAt:
+          effectiveFollowUpStatus === "Follow-Up Completed"
+            ? parsedNotes.revisitCompletedAt || now
+            : undefined,
+        endorsedAt:
+          endorseForResources || chosenStep.statusKey === "verified"
+            ? parsedNotes.endorsedAt || now
+            : undefined,
       });
 
       await saveExpertFieldVerification(report.id, {
@@ -130,10 +150,25 @@ export default function ExpertChecklistTab({
 
       {/* 5-Step Field Verification Checklist */}
       <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4">
-        <div className="flex items-center justify-between text-xs">
-          <strong className="text-alisto-primary">
-            5-Step Field Verification Checklist
-          </strong>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <strong className="text-alisto-primary">
+              5-Step Field Verification Checklist
+            </strong>
+            {(formattedAssignedAt || formattedSubmittedAt) && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-alisto-muted">
+                {formattedSubmittedAt && (
+                  <span>Submitted: {formattedSubmittedAt}</span>
+                )}
+                {formattedAssignedAt && (
+                  <span className="inline-flex items-center gap-1 font-medium text-alisto-primary">
+                    <CalendarClock size={11} />
+                    <span>Assigned: {formattedAssignedAt}</span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
           <strong className="text-alisto-green">
             {selectedStep}/{EXPERT_FIELD_STEPS.length} ({progressPct}%)
           </strong>
@@ -150,6 +185,20 @@ export default function ExpertChecklistTab({
           {EXPERT_FIELD_STEPS.map((stepItem) => {
             const checked = stepItem.step <= selectedStep;
             const isOfficeOnly = stepItem.owner === "office";
+
+            let stepDateBadge = "";
+            if (checked) {
+              if (stepItem.step === 1 && formattedSubmittedAt) {
+                stepDateBadge = formattedSubmittedAt;
+              } else if (stepItem.step === 2 && formattedAssignedAt) {
+                stepDateBadge = `Assigned: ${formattedAssignedAt}`;
+              } else if (stepItem.step === 3 && formattedFindingsAt) {
+                stepDateBadge = `Logged: ${formattedFindingsAt}`;
+              } else if (stepItem.step === 4 && formattedEndorsedAt) {
+                stepDateBadge = `Endorsed: ${formattedEndorsedAt}`;
+              }
+            }
+
             return (
               <button
                 key={stepItem.statusKey}
@@ -165,7 +214,7 @@ export default function ExpertChecklistTab({
                 }}
                 className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${
                   isOfficeOnly
-                    ? "cursor-not-allowed opacity-65"
+                    ? "cursor-not-allowed opacity-75"
                     : "hover:border-alisto-primary/40"
                 }`}
               >
@@ -178,15 +227,22 @@ export default function ExpertChecklistTab({
                 >
                   {checked ? "✓" : ""}
                 </span>
-                <div className="text-xs leading-snug">
-                  <div
-                    className={`font-semibold ${
-                      checked
-                        ? "text-alisto-text line-through opacity-75"
-                        : "text-alisto-text"
-                    }`}
-                  >
-                    {stepItem.title}
+                <div className="min-w-0 flex-1 text-xs leading-snug">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span
+                      className={`font-semibold ${
+                        checked
+                          ? "text-alisto-text line-through opacity-75"
+                          : "text-alisto-text"
+                      }`}
+                    >
+                      {stepItem.title}
+                    </span>
+                    {stepDateBadge && (
+                      <span className="rounded-full border border-alisto-surface-border bg-alisto-bubble-bg px-2 py-0.5 text-[10.5px] font-medium text-alisto-muted">
+                        {stepDateBadge}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-[11px] text-alisto-muted">
                     {stepItem.description}
@@ -383,7 +439,7 @@ export default function ExpertChecklistTab({
           ) : (
             <CheckCircle2 size={13} />
           )}
-          <span>Save &amp; Sync to OCVAS</span>
+          <span>Sync Verification to OCVAS</span>
         </button>
       </div>
     </div>

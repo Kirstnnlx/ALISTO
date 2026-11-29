@@ -67,6 +67,8 @@ export interface ParsedExpertNotes {
   followUpNotes: string;
   followUpStatus: FollowUpStatus;
   rejectionReason?: string;
+  assignedAt?: string;
+  unassignedNote?: string;
   findingsLoggedAt?: string;
   revisitCompletedAt?: string;
   endorsedAt?: string;
@@ -76,6 +78,8 @@ const ACTION_MARKER = "\n\n[Recommended Action]:\n";
 const STATUS_MARKER = "\n\n[10-Day Revisit Status]:\n";
 const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
 const REJECTION_PREFIX = "[OCVAS Rejection Reason]:";
+const ASSIGNED_AT_PREFIX = "[Expert Assigned At]:";
+const UNASSIGNED_PREFIX = "[OCVAS Unassigned]:";
 const FINDINGS_AT_PREFIX = "[Expert Findings At]:";
 const REVISIT_DONE_AT_PREFIX = "[Revisit Completed At]:";
 const ENDORSED_AT_PREFIX = "[Expert Endorsed At]:";
@@ -104,26 +108,26 @@ export function parseExpertNotes(
   let followUpPart = "";
   let statusPart: FollowUpStatus = defaultStatus;
 
-  const stripMetaTag = (prefix: string): string => {
-    const inlineMarker = `\n\n${prefix}`;
-    const inlineIdx = findingsPart.indexOf(inlineMarker);
-    if (inlineIdx !== -1) {
-      const val = findingsPart.slice(inlineIdx + inlineMarker.length).trim();
-      findingsPart = findingsPart.slice(0, inlineIdx).trim();
-      return val;
-    }
-    if (findingsPart.startsWith(prefix)) {
-      const val = findingsPart.slice(prefix.length).trim();
-      findingsPart = "";
-      return val;
-    }
-    return "";
+  const stripLineTag = (prefix: string): string => {
+    const lines = findingsPart.split("\n");
+    let extracted = "";
+    const kept = lines.filter((line) => {
+      if (line.trim().startsWith(prefix)) {
+        extracted = line.trim().slice(prefix.length).trim();
+        return false;
+      }
+      return true;
+    });
+    findingsPart = kept.join("\n").trim();
+    return extracted;
   };
 
-  const endorsedAt = stripMetaTag(ENDORSED_AT_PREFIX);
-  const revisitCompletedAt = stripMetaTag(REVISIT_DONE_AT_PREFIX);
-  const findingsLoggedAt = stripMetaTag(FINDINGS_AT_PREFIX);
-  const rejectionPart = stripMetaTag(REJECTION_PREFIX);
+  const assignedAt = stripLineTag(ASSIGNED_AT_PREFIX);
+  const unassignedNote = stripLineTag(UNASSIGNED_PREFIX);
+  const endorsedAt = stripLineTag(ENDORSED_AT_PREFIX);
+  const revisitCompletedAt = stripLineTag(REVISIT_DONE_AT_PREFIX);
+  const findingsLoggedAt = stripLineTag(FINDINGS_AT_PREFIX);
+  const rejectionPart = stripLineTag(REJECTION_PREFIX);
 
   const followUpIdx = findingsPart.indexOf(FOLLOWUP_MARKER);
   if (followUpIdx !== -1) {
@@ -160,6 +164,8 @@ export function parseExpertNotes(
     followUpNotes: followUpPart,
     followUpStatus: statusPart,
     rejectionReason: rejectionPart,
+    assignedAt,
+    unassignedNote,
     findingsLoggedAt,
     revisitCompletedAt,
     endorsedAt,
@@ -184,6 +190,12 @@ export function serializeExpertNotes(parts: ParsedExpertNotes): string {
   if (parts.rejectionReason?.trim()) {
     sections.push(`${REJECTION_PREFIX} ${parts.rejectionReason.trim()}`);
   }
+  if (parts.unassignedNote?.trim()) {
+    sections.push(`${UNASSIGNED_PREFIX} ${parts.unassignedNote.trim()}`);
+  }
+  if (parts.assignedAt?.trim()) {
+    sections.push(`${ASSIGNED_AT_PREFIX} ${parts.assignedAt.trim()}`);
+  }
   if (parts.findingsLoggedAt?.trim()) {
     sections.push(`${FINDINGS_AT_PREFIX} ${parts.findingsLoggedAt.trim()}`);
   }
@@ -202,15 +214,11 @@ export function getCaseStageIndex(status: string): number {
 }
 
 export function getCaseChecklistProgress(item: ExpertAssignedCase) {
-  const stageIdx = getCaseStageIndex(item.status);
-  const { findings } = parseExpertNotes(item.expert_notes, item.revisit_date);
+  const stageIdx = Math.max(2, getCaseStageIndex(item.status));
 
   const steps = EXPERT_FIELD_STEPS.map((s) => ({
     ...s,
-    done:
-      s.step <= stageIdx ||
-      s.step === 2 ||
-      (s.step === 3 && Boolean(findings.trim())),
+    done: s.step <= stageIdx,
   }));
 
   const completedCount = steps.filter((s) => s.done).length;
