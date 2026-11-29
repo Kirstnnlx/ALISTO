@@ -22,14 +22,37 @@ export async function assignExpertToReport(
   expertId: string | null,
   officerId?: string,
 ): Promise<void> {
+  const now = new Date().toISOString();
+
+  const { data: existing } = await supabase
+    .from("report_assessments")
+    .select("expert_notes")
+    .eq("report_id", reportId)
+    .maybeSingle();
+
+  const cleanedNotes = (existing?.expert_notes ?? "")
+    .split("\n")
+    .filter(
+      (line: string) =>
+        !line.startsWith("[Expert Assigned At]:") &&
+        !line.startsWith("[OCVAS Unassigned]:")
+    )
+    .join("\n")
+    .trim();
+
+  const updatedNotes = expertId
+    ? [cleanedNotes, `[Expert Assigned At]: ${now}`].filter(Boolean).join("\n")
+    : cleanedNotes || null;
+
   const { error: assessmentError } = await supabase
     .from("report_assessments")
     .upsert(
       {
         report_id: reportId,
         assigned_expert_id: expertId,
+        expert_notes: updatedNotes,
         reviewed_by: officerId ?? null,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       },
       { onConflict: "report_id" },
     );
@@ -155,4 +178,3 @@ export async function saveResourceDispatch(
     throw new Error(`Failed to save resource dispatch: ${error.message}`);
   }
 }
-

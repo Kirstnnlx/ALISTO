@@ -31,6 +31,8 @@ export async function saveExpertFieldVerification(
 
   const stampedNotes = serializeExpertNotes({
     ...nextParsed,
+    assignedAt: nextParsed.assignedAt || prevParsed.assignedAt,
+    unassignedNote: nextParsed.unassignedNote || prevParsed.unassignedNote,
     rejectionReason: nextParsed.rejectionReason || prevParsed.rejectionReason,
     findingsLoggedAt: hasFindingsNow
       ? prevParsed.findingsLoggedAt || now

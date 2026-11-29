@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X, RefreshCw } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../FieldExpertsList";
 import TriageVerifierTab from "./Assessment&AssignmentTab";
@@ -24,8 +24,18 @@ export default function ReportInspectDrawer({
   onRefresh,
 }: ReportInspectDrawerProps) {
   const [activeTab, setActiveTab] = useState<DrawerTab>("triage");
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!report) return null;
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <div
@@ -71,14 +81,30 @@ export default function ReportInspectDrawer({
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close inspection panel"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-alisto-surface-border bg-white text-alisto-text hover:bg-alisto-surface"
-            >
-              <X size={16} />
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={refreshing}
+                title="Sync latest updates"
+                aria-label="Refresh report details"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-alisto-surface-border bg-white text-alisto-text hover:bg-alisto-surface disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={15}
+                  className={refreshing ? "animate-spin" : ""}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close inspection panel"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-alisto-surface-border bg-white text-alisto-text hover:bg-alisto-surface"
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           {/* 3 Workflow Tabs */}

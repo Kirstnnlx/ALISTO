@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Loader2, CalendarClock, CheckCircle2 } from "lucide-react";
+import { supabase } from "../../../lib/supabase";
 import type { ReportTimelineStatus } from "../../../lib/services/office";
 import { formatAuditDateTime } from "../../../lib/services/office/officeHelpers";
 import {
@@ -60,6 +61,33 @@ export default function ExpertChecklistTab({
   const formattedFindingsAt = formatAuditDateTime(parsedNotes.findingsLoggedAt);
   const formattedEndorsedAt = formatAuditDateTime(parsedNotes.endorsedAt);
 
+  const hasUnsavedChanges = useMemo(() => {
+    const initialEndorse = ["verified", "resolved"].includes(
+      report.status.toLowerCase()
+    );
+    return (
+      selectedStep !== initialStage ||
+      findings !== parsedNotes.findings ||
+      recommendedAction !== parsedNotes.recommendedAction ||
+      followUpStatus !== parsedNotes.followUpStatus ||
+      followUpNotes !== parsedNotes.followUpNotes ||
+      endorseForResources !== initialEndorse
+    );
+  }, [
+    selectedStep,
+    initialStage,
+    findings,
+    parsedNotes.findings,
+    recommendedAction,
+    parsedNotes.recommendedAction,
+    followUpStatus,
+    parsedNotes.followUpStatus,
+    followUpNotes,
+    parsedNotes.followUpNotes,
+    endorseForResources,
+    report.status,
+  ]);
+
   const progressPct = Math.round(
     (selectedStep / EXPERT_FIELD_STEPS.length) * 100
   );
@@ -75,6 +103,38 @@ export default function ExpertChecklistTab({
     setSaving(true);
     setFeedback(null);
     try {
+      // Fresh-Read Guard: ensure OCVAS hasn't unassigned, reassigned, or closed this report
+      const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
+        supabase
+          .from("incident_reports")
+          .select("status")
+          .eq("id", report.id)
+          .maybeSingle(),
+        supabase
+          .from("report_assessments")
+          .select("assigned_expert_id, updated_at, expert_notes")
+          .eq("report_id", report.id)
+          .maybeSingle(),
+      ]);
+
+      const liveStatus = liveReport?.status?.toLowerCase() ?? "";
+      if (["rejected", "resolved"].includes(liveStatus)) {
+        await onRefresh();
+        throw new Error(
+          `OCVAS Office has already marked this report as ${liveStatus.toUpperCase()}. Queue refreshed.`
+        );
+      }
+
+      if (
+        liveAssess &&
+        liveAssess.assigned_expert_id !== report.assigned_expert_id
+      ) {
+        await onRefresh();
+        throw new Error(
+          "OCVAS Office reassigned or unassigned this report while you were editing. Queue refreshed."
+        );
+      }
+
       const now = new Date().toISOString();
       const chosenStep =
         EXPERT_FIELD_STEPS.find(
@@ -87,14 +147,20 @@ export default function ExpertChecklistTab({
           : followUpStatus
         : "Not Required";
 
+      // Preserve any latest OCVAS metadata tags from liveAssess
+      const liveParsed = parseExpertNotes(
+        liveAssess?.expert_notes ?? report.expert_notes,
+        report.revisit_date
+      );
+
       const combinedNotes = serializeExpertNotes({
         findings,
         recommendedAction,
         followUpStatus: effectiveFollowUpStatus,
         followUpNotes: followUpScheduled ? followUpNotes : "",
-        rejectionReason: parsedNotes.rejectionReason,
-        assignedAt: parsedNotes.assignedAt,
-        unassignedNote: parsedNotes.unassignedNote,
+        rejectionReason: liveParsed.rejectionReason,
+        assignedAt: liveParsed.assignedAt || parsedNotes.assignedAt,
+        unassignedNote: liveParsed.unassignedNote || parsedNotes.unassignedNote,
         findingsLoggedAt: findings.trim()
           ? parsedNotes.findingsLoggedAt || now
           : undefined,
@@ -427,7 +493,12 @@ export default function ExpertChecklistTab({
         </label>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {hasUnsavedChanges && (
+          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+            Unsaved changes
+          </span>
+        )}
         <button
           type="button"
           disabled={saving}

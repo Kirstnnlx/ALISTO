@@ -1,7 +1,8 @@
-import { Ban, UserPlus } from "lucide-react";
+import { Ban, UserPlus, CalendarClock } from "lucide-react";
 import { parseExpertNotes } from "../../../lib/services/expert";
 import {
   OFFICE_WORKFLOW_STEPS,
+  formatAuditDateTime,
   type ReportTimelineStatus,
 } from "../../../lib/services/office/officeHelpers";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
@@ -31,6 +32,23 @@ export default function FieldValidationTab({
     (e) => e.id === report.assigned_expert_id
   );
 
+  const notes = report.expert_notes ?? "";
+  const extractTag = (prefix: string): string => {
+    const match = notes.match(
+      new RegExp(`${prefix.replace(/[[\]]/g, "\\$&")}\\s*([^\\n]+)`)
+    );
+    return match?.[1]?.trim() ?? "";
+  };
+
+  const assignedAtIso =
+    extractTag("[Expert Assigned At]:") ||
+    (report.assigned_expert_id ? report.assessment_updated_at : null);
+  const findingsAtIso = extractTag("[Expert Findings At]:") || null;
+
+  const formattedAssignedAt = formatAuditDateTime(assignedAtIso);
+  const formattedFindingsAt = formatAuditDateTime(findingsAtIso);
+  const formattedSubmittedAt = formatAuditDateTime(report.created_at);
+
   const normalizedStatus = report.status.toLowerCase() as ReportTimelineStatus;
   const isRejected = normalizedStatus === "rejected";
   const isResolved = ["verified", "resolved"].includes(normalizedStatus);
@@ -51,14 +69,30 @@ export default function FieldValidationTab({
     Boolean(report.assigned_expert_id) &&
     (Boolean(parsedNotes.findings) || Boolean(parsedNotes.recommendedAction));
 
-  const validationSteps = OFFICE_WORKFLOW_STEPS.map((item) => ({
-    ...item,
-    done:
+  const validationSteps = OFFICE_WORKFLOW_STEPS.map((item) => {
+    const done =
       !isRejected &&
       (item.step <= currentStage ||
         (item.step === 2 && Boolean(report.assigned_expert_id)) ||
-        (item.step === 3 && hasActualExpertFindings)),
-  }));
+        (item.step === 3 && hasActualExpertFindings));
+
+    let dateBadge = "";
+    if (done) {
+      if (item.step === 1 && formattedSubmittedAt) {
+        dateBadge = formattedSubmittedAt;
+      } else if (item.step === 2 && formattedAssignedAt) {
+        dateBadge = `Assigned: ${formattedAssignedAt}`;
+      } else if (item.step === 3 && formattedFindingsAt) {
+        dateBadge = `Logged: ${formattedFindingsAt}`;
+      }
+    }
+
+    return {
+      ...item,
+      done,
+      dateBadge,
+    };
+  });
 
   const completedSteps = validationSteps.filter((s) => s.done).length;
   const progressPct = Math.round(
@@ -96,11 +130,19 @@ export default function FieldValidationTab({
 
       {/* 5-Step Field Verification Checklist */}
       <div className="space-y-2.5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4">
-        <div className="flex items-center justify-between text-xs">
-          <strong className="text-alisto-primary">
-            5-Step Field Verification Checklist (
-            {assignedExpertObj?.full_name ?? "Unassigned"})
-          </strong>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <strong className="text-alisto-primary">
+              5-Step Field Verification Checklist (
+              {assignedExpertObj?.full_name ?? "Unassigned"})
+            </strong>
+            {report.assigned_expert_id && formattedAssignedAt && (
+              <div className="mt-0.5 flex items-center gap-1 text-[11px] text-alisto-muted">
+                <CalendarClock size={11} />
+                <span>Assigned on {formattedAssignedAt}</span>
+              </div>
+            )}
+          </div>
           <strong className="text-alisto-green">
             {completedSteps}/5 ({progressPct}%)
           </strong>
@@ -130,9 +172,16 @@ export default function FieldValidationTab({
               >
                 {step.done ? "✓" : ""}
               </span>
-              <div className="leading-snug">
-                <div className={step.done ? "font-semibold" : "font-medium"}>
-                  {step.step}. {step.title}
+              <div className="min-w-0 flex-1 leading-snug">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className={step.done ? "font-semibold" : "font-medium"}>
+                    {step.step}. {step.title}
+                  </span>
+                  {step.dateBadge && (
+                    <span className="rounded-full border border-alisto-surface-border bg-white px-2 py-0.5 text-[10.5px] font-medium text-alisto-muted">
+                      {step.dateBadge}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-alisto-muted">
                   {step.description}
@@ -145,10 +194,17 @@ export default function FieldValidationTab({
 
       {/* Expert Validation Summary */}
       <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
-        <div className="flex items-center justify-between">
-          <strong className="text-alisto-primary">
-            Expert Validation Summary
-          </strong>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong className="text-alisto-primary">
+              Expert Validation Summary
+            </strong>
+            {formattedFindingsAt && !isUnassigned && (
+              <span className="ml-2 text-[11px] text-alisto-muted">
+                • Inspected {formattedFindingsAt}
+              </span>
+            )}
+          </div>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               isRejected

@@ -7,6 +7,7 @@ import {
   Loader2,
   Ban,
   UserX,
+  CalendarClock,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import {
@@ -14,6 +15,7 @@ import {
   confirmReportSeverity,
   type OfficeReportItem,
 } from "../../../lib/services/office";
+import { formatAuditDateTime } from "../../../lib/services/office/officeHelpers";
 import {
   parseExpertNotes,
   serializeExpertNotes,
@@ -63,6 +65,25 @@ export default function ReportReviewTab({
   const parsedExpertNotes = useMemo(
     () => parseExpertNotes(report.expert_notes, report.revisit_date),
     [report.expert_notes, report.revisit_date]
+  );
+
+  const assignedAtIso = useMemo(() => {
+    const match = (report.expert_notes ?? "").match(
+      /\[Expert Assigned At\]:\s*([^\n]+)/
+    );
+    return (
+      match?.[1]?.trim() ||
+      (report.assigned_expert_id ? report.assessment_updated_at : null)
+    );
+  }, [
+    report.expert_notes,
+    report.assigned_expert_id,
+    report.assessment_updated_at,
+  ]);
+
+  const assignedExpertObj = useMemo(
+    () => experts.find((e) => e.id === report.assigned_expert_id),
+    [experts, report.assigned_expert_id]
   );
 
   const hasActualExpertFindings = Boolean(
@@ -144,16 +165,52 @@ export default function ReportReviewTab({
     report.status.toLowerCase()
   );
 
-  // Only allow unassigning BEFORE field findings are logged so official evidence is never orphaned
   const canUnassign =
     Boolean(report.assigned_expert_id) &&
     !isClosed &&
     !hasActualExpertFindings;
 
+  // Fresh-Read Concurrency Guard: blocks stale drawer actions and auto-loads fresh state
+  const verifyNoConcurrentEdit = async (): Promise<string | null> => {
+    const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
+      supabase
+        .from("incident_reports")
+        .select("status, updated_at")
+        .eq("id", report.id)
+        .maybeSingle(),
+      supabase
+        .from("report_assessments")
+        .select("updated_at, expert_notes")
+        .eq("report_id", report.id)
+        .maybeSingle(),
+    ]);
+
+    const statusChanged =
+      liveReport?.status &&
+      liveReport.status.toLowerCase() !== report.status.toLowerCase();
+
+    const assessmentChanged =
+      Boolean(report.assessment_updated_at) &&
+      Boolean(liveAssess?.updated_at) &&
+      liveAssess?.updated_at !== report.assessment_updated_at;
+
+    if (statusChanged || assessmentChanged) {
+      await onRefresh();
+      setSelectedExpertId(null);
+      setSelectedSeverity(null);
+      throw new Error(
+        "Another staff member or Field Expert just updated this report. The latest details have been loaded—please review before submitting."
+      );
+    }
+
+    return liveAssess?.expert_notes ?? report.expert_notes ?? "";
+  };
+
   const handleConfirmSeverity = async () => {
     setSavingAction("severity");
     setFeedback(null);
     try {
+      await verifyNoConcurrentEdit();
       await confirmReportSeverity(report.id, currentSeverity, officerId);
       await onRefresh();
       setSelectedSeverity(null);
@@ -186,6 +243,7 @@ export default function ReportReviewTab({
     setSavingAction("expert");
     setFeedback(null);
     try {
+      await verifyNoConcurrentEdit();
       await assignExpertToReport(report.id, currentExpertId, officerId);
       await onRefresh();
       setSelectedExpertId(null);
@@ -214,6 +272,7 @@ export default function ReportReviewTab({
     setSavingAction("auto-expert");
     setFeedback(null);
     try {
+      await verifyNoConcurrentEdit();
       await assignExpertToReport(
         report.id,
         recommendedMatch.expert.id,
@@ -243,14 +302,27 @@ export default function ReportReviewTab({
     setSavingAction("unassign-expert");
     setFeedback(null);
     try {
+      const liveNotes = await verifyNoConcurrentEdit();
+      const liveParsed = parseExpertNotes(liveNotes, report.revisit_date);
+      if (liveParsed.findings || liveParsed.recommendedAction) {
+        await onRefresh();
+        throw new Error(
+          "The Field Expert just logged on-site inspection findings. Unassigning is now locked to protect the audit record."
+        );
+      }
+
       const now = new Date().toISOString();
       const prevExpert = experts.find(
         (e) => e.id === report.assigned_expert_id
       );
 
-      const existingNotes = (report.expert_notes ?? "")
+      const existingNotes = (liveNotes ?? "")
         .split("\n")
-        .filter((line) => !line.startsWith("[OCVAS Unassigned]:"))
+        .filter(
+          (line) =>
+            !line.startsWith("[OCVAS Unassigned]:") &&
+            !line.startsWith("[Expert Assigned At]:")
+        )
         .join("\n")
         .trim();
 
@@ -327,9 +399,12 @@ export default function ReportReviewTab({
     setRejecting(true);
     setFeedback(null);
     try {
+      const liveNotes = await verifyNoConcurrentEdit();
+      const liveParsed = parseExpertNotes(liveNotes, report.revisit_date);
+
       const now = new Date().toISOString();
       const updatedNotes = serializeExpertNotes({
-        ...parsedExpertNotes,
+        ...liveParsed,
         rejectionReason: finalReason,
       });
 
@@ -554,6 +629,22 @@ export default function ReportReviewTab({
             </button>
           )}
         </div>
+
+        {/* Current Assignment & Date Banner */}
+        {report.assigned_expert_id && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11.5px] text-emerald-950">
+            <div>
+              <strong>Currently Assigned:</strong>{" "}
+              {assignedExpertObj?.full_name ?? "Assigned Field Specialist"}
+            </div>
+            {assignedAtIso && (
+              <div className="inline-flex items-center gap-1 font-medium text-emerald-800">
+                <CalendarClock size={12} />
+                <span>Assigned: {formatAuditDateTime(assignedAtIso)}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         {recommendedMatch && (
           <div className="rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-[11.5px]">
