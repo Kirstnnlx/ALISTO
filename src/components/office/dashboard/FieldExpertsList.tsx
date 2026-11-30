@@ -1,5 +1,5 @@
 import { Users } from "lucide-react";
-import type { OfficeExpertProfile } from "../../lib/services/profile";
+import type { OfficeExpertProfile } from "../../../lib/services/profile";
 
 export interface ExpertWithCaseload extends OfficeExpertProfile {
   activeCases: number;

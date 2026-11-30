@@ -9,9 +9,9 @@ import {
 } from "../../lib/services/expert";
 import ExpertSidebar, {
   type ExpertNavSection,
-} from "../../components/expert/ExpertSidebar";
-import AssignedVerificationsView from "../../components/expert/AssignedVerificationsView";
-import FieldScheduleView from "../../components/expert/FieldScheduleView";
+} from "../../components/expert/layout/ExpertSidebar";
+import AssignedVerificationsView from "../../components/expert/verifications/AssignedVerificationsView";
+import FieldScheduleView from "../../components/expert/schedule/FieldScheduleView";
 
 async function fetchExpertWorkspaceData() {
   const {

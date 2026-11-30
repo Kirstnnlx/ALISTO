@@ -20,7 +20,7 @@ import {
   parseExpertNotes,
   serializeExpertNotes,
 } from "../../../lib/services/expert";
-import type { ExpertWithCaseload } from "../FieldExpertsList";
+import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 
 const SEVERITY_OPTIONS = ["Critical", "High", "Moderate", "Low"] as const;
 type SeverityLevel = (typeof SEVERITY_OPTIONS)[number];

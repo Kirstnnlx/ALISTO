@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, RefreshCw } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
-import type { ExpertWithCaseload } from "../FieldExpertsList";
+import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 import TriageVerifierTab from "./Assessment&AssignmentTab";
 import FieldValidationTab from "./FieldValidationTab";
 import ResourceDispatchTab from "./ResolutionDispatchTab";

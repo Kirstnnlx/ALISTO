@@ -1,11 +1,11 @@
 import { useState, useMemo } from "react";
-import type { OfficeReportItem } from "../../lib/services/office";
-import type { ExpertWithCaseload } from "./FieldExpertsList";
+import type { OfficeReportItem } from "../../../lib/services/office";
+import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 import ReportsFilterBar, {
   type ReportStatusTab,
-} from "./reports/ReportsFilterBar";
-import ReportsTable from "./reports/ReportsTable";
-import ReportInspectDrawer from "./reports/ReportInspectDrawer";
+} from "./ReportsFilterBar";
+import ReportsTable from "./ReportsTable";
+import ReportInspectDrawer from "./ReportInspectDrawer";
 
 interface ReportsQueueViewProps {
   reports: OfficeReportItem[];

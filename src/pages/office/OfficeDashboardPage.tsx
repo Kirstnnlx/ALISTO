@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { RefreshCw } from "lucide-react";
 import OfficeShell, {
   type OfficeNavKey,
-} from "../../components/office/OfficeShell";
-import OfficeStatCards from "../../components/office/OfficeStatCards";
-import OutbreakMapOverview from "../../components/office/OutbreakMapOverview";
+} from "../../components/office/layout/OfficeShell";
+import OfficeStatCards from "../../components/office/dashboard/OfficeStatCards";
+import OutbreakMapOverview from "../../components/office/dashboard/OutbreakMapOverview";
 import FieldExpertsRoster, {
   type ExpertWithCaseload,
-} from "../../components/office/FieldExpertsList";
-import RecentFarmerReportsSection from "../../components/office/RecentFarmerReports";
-import ReportsQueueView from "../../components/office/ReportsQueueView";
+} from "../../components/office/dashboard/FieldExpertsList";
+import RecentFarmerReportsSection from "../../components/office/dashboard/RecentFarmerReports";
+import ReportsQueueView from "../../components/office/reports/ReportsQueueView";
 import {
   getAllOfficeReports,
   computeOfficeStats,

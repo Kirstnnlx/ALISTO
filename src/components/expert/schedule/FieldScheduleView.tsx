@@ -8,7 +8,7 @@ import {
 import {
   getCaseChecklistProgress,
   type ExpertAssignedCase,
-} from "../../lib/services/expert";
+} from "../../../lib/services/expert";
 
 interface FieldScheduleViewProps {
   cases: ExpertAssignedCase[];

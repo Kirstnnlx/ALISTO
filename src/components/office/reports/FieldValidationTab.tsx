@@ -6,7 +6,7 @@ import {
   type ReportTimelineStatus,
 } from "../../../lib/services/office/officeHelpers";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
-import type { ExpertWithCaseload } from "../FieldExpertsList";
+import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 
 const STATUS_STAGE_ORDER: Record<ReportTimelineStatus, number> = {
   pending: 1,

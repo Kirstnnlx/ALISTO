@@ -19,7 +19,7 @@ import {
   buildReportAuditTrail,
 } from "../../../lib/services/office/officeHelpers";
 import { parseExpertNotes } from "../../../lib/services/expert";
-import type { ExpertWithCaseload } from "../FieldExpertsList";
+import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 import {
   RESOURCE_GROUPS,
   DEFAULT_RESOURCE,

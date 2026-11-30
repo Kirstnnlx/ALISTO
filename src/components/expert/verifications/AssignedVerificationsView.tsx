@@ -1,12 +1,12 @@
 import { useState, useMemo } from "react";
-import AssignedCasesList from "./verifications/AssignedCasesList";
-import ExpertChecklistTab from "./verifications/ExpertChecklistTab";
-import ExpertFarmerReportTab from "./verifications/ExpertFarmerReportTab";
+import AssignedCasesList from "./AssignedCasesList";
+import ExpertChecklistTab from "./ExpertChecklistTab";
+import ExpertFarmerReportTab from "./ExpertFarmerReportTab";
 import type {
   ExpertAssignedCase,
   ExpertCaseTab,
   ExpertQueueFilter,
-} from "../../lib/services/expert";
+} from "../../../lib/services/expert";
 
 interface AssignedVerificationsViewProps {
   cases: ExpertAssignedCase[];

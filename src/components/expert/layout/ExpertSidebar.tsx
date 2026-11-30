@@ -1,5 +1,5 @@
 import { ClipboardCheck, CalendarDays, LogOut } from "lucide-react";
-import type { ExpertAssignedCase } from "../../lib/services/expert";
+import type { ExpertAssignedCase } from "../../../lib/services/expert";
 
 export type ExpertNavSection = "verifications" | "schedule";
 
