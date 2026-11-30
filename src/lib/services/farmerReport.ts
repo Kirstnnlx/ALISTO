@@ -1,6 +1,5 @@
 import { supabase } from "../supabase";
 import { compressImage } from "../utils/imageCompression";
-import { analyzeReportSeverityWithGemini } from "./ai/geminiSeverityService";
 
 export type ReportCategory = "pest" | "weather" | "water" | "other";
 
@@ -82,60 +81,6 @@ function mapSubmitReportError(rawMessage?: string): string {
   return "Hindi naipasa ang ulat. Pakisubukan muli makalipas ang ilang sandali.";
 }
 
-async function runBackgroundAiTriage(params: {
-  reportId: string;
-  crops: string[];
-  problemType: ReportCategory;
-  assistanceType: AssistanceType;
-  description: string;
-  photos: File[];
-}) {
-  try {
-    const aiPhotos = await Promise.all(
-      params.photos.map(async (photo) => {
-        try {
-          return await compressImage(photo, {
-            maxWidth: 800,
-            maxHeight: 800,
-            quality: 0.72,
-            outputType: "image/jpeg",
-          });
-        } catch {
-          return photo;
-        }
-      })
-    );
-
-    const aiResult = await analyzeReportSeverityWithGemini({
-      crops: params.crops,
-      problemType: params.problemType,
-      assistanceType: params.assistanceType,
-      description: params.description,
-      photos: aiPhotos,
-    });
-
-    const { error: aiSaveError } = await supabase.rpc(
-      "save_initial_ai_assessment",
-      {
-        p_report_id: params.reportId,
-        p_ai_severity: aiResult.ai_severity,
-        p_ai_classification: aiResult.ai_classification,
-        p_ai_confidence: aiResult.ai_confidence,
-        p_ai_rationale: aiResult.ai_rationale,
-      }
-    );
-
-    if (aiSaveError) {
-      console.error(
-        "[ALIS'TO AI] Failed to save initial AI assessment:",
-        aiSaveError.message
-      );
-    }
-  } catch (err) {
-    console.error("[ALIS'TO AI] Background triage error:", err);
-  }
-}
-
 export async function submitIncidentReport(
   input: SubmitReportInput
 ): Promise<{ data: SubmitReportResult | null; error: string | null }> {
@@ -207,15 +152,15 @@ export async function submitIncidentReport(
 
     const clientRequestId = crypto.randomUUID();
 
-    // Compress and upload all photos in parallel instead of sequentially
+    // compress and upload all photos in parallel
     const uploadResults = await Promise.all(
       selectedPhotos.map(async (originalPhoto) => {
         let photoToUpload: File;
         try {
           photoToUpload = await compressImage(originalPhoto, {
-            maxWidth: 1600,
-            maxHeight: 1600,
-            quality: 0.78,
+            maxWidth: 1280,
+            maxHeight: 1280,
+            quality: 0.8,
             outputType: "image/jpeg",
           });
         } catch {
@@ -244,7 +189,6 @@ export async function submitIncidentReport(
             mime_type: photoToUpload.type,
             size_bytes: photoToUpload.size,
           } satisfies ReportMediaPayloadItem,
-          compressedFile: photoToUpload,
         };
       })
     );
@@ -265,11 +209,9 @@ export async function submitIncidentReport(
       };
     }
 
-    const successfulUploads = uploadResults.filter(
-      (r): r is Extract<typeof r, { ok: true }> => r.ok
-    );
-    const uploadedMedia = successfulUploads.map((r) => r.media);
-    const compressedPhotos = successfulUploads.map((r) => r.compressedFile);
+    const uploadedMedia = uploadResults
+      .filter((r): r is Extract<typeof r, { ok: true }> => r.ok)
+      .map((r) => r.media);
 
     const { data, error: rpcError } = await supabase.rpc("submit_report", {
       p_client_request_id: clientRequestId,
@@ -299,15 +241,17 @@ export async function submitIncidentReport(
 
     const submitResult = data as SubmitReportResult;
 
+    // trigger server-side Edge Function for secure Gemini AI triage
     if (!submitResult.duplicate && submitResult.id) {
-      void runBackgroundAiTriage({
-        reportId: submitResult.id,
-        crops: input.crops,
-        problemType: input.problem_type,
-        assistanceType: input.assistance_type,
-        description: trimmedDescription,
-        photos: compressedPhotos,
-      });
+      void supabase.functions
+        .invoke("analyze-report", {
+          body: { report_id: submitResult.id },
+        })
+        .then(({ error }) => {
+          if (error) {
+            console.error("[ALIS'TO AI] Edge function error:", error.message);
+          }
+        });
     }
 
     return {
