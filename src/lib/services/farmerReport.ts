@@ -31,7 +31,6 @@ type ReportMediaPayloadItem = {
   size_bytes: number;
 };
 
-// max 6MB per file
 const MAX_FILE_SIZE_BYTES = 6 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -83,7 +82,60 @@ function mapSubmitReportError(rawMessage?: string): string {
   return "Hindi naipasa ang ulat. Pakisubukan muli makalipas ang ilang sandali.";
 }
 
-// submits a new incident report to the backend via RPC submit_report
+async function runBackgroundAiTriage(params: {
+  reportId: string;
+  crops: string[];
+  problemType: ReportCategory;
+  assistanceType: AssistanceType;
+  description: string;
+  photos: File[];
+}) {
+  try {
+    const aiPhotos = await Promise.all(
+      params.photos.map(async (photo) => {
+        try {
+          return await compressImage(photo, {
+            maxWidth: 800,
+            maxHeight: 800,
+            quality: 0.72,
+            outputType: "image/jpeg",
+          });
+        } catch {
+          return photo;
+        }
+      })
+    );
+
+    const aiResult = await analyzeReportSeverityWithGemini({
+      crops: params.crops,
+      problemType: params.problemType,
+      assistanceType: params.assistanceType,
+      description: params.description,
+      photos: aiPhotos,
+    });
+
+    const { error: aiSaveError } = await supabase.rpc(
+      "save_initial_ai_assessment",
+      {
+        p_report_id: params.reportId,
+        p_ai_severity: aiResult.ai_severity,
+        p_ai_classification: aiResult.ai_classification,
+        p_ai_confidence: aiResult.ai_confidence,
+        p_ai_rationale: aiResult.ai_rationale,
+      }
+    );
+
+    if (aiSaveError) {
+      console.error(
+        "[ALIS'TO AI] Failed to save initial AI assessment:",
+        aiSaveError.message
+      );
+    }
+  } catch (err) {
+    console.error("[ALIS'TO AI] Background triage error:", err);
+  }
+}
+
 export async function submitIncidentReport(
   input: SubmitReportInput
 ): Promise<{ data: SubmitReportResult | null; error: string | null }> {
@@ -153,61 +205,72 @@ export async function submitIncidentReport(
       }
     }
 
-    // generate a client request id for idempotency and folder naming
     const clientRequestId = crypto.randomUUID();
-    const uploadedMedia: ReportMediaPayloadItem[] = [];
-    const compressedPhotos: File[] = [];
 
-    // upload each photo to report-media bucket: <userId>/<clientRequestId>/<filename>
-    for (let i = 0; i < selectedPhotos.length; i++) {
-      const originalPhoto = selectedPhotos[i];
-      let photoToUpload: File;
+    // Compress and upload all photos in parallel instead of sequentially
+    const uploadResults = await Promise.all(
+      selectedPhotos.map(async (originalPhoto) => {
+        let photoToUpload: File;
+        try {
+          photoToUpload = await compressImage(originalPhoto, {
+            maxWidth: 1600,
+            maxHeight: 1600,
+            quality: 0.78,
+            outputType: "image/jpeg",
+          });
+        } catch {
+          photoToUpload = originalPhoto;
+        }
 
-      try {
-        photoToUpload = await compressImage(originalPhoto, {
-          maxWidth: 1920,
-          maxHeight: 1920,
-          quality: 0.8,
-          outputType: "image/jpeg",
-        });
-      } catch {
-        photoToUpload = originalPhoto;
-      }
+        const extension = getFileExtension(photoToUpload);
+        const fileName = `${crypto.randomUUID()}.${extension}`;
+        const storagePath = `${user.id}/${clientRequestId}/${fileName}`;
 
-      compressedPhotos.push(photoToUpload);
+        const { error: uploadError } = await supabase.storage
+          .from("report-media")
+          .upload(storagePath, photoToUpload, {
+            contentType: photoToUpload.type,
+            upsert: false,
+          });
 
-      const extension = getFileExtension(photoToUpload);
-      const fileName = `${crypto.randomUUID()}.${extension}`;
-      const storagePath = `${user.id}/${clientRequestId}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("report-media")
-        .upload(storagePath, photoToUpload, {
-          contentType: photoToUpload.type,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        if (uploadedMedia.length > 0) {
-          await supabase.storage
-            .from("report-media")
-            .remove(uploadedMedia.map((m) => m.path));
+        if (uploadError) {
+          return { ok: false as const, fileName: originalPhoto.name };
         }
 
         return {
-          data: null,
-          error: `Hindi nai-upload ang larawan (${originalPhoto.name}). Pakisubukan muli.`,
+          ok: true as const,
+          media: {
+            path: storagePath,
+            mime_type: photoToUpload.type,
+            size_bytes: photoToUpload.size,
+          } satisfies ReportMediaPayloadItem,
+          compressedFile: photoToUpload,
         };
+      })
+    );
+
+    const failedUpload = uploadResults.find((r) => !r.ok);
+    if (failedUpload && !failedUpload.ok) {
+      const succeededPaths = uploadResults
+        .filter((r): r is Extract<typeof r, { ok: true }> => r.ok)
+        .map((r) => r.media.path);
+
+      if (succeededPaths.length > 0) {
+        await supabase.storage.from("report-media").remove(succeededPaths);
       }
 
-      uploadedMedia.push({
-        path: storagePath,
-        mime_type: photoToUpload.type,
-        size_bytes: photoToUpload.size,
-      });
+      return {
+        data: null,
+        error: `Hindi nai-upload ang larawan (${failedUpload.fileName}). Pakisubukan muli.`,
+      };
     }
 
-    // call the submit_report RPC function
+    const successfulUploads = uploadResults.filter(
+      (r): r is Extract<typeof r, { ok: true }> => r.ok
+    );
+    const uploadedMedia = successfulUploads.map((r) => r.media);
+    const compressedPhotos = successfulUploads.map((r) => r.compressedFile);
+
     const { data, error: rpcError } = await supabase.rpc("submit_report", {
       p_client_request_id: clientRequestId,
       p_crops: input.crops,
@@ -236,33 +299,15 @@ export async function submitIncidentReport(
 
     const submitResult = data as SubmitReportResult;
 
-    // gmini AI preliminary severity & image classification for newly created reports
     if (!submitResult.duplicate && submitResult.id) {
-      const aiResult = await analyzeReportSeverityWithGemini({
+      void runBackgroundAiTriage({
+        reportId: submitResult.id,
         crops: input.crops,
         problemType: input.problem_type,
         assistanceType: input.assistance_type,
         description: trimmedDescription,
         photos: compressedPhotos,
       });
-
-      const { error: aiSaveError } = await supabase.rpc(
-        "save_initial_ai_assessment",
-        {
-          p_report_id: submitResult.id,
-          p_ai_severity: aiResult.ai_severity,
-          p_ai_classification: aiResult.ai_classification,
-          p_ai_confidence: aiResult.ai_confidence,
-          p_ai_rationale: aiResult.ai_rationale,
-        }
-      );
-
-      if (aiSaveError) {
-        console.error(
-          "[ALIS'TO AI] Failed to save initial AI assessment:",
-          aiSaveError.message
-        );
-      }
     }
 
     return {

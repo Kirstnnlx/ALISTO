@@ -15,7 +15,7 @@ export interface SeverityAnalysisResult {
   ai_rationale: string;
 }
 
-const GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-2.5-flash-lite"] as const;
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -78,7 +78,11 @@ export async function analyzeReportSeverityWithGemini(
       `Farmer Field Description: "${input.description}"`,
       `Attached Photos Count: ${imageParts.length}`,
       "",
-      "Classify the likely agricultural issue and assign a preliminary severity level for OCVAS review:",
+      "IMPORTANT VALIDATION RULES:",
+      "- If any attached photo is clearly unrelated to agriculture, crops, farmland, weather damage, irrigation, or livestock (e.g., selfies, indoor objects, screenshots, memes, vehicles), set ai_severity to 'Low', set ai_classification to 'Unrelated / Invalid Attachment', set ai_confidence to 5, and state in ai_rationale that the uploaded image does not depict agricultural crops or field conditions.",
+      "- If the text description is gibberish or completely unrelated to farming, set ai_severity to 'Low', set ai_classification to 'Invalid / Non-Agricultural Report', set ai_confidence to 5, and explain why.",
+      "",
+      "Otherwise, classify the likely agricultural issue and assign a preliminary severity level for OCVAS review:",
       "- Critical: Rapidly spreading outbreak (e.g., Fall Armyworm, Tungro, Bacterial Leaf Blight, African Swine Fever/livestock emergency), total/near-total crop destruction, or severe typhoon/flood devastation requiring immediate emergency dispatch.",
       "- High: Significant active pest infestation, spreading fungal/viral disease, severe drought/flood stress, or major yield loss risk requiring urgent field inspection within 24–48 hours.",
       "- Moderate: Localized or early-stage pest/disease symptoms, moderate water/nutrient stress, or unclear symptoms needing routine field verification.",
@@ -93,7 +97,7 @@ export async function analyzeReportSeverityWithGemini(
 
     for (const model of GEMINI_MODELS) {
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 35000);
 
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
@@ -111,6 +115,9 @@ export async function analyzeReportSeverityWithGemini(
               },
             ],
             generationConfig: {
+              thinkingConfig: {
+                thinkingLevel: "LOW",
+              },
               responseMimeType: "application/json",
               responseSchema: {
                 type: "OBJECT",
