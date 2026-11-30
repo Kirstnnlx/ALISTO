@@ -503,6 +503,28 @@ export default function ReportReviewTab({
           })}
         </p>
 
+        {(report.ai_classification || report.ai_rationale) && (
+          <div className="space-y-1 rounded-xl border border-alisto-leaf/30 bg-white/80 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-alisto-primary">
+                Diagnosis:{" "}
+                {report.ai_classification || "Preliminary Assessment"}
+              </span>
+              {typeof report.ai_confidence === "number" &&
+                report.ai_confidence > 0 && (
+                  <span className="rounded-full bg-alisto-olive/30 px-2 py-0.5 text-[11px] font-semibold text-alisto-primary">
+                    {Math.round(report.ai_confidence)}% AI confidence
+                  </span>
+                )}
+            </div>
+            {report.ai_rationale && (
+              <p className="leading-relaxed text-alisto-text/85">
+                {report.ai_rationale}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <select
             aria-label="Severity level"

@@ -1,5 +1,6 @@
 import { supabase } from "../supabase";
 import { compressImage } from "../utils/imageCompression";
+import { analyzeReportSeverityWithGemini } from "./ai/geminiSeverityService";
 
 export type ReportCategory = "pest" | "weather" | "water" | "other";
 
@@ -30,7 +31,7 @@ type ReportMediaPayloadItem = {
   size_bytes: number;
 };
 
-// Max 6MB per file
+// max 6MB per file
 const MAX_FILE_SIZE_BYTES = 6 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -82,7 +83,7 @@ function mapSubmitReportError(rawMessage?: string): string {
   return "Hindi naipasa ang ulat. Pakisubukan muli makalipas ang ilang sandali.";
 }
 
-// Submits a new incident report to the backend via RPC submit_report
+// submits a new incident report to the backend via RPC submit_report
 export async function submitIncidentReport(
   input: SubmitReportInput
 ): Promise<{ data: SubmitReportResult | null; error: string | null }> {
@@ -152,11 +153,12 @@ export async function submitIncidentReport(
       }
     }
 
-    // Generate a client request id for idempotency and folder naming
+    // generate a client request id for idempotency and folder naming
     const clientRequestId = crypto.randomUUID();
     const uploadedMedia: ReportMediaPayloadItem[] = [];
+    const compressedPhotos: File[] = [];
 
-    // Upload each photo to report-media bucket: <userId>/<clientRequestId>/<filename>
+    // upload each photo to report-media bucket: <userId>/<clientRequestId>/<filename>
     for (let i = 0; i < selectedPhotos.length; i++) {
       const originalPhoto = selectedPhotos[i];
       let photoToUpload: File;
@@ -171,6 +173,8 @@ export async function submitIncidentReport(
       } catch {
         photoToUpload = originalPhoto;
       }
+
+      compressedPhotos.push(photoToUpload);
 
       const extension = getFileExtension(photoToUpload);
       const fileName = `${crypto.randomUUID()}.${extension}`;
@@ -203,7 +207,7 @@ export async function submitIncidentReport(
       });
     }
 
-    // Call the submit_report RPC function
+    // call the submit_report RPC function
     const { data, error: rpcError } = await supabase.rpc("submit_report", {
       p_client_request_id: clientRequestId,
       p_crops: input.crops,
@@ -230,8 +234,39 @@ export async function submitIncidentReport(
       };
     }
 
+    const submitResult = data as SubmitReportResult;
+
+    // gmini AI preliminary severity & image classification for newly created reports
+    if (!submitResult.duplicate && submitResult.id) {
+      const aiResult = await analyzeReportSeverityWithGemini({
+        crops: input.crops,
+        problemType: input.problem_type,
+        assistanceType: input.assistance_type,
+        description: trimmedDescription,
+        photos: compressedPhotos,
+      });
+
+      const { error: aiSaveError } = await supabase.rpc(
+        "save_initial_ai_assessment",
+        {
+          p_report_id: submitResult.id,
+          p_ai_severity: aiResult.ai_severity,
+          p_ai_classification: aiResult.ai_classification,
+          p_ai_confidence: aiResult.ai_confidence,
+          p_ai_rationale: aiResult.ai_rationale,
+        }
+      );
+
+      if (aiSaveError) {
+        console.error(
+          "[ALIS'TO AI] Failed to save initial AI assessment:",
+          aiSaveError.message
+        );
+      }
+    }
+
     return {
-      data: data as SubmitReportResult,
+      data: submitResult,
       error: null,
     };
   } catch (err) {
