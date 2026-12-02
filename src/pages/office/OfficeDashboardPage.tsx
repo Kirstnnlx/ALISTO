@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import OfficeShell, {
   type OfficeNavKey,
@@ -46,6 +46,7 @@ export default function OfficeDashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const realtimeTimerRef = useRef<number | null>(null);
 
   const applyDashboardPayload = useCallback(
     (
@@ -59,7 +60,13 @@ export default function OfficeDashboardPage() {
 
       const builtClusters = buildOutbreakClusters(fetchedReports);
       setClusters(builtClusters);
-      setSelectedCluster((prev) => prev ?? builtClusters[0] ?? null);
+      setSelectedCluster((prev) =>
+        prev
+          ? builtClusters.find((c) => c.id === prev.id) ??
+            builtClusters[0] ??
+            null
+          : builtClusters[0] ?? null
+      );
 
       setExperts(
         fetchedExperts.map((exp) => {
@@ -140,6 +147,40 @@ export default function OfficeDashboardPage() {
     void loadDashboard(true);
   }, [loadDashboard]);
 
+  // Live Realtime subscription so office queues & overview stay synced across staff sessions
+  useEffect(() => {
+    const scheduleRefresh = () => {
+      if (realtimeTimerRef.current !== null) {
+        window.clearTimeout(realtimeTimerRef.current);
+      }
+      realtimeTimerRef.current = window.setTimeout(() => {
+        realtimeTimerRef.current = null;
+        handleSilentRefresh();
+      }, 400);
+    };
+
+    const channel = supabase
+      .channel("ocvas-office-dashboard-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "incident_reports" },
+        scheduleRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "report_assessments" },
+        scheduleRefresh
+      )
+      .subscribe();
+
+    return () => {
+      if (realtimeTimerRef.current !== null) {
+        window.clearTimeout(realtimeTimerRef.current);
+      }
+      void supabase.removeChannel(channel);
+    };
+  }, [handleSilentRefresh]);
+
   const handleOpenReport = (reportId: string) => {
     setSelectedReportId(reportId);
     setActiveNav("reports");
@@ -209,11 +250,11 @@ export default function OfficeDashboardPage() {
               <OfficeStatCards stats={stats} loading={loading} />
               <OutbreakMapOverview
                 clusters={clusters}
-                reports={reports}
                 selectedCluster={selectedCluster}
                 onSelectCluster={setSelectedCluster}
                 onViewMore={() => setActiveNav("map")}
                 loading={loading}
+                reports={reports}
               />
             </div>
 
@@ -229,7 +270,7 @@ export default function OfficeDashboardPage() {
 
           {/* Bottom Recent Reports Section */}
           <RecentFarmerReportsSection
-            reports={reports.slice(0, 6)}
+            reports={reports}
             loading={loading}
             onViewMore={() => {
               setSelectedReportId(null);

@@ -24,6 +24,7 @@ export async function getAssignedExpertCases(
       expert_notes,
       revisit_date,
       endorsed_resources,
+      updated_at,
       report:incident_reports!report_assessments_report_id_fkey (
         id,
         reference_no,
@@ -36,6 +37,7 @@ export async function getAssignedExpertCases(
         status,
         crops,
         created_at,
+        updated_at,
         farmer:profiles!incident_reports_farmer_id_fkey (
           full_name,
           mobile_number,
@@ -74,6 +76,7 @@ export async function getAssignedExpertCases(
 
         const createdAt =
           (rep.created_at as string) || new Date().toISOString();
+        const updatedAt = (rep.updated_at as string) || createdAt;
         const year = new Date(createdAt).getFullYear();
 
         const rawProblemType = (rep.problem_type as string) || "other";
@@ -139,6 +142,8 @@ export async function getAssignedExpertCases(
           photo_url: resolvedPhotoUrl,
           photo_filename: resolvedPhotoFilename,
           created_at: createdAt,
+          updated_at: updatedAt,
+          assessment_updated_at: (row.updated_at as string) || null,
           farmer_name: (farmerObj?.full_name as string) || "Registered Farmer",
           farmer_phone: (farmerObj?.mobile_number as string) || null,
           farm_size_ha:
