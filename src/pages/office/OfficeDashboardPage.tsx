@@ -11,6 +11,7 @@ import FieldExpertsRoster, {
 import RecentFarmerReportsSection from "../../components/office/dashboard/RecentFarmerReports";
 import ReportsQueueView from "../../components/office/reports/ReportsQueueView";
 import OutbreakMapView from "../../components/office/outbreak-map/OutbreakMapView";
+import WarningsArticlesView from "../../components/office/warnings-articles/WarningsArticlesView";
 import {
   getAllOfficeReports,
   computeOfficeStats,
@@ -19,6 +20,14 @@ import {
   type OutbreakMapCluster,
   type OfficeDashboardStats,
 } from "../../lib/services/office";
+import {
+  generateClusterWarningDraft,
+  type BulletinDraftPayload,
+} from "../../lib/services/office/bulletins";
+import type {
+  GeminiClusterInsight,
+  SpatialOutbreakCluster,
+} from "../../lib/services/office/outbreakClustering";
 import {
   getActiveExperts,
   getCurrentStaffProfile,
@@ -31,6 +40,8 @@ export default function OfficeDashboardPage() {
   const [activeNav, setActiveNav] = useState<OfficeNavKey>("dashboard");
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [officer, setOfficer] = useState<CurrentOfficerProfile | null>(null);
+  const [pendingBulletinDraft, setPendingBulletinDraft] =
+    useState<BulletinDraftPayload | null>(null);
 
   const [reports, setReports] = useState<OfficeReportItem[]>([]);
   const [experts, setExperts] = useState<ExpertWithCaseload[]>([]);
@@ -186,6 +197,23 @@ export default function OfficeDashboardPage() {
     setActiveNav("reports");
   };
 
+  const handleDraftWarningFromCluster = async (
+    cluster: SpatialOutbreakCluster,
+    insight?: GeminiClusterInsight
+  ) => {
+    try {
+      const draft = await generateClusterWarningDraft(cluster, insight);
+      setPendingBulletinDraft(draft);
+      setActiveNav("warnings");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate Early Warning draft from cluster."
+      );
+    }
+  };
+
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     window.location.href = "/staff/login";
@@ -291,8 +319,19 @@ export default function OfficeDashboardPage() {
         <OutbreakMapView
           reports={reports}
           loading={loading}
-          onRefreshReports={handleSilentRefresh}
+          onRefreshReports={() => void loadDashboard(false)}
+          onSilentRefreshReports={handleSilentRefresh}
           onSelectReportForDrawer={(report) => handleOpenReport(report.id)}
+          onDraftWarningFromCluster={(cluster, insight) =>
+            void handleDraftWarningFromCluster(cluster, insight)
+          }
+        />
+      ) : activeNav === "warnings" ? (
+        <WarningsArticlesView
+          currentUserId={officer?.id ?? ""}
+          currentUserName={officer?.full_name || "Engr. Corazon Magpantay"}
+          initialDraft={pendingBulletinDraft}
+          onConsumeInitialDraft={() => setPendingBulletinDraft(null)}
         />
       ) : (
         <div className="rounded-2xl border border-alisto-surface-border bg-alisto-surface p-6">
