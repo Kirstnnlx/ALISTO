@@ -90,7 +90,7 @@ export default function OutbreakMapControls({
 
           <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2">
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
-              Pending Triage
+              Pending Review
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-amber-900">
               {telemetry.pending}

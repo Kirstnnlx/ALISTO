@@ -1,7 +1,6 @@
 import type { OfficeReportItem } from "./types";
 import { resolveBarangayCoords } from "../../../data/barangays";
-
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
+import { supabase } from "../../supabase";
 
 export interface SpatialOutbreakCluster {
   id: string;
@@ -22,11 +21,15 @@ export interface SpatialOutbreakCluster {
 export interface GeminiClusterInsight {
   clusterId: string;
   threatTitle: string;
-  contagionAssessment: "active_spread" | "localized_cluster" | "environmental_stress";
+  contagionAssessment:
+    | "active_spread"
+    | "localized_cluster"
+    | "environmental_stress";
   summary: string;
   recommendedBufferMeters: number;
   atRiskNeighborBarangays: string[];
   fieldProtocol: string;
+  updatedAt?: string;
 }
 
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -51,10 +54,6 @@ function getReportCoords(rep: OfficeReportItem): [number, number] {
   return resolveBarangayCoords(rep.barangay);
 }
 
-/**
- * Deterministic spatial-temporal clustering (1.5 km radius) across Batangas City
- * regardless of barangay administrative boundaries.
- */
 export function buildSpatialOutbreakClusters(
   reports: OfficeReportItem[],
   radiusMeters = 1500
@@ -77,7 +76,6 @@ export function buildSpatialOutbreakClusters(
   for (let i = 0; i < points.length; i++) {
     if (visited.has(i)) continue;
 
-    // BFS connected-component clustering within radiusMeters
     const queue = [i];
     visited.add(i);
     const memberIndices: number[] = [];
@@ -96,7 +94,7 @@ export function buildSpatialOutbreakClusters(
       }
     }
 
-    // Only surface clusters with >= 2 active incidents
+    // only surface clusters with >= 2 active incidents
     if (memberIndices.length < 2) continue;
 
     const members = memberIndices.map((idx) => points[idx]);
@@ -193,20 +191,70 @@ export function buildSpatialOutbreakClusters(
 }
 
 /**
- * Sends anonymized cluster telemetry (zero farmer PII) across GEMINI_MODELS
- * with automatic fallback for cross-barangay epidemiological synthesis.
+ * Deterministic key matching outbreak_cluster_insights.cluster_key across all staff sessions.
  */
+export function buildClusterKey(cluster: SpatialOutbreakCluster): string {
+  const brgyPart = [...cluster.barangays]
+    .map((b) => b.trim().toLowerCase().replace(/\s+/g, "-"))
+    .sort()
+    .join("_");
+  const cropPart = [...cluster.crops]
+    .map((c) => c.trim().toLowerCase().replace(/\s+/g, "-"))
+    .sort()
+    .join("_");
+  return `${brgyPart || "zone"}::${cropPart || "general"}`;
+}
+
+// Loads shared Gemini cluster briefs saved in outbreak_cluster_insights so all OCVAS staff see them on mount.
+export async function fetchSavedClusterInsights(
+  clusters: SpatialOutbreakCluster[]
+): Promise<Record<string, GeminiClusterInsight>> {
+  if (clusters.length === 0) return {};
+
+  const keyToClusterId = new Map<string, string>();
+  for (const c of clusters) {
+    keyToClusterId.set(buildClusterKey(c), c.id);
+  }
+
+  const keys = Array.from(keyToClusterId.keys());
+  const { data, error } = await supabase
+    .from("outbreak_cluster_insights")
+    .select("*")
+    .in("cluster_key", keys);
+
+  if (error || !data) return {};
+
+  const resultMap: Record<string, GeminiClusterInsight> = {};
+  for (const row of data) {
+    const clusterId = keyToClusterId.get(row.cluster_key);
+    if (!clusterId) continue;
+
+    resultMap[clusterId] = {
+      clusterId,
+      threatTitle: row.threat_title,
+      contagionAssessment:
+        row.contagion_assessment as GeminiClusterInsight["contagionAssessment"],
+      summary: row.summary,
+      recommendedBufferMeters: row.recommended_buffer_meters,
+      atRiskNeighborBarangays: row.at_risk_neighbor_barangays ?? [],
+      fieldProtocol: row.field_protocol,
+      updatedAt: row.updated_at ?? row.created_at ?? undefined,
+    };
+  }
+
+  return resultMap;
+}
+
 export async function analyzeClustersWithGemini(
   clusters: SpatialOutbreakCluster[]
 ): Promise<Record<string, GeminiClusterInsight>> {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-  if (!apiKey || clusters.length === 0) {
+  if (clusters.length === 0) {
     return {};
   }
 
-  // Strictly anonymized payload (RA 10173 compliant)
   const sanitizedPayload = clusters.slice(0, 6).map((c) => ({
     clusterId: c.id,
+    clusterKey: buildClusterKey(c),
     centroid: {
       lat: Number(c.centroid[0].toFixed(4)),
       lng: Number(c.centroid[1].toFixed(4)),
@@ -222,81 +270,35 @@ export async function analyzeClustersWithGemini(
       .filter(Boolean),
   }));
 
-  const prompt = `You are the Senior Agricultural Epidemiologist for OCVAS (Office of the City Veterinarian and Agricultural Services) in Batangas City, Philippines.
-Analyze these pre-clustered geospatial agricultural incident zones and return ONLY valid JSON matching this schema:
-{
-  "insights": [
-    {
-      "clusterId": "string (must match input clusterId)",
-      "threatTitle": "concise 4-7 word tactical title",
-      "contagionAssessment": "active_spread" | "localized_cluster" | "environmental_stress",
-      "summary": "2 concise sentences explaining whether cases indicate cross-barangay vector/pathogen transmission or isolated stress.",
-      "recommendedBufferMeters": number (between 500 and 3000 based on pest/disease mobility),
-      "atRiskNeighborBarangays": ["1 to 3 adjacent Batangas City barangays in path of spread"],
-      "fieldProtocol": "1 concrete, immediate OCVAS field intervention directive"
-    }
-  ]
-}
+  const { data, error } = await supabase.functions.invoke<{
+    insights?: GeminiClusterInsight[];
+    error?: string;
+  }>("analyze-outbreak-clusters", {
+    body: { clusters: sanitizedPayload },
+  });
 
-Cluster Telemetry:
-${JSON.stringify(sanitizedPayload)}`;
+  if (error) {
+    throw new Error(error.message || "Edge Function cluster synthesis failed.");
+  }
 
-  let lastError: Error | null = null;
+  if (data?.error) {
+    throw new Error(data.error);
+  }
 
-  for (const model of GEMINI_MODELS) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-          apiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: "application/json",
-            },
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        lastError = new Error(
-          `Gemini (${model}) synthesis failed (${response.status})`
-        );
-        continue;
-      }
-
-      const data = await response.json();
-      const rawText: string =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
-      const parsed = JSON.parse(rawText) as {
-        insights?: GeminiClusterInsight[];
+  const nowIso = new Date().toISOString();
+  const resultMap: Record<string, GeminiClusterInsight> = {};
+  for (const item of data?.insights ?? []) {
+    if (item.clusterId) {
+      resultMap[item.clusterId] = {
+        ...item,
+        recommendedBufferMeters: Math.min(
+          3000,
+          Math.max(500, Number(item.recommendedBufferMeters) || 1000)
+        ),
+        updatedAt: item.updatedAt ?? nowIso,
       };
-
-      const resultMap: Record<string, GeminiClusterInsight> = {};
-      for (const item of parsed.insights ?? []) {
-        if (item.clusterId) {
-          resultMap[item.clusterId] = {
-            ...item,
-            recommendedBufferMeters: Math.min(
-              3000,
-              Math.max(500, Number(item.recommendedBufferMeters) || 1000)
-            ),
-          };
-        }
-      }
-
-      return resultMap;
-    } catch (err) {
-      lastError =
-        err instanceof Error
-          ? err
-          : new Error(`Gemini (${model}) request error`);
     }
   }
 
-  throw lastError ?? new Error("All configured Gemini models failed.");
+  return resultMap;
 }

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Activity, Compass, Crosshair, Sparkles, X } from "lucide-react";
+import { Activity, Clock, Compass, Crosshair, Sparkles, X } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
 import { BATANGAS_CITY_CENTER, resolveBarangayCoords } from "../../../data/barangays";
 import {
   analyzeClustersWithGemini,
   buildSpatialOutbreakClusters,
+  fetchSavedClusterInsights,
   type GeminiClusterInsight,
 } from "../../../lib/services/office/outbreakClustering";
 import {
@@ -25,6 +26,28 @@ interface OutbreakMapViewProps {
   loading?: boolean;
   onSelectReportForDrawer: (report: OfficeReportItem) => void;
   onRefreshReports?: () => void;
+}
+
+function formatRelativeAnalysisTime(isoTimestamp?: string | null): string | null {
+  if (!isoTimestamp) return null;
+  const parsed = Date.parse(isoTimestamp);
+  if (Number.isNaN(parsed)) return null;
+
+  const diffSec = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(parsed));
 }
 
 export default function OutbreakMapView({
@@ -98,6 +121,73 @@ export default function OutbreakMapView({
     () => buildSpatialOutbreakClusters(validReports, 1500),
     [validReports]
   );
+
+  useEffect(() => {
+    if (spatialClusters.length === 0) return;
+
+    let cancelled = false;
+    const loadSavedInsights = async () => {
+      const saved = await fetchSavedClusterInsights(spatialClusters);
+      if (!cancelled && Object.keys(saved).length > 0) {
+        setAiInsights((prev) => ({ ...prev, ...saved }));
+      }
+    };
+
+    void loadSavedInsights();
+
+    const insightsChannel = supabase
+      .channel("ocvas-cluster-insights-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "outbreak_cluster_insights" },
+        () => void loadSavedInsights()
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(insightsChannel);
+    };
+  }, [spatialClusters]);
+
+  // Compute latest Gemini synthesis timestamp & check if any cluster received newer reports since then
+  const geminiFreshness = useMemo(() => {
+    let latestUpdatedIso: string | null = null;
+    let latestUpdatedMs = 0;
+
+    for (const c of spatialClusters) {
+      const updated = aiInsights[c.id]?.updatedAt;
+      if (!updated) continue;
+      const ms = Date.parse(updated);
+      if (!Number.isNaN(ms) && ms > latestUpdatedMs) {
+        latestUpdatedMs = ms;
+        latestUpdatedIso = updated;
+      }
+    }
+
+    const activeInsight = selectedClusterId
+      ? aiInsights[selectedClusterId]
+      : null;
+    const targetUpdatedIso = activeInsight?.updatedAt ?? latestUpdatedIso;
+    const targetUpdatedMs = targetUpdatedIso ? Date.parse(targetUpdatedIso) : 0;
+
+    const hasNewerReports =
+      targetUpdatedMs > 0 &&
+      spatialClusters.some((c) => {
+        if (selectedClusterId && c.id !== selectedClusterId) return false;
+        const cInsightUpdated = aiInsights[c.id]?.updatedAt;
+        const threshold = cInsightUpdated
+          ? Date.parse(cInsightUpdated)
+          : targetUpdatedMs;
+        return c.reports.some((r) => Date.parse(r.created_at) > threshold);
+      });
+
+    return {
+      iso: targetUpdatedIso,
+      label: formatRelativeAnalysisTime(targetUpdatedIso),
+      hasNewerReports,
+    };
+  }, [spatialClusters, aiInsights, selectedClusterId]);
 
   const telemetry = useMemo(() => {
     let activeOutbreaks = 0;
@@ -477,24 +567,49 @@ export default function OutbreakMapView({
                 <span>Detected Spatial Clusters (1.5 km)</span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleRunGeminiClusterAnalysis()}
-                disabled={isAnalyzingClusters}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-alisto-primary px-2 py-0.5 text-[10px] font-bold text-white transition hover:opacity-95 disabled:opacity-50"
-              >
-                <Sparkles
-                  size={11}
-                  className={isAnalyzingClusters ? "animate-spin" : ""}
-                />
-                <span>
-                  {isAnalyzingClusters
-                    ? "Analyzing..."
-                    : Object.keys(aiInsights).length > 0
-                      ? "Refresh AI Brief"
-                      : "Analyze with Gemini"}
-                </span>
-              </button>
+              <div className="flex items-center gap-2">
+                {geminiFreshness.label && (
+                  <span
+                    title={
+                      geminiFreshness.iso
+                        ? `Last Gemini synthesis: ${new Date(geminiFreshness.iso).toLocaleString()}`
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                      geminiFreshness.hasNewerReports
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-alisto-bubble-bg text-alisto-muted"
+                    }`}
+                  >
+                    <Clock size={10} />
+                    <span>
+                      Analyzed {geminiFreshness.label}
+                      {geminiFreshness.hasNewerReports
+                        ? " • New reports added"
+                        : ""}
+                    </span>
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleRunGeminiClusterAnalysis()}
+                  disabled={isAnalyzingClusters}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-alisto-primary px-2 py-0.5 text-[10px] font-bold text-white transition hover:opacity-95 disabled:opacity-50"
+                >
+                  <Sparkles
+                    size={11}
+                    className={isAnalyzingClusters ? "animate-spin" : ""}
+                  />
+                  <span>
+                    {isAnalyzingClusters
+                      ? "Analyzing..."
+                      : Object.keys(aiInsights).length > 0
+                        ? "Refresh AI Brief"
+                        : "Analyze with Gemini"}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -507,11 +622,19 @@ export default function OutbreakMapView({
                     ? `${cluster.barangays[0]} +${cluster.barangays.length - 1}`
                     : cluster.barangays[0]);
 
+                const analyzedAgo = formatRelativeAnalysisTime(
+                  insight?.updatedAt
+                );
+
                 return (
                   <button
                     key={cluster.id}
                     type="button"
-                    title={label}
+                    title={
+                      analyzedAgo
+                        ? `${label} • Gemini analyzed ${analyzedAgo}`
+                        : label
+                    }
                     onClick={() => {
                       setSelectedReportId(null);
                       setSelectedClusterId(cluster.id);

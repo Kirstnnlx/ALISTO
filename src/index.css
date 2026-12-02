@@ -113,10 +113,8 @@ button {
 }
 
 
-/* ==========================================================================
-   ALIS'TO Geospatial Outbreak Tactical Radar Markers
-   ========================================================================== */
 
+/* ALIS'TO Geospatial Outbreak Tactical Radar Markers */
 @keyframes alisto-sonar-wave {
   0% {
     transform: scale(0.42);

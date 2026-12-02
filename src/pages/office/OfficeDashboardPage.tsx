@@ -209,6 +209,7 @@ export default function OfficeDashboardPage() {
               <OfficeStatCards stats={stats} loading={loading} />
               <OutbreakMapOverview
                 clusters={clusters}
+                reports={reports}
                 selectedCluster={selectedCluster}
                 onSelectCluster={setSelectedCluster}
                 onViewMore={() => setActiveNav("map")}
@@ -228,7 +229,7 @@ export default function OfficeDashboardPage() {
 
           {/* Bottom Recent Reports Section */}
           <RecentFarmerReportsSection
-            reports={reports}
+            reports={reports.slice(0, 6)}
             loading={loading}
             onViewMore={() => {
               setSelectedReportId(null);
