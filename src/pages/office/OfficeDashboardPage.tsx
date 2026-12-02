@@ -10,6 +10,7 @@ import FieldExpertsRoster, {
 } from "../../components/office/dashboard/FieldExpertsList";
 import RecentFarmerReportsSection from "../../components/office/dashboard/RecentFarmerReports";
 import ReportsQueueView from "../../components/office/reports/ReportsQueueView";
+import OutbreakMapView from "../../components/office/outbreak-map/OutbreakMapView";
 import {
   getAllOfficeReports,
   computeOfficeStats,
@@ -109,27 +110,35 @@ export default function OfficeDashboardPage() {
     };
   }, [applyDashboardPayload]);
 
-  const loadDashboard = async () => {
-    setLoading(true);
-    setError(null);
+  const loadDashboard = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError(null);
 
-    try {
-      const [fetchedReports, fetchedExperts, staffProfile] = await Promise.all([
-        getAllOfficeReports(),
-        getActiveExperts(),
-        getCurrentStaffProfile(),
-      ]);
-      applyDashboardPayload(fetchedReports, fetchedExperts, staffProfile);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load OCVAS dashboard data."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+      try {
+        const [fetchedReports, fetchedExperts, staffProfile] =
+          await Promise.all([
+            getAllOfficeReports(),
+            getActiveExperts(),
+            getCurrentStaffProfile(),
+          ]);
+        applyDashboardPayload(fetchedReports, fetchedExperts, staffProfile);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load OCVAS dashboard data."
+        );
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [applyDashboardPayload]
+  );
+
+  const handleSilentRefresh = useCallback(() => {
+    void loadDashboard(true);
+  }, [loadDashboard]);
 
   const handleOpenReport = (reportId: string) => {
     setSelectedReportId(reportId);
@@ -172,7 +181,7 @@ export default function OfficeDashboardPage() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={loadDashboard}
+                onClick={() => void loadDashboard(false)}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2.5 text-xs font-semibold text-alisto-primary hover:border-alisto-primary disabled:opacity-50"
               >
@@ -234,7 +243,14 @@ export default function OfficeDashboardPage() {
           experts={experts}
           officerId={officer?.id}
           initialReportId={selectedReportId}
-          onRefresh={loadDashboard}
+          onRefresh={() => loadDashboard(false)}
+        />
+      ) : activeNav === "map" ? (
+        <OutbreakMapView
+          reports={reports}
+          loading={loading}
+          onRefreshReports={handleSilentRefresh}
+          onSelectReportForDrawer={(report) => handleOpenReport(report.id)}
         />
       ) : (
         <div className="rounded-2xl border border-alisto-surface-border bg-alisto-surface p-6">

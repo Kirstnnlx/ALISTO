@@ -62,6 +62,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background-color: #ffffff;
+  cursor: default;
 }
 
 button,
@@ -93,10 +94,8 @@ button {
     box-shadow 150ms ease;
 }
 
-/* ========================================
-   Accessibility
-   ======================================== */
 
+/* Accessibility: Visible keyboard focus indicators */
 :focus-visible {
   outline: 3px solid var(--color-alisto-terracotta);
   /* outline-offset: 3px; */
@@ -111,4 +110,83 @@ button {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* ==========================================================================
+   ALIS'TO Geospatial Outbreak Tactical Radar Markers
+   ========================================================================== */
+
+@keyframes alisto-sonar-wave {
+  0% {
+    transform: scale(0.42);
+    opacity: 0.95;
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(2.65);
+    opacity: 0;
+  }
+}
+
+@keyframes alisto-core-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes alisto-reticle-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Strip Leaflet's default white box & border */
+.alisto-map-pin,
+.alisto-leaflet-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
+.alisto-map-pin-inner {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.alisto-map-pin:hover .alisto-map-pin-inner {
+  transform: scale(1.18);
+}
+
+/* Dual staggered sonar shockwaves */
+.alisto-radar-ring-1,
+.alisto-radar-ring {
+  animation: alisto-sonar-wave 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.alisto-radar-ring-2,
+.alisto-radar-ring-delayed {
+  animation: alisto-sonar-wave 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.2s infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+/* Subtle heartbeat on active outbreak cores */
+.alisto-core-pulse {
+  animation: alisto-core-breathe 2.4s ease-in-out infinite;
+}
+
+/* Rotating dashed targeting reticle when a pin is selected */
+.alisto-selection-reticle {
+  animation: alisto-reticle-spin 9s linear infinite;
+  transform-origin: center;
 }
