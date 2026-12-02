@@ -107,7 +107,7 @@ export default function ExpertChecklistTab({
       const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
         supabase
           .from("incident_reports")
-          .select("status")
+          .select("status, updated_at")
           .eq("id", report.id)
           .maybeSingle(),
         supabase
@@ -179,6 +179,7 @@ export default function ExpertChecklistTab({
         expertNotes: combinedNotes,
         revisitDate: followUpScheduled ? revisitDate : null,
         endorseForResources,
+        expectedUpdatedAt: report.updated_at,
       });
 
       await onRefresh();

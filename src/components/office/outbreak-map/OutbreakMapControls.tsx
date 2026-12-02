@@ -1,4 +1,4 @@
-import { Layers, Radio, Search } from "lucide-react";
+import { Layers, Radio, RefreshCw, Search } from "lucide-react";
 import type { MapLayerMode, SurveillanceFilter } from "../../../lib/services/office";
 
 interface OutbreakMapControlsProps {
@@ -21,6 +21,8 @@ interface OutbreakMapControlsProps {
   onToggleClusterZones: () => void;
   layerMode: MapLayerMode;
   onLayerModeChange: (mode: MapLayerMode) => void;
+  onRefreshReports?: () => void;
+  refreshing?: boolean;
 }
 
 export default function OutbreakMapControls({
@@ -38,11 +40,13 @@ export default function OutbreakMapControls({
   onToggleClusterZones,
   layerMode,
   onLayerModeChange,
+  onRefreshReports,
+  refreshing = false,
 }: OutbreakMapControlsProps) {
   return (
     <>
-      {/* Top Executive Header + Live Telemetry Strip */}
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+      {/* Top Executive Header + Right-Aligned Refresh Action */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-2xl font-bold text-alisto-primary">
@@ -69,43 +73,21 @@ export default function OutbreakMapControls({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-red-200/80 bg-red-50/70 px-3.5 py-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-red-700">
-              Active Outbreaks
-            </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-red-800">
-              {telemetry.activeOutbreaks}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-orange-200/80 bg-orange-50/70 px-3.5 py-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-orange-700">
-              Spatial Clusters
-            </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-orange-800">
-              {telemetry.clusterCount}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
-              Pending Review
-            </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-amber-900">
-              {telemetry.pending}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
-              Affected Barangays
-            </div>
-            <div className="mt-0.5 font-display text-lg font-bold text-alisto-primary">
-              {telemetry.affectedBarangayCount}
-            </div>
-          </div>
-        </div>
+        {onRefreshReports && (
+          <button
+            type="button"
+            onClick={onRefreshReports}
+            disabled={refreshing}
+            title="Refresh map data"
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2 text-xs font-semibold text-alisto-primary shadow-xs transition hover:border-alisto-primary disabled:opacity-50 sm:self-auto"
+          >
+            <RefreshCw
+              size={13}
+              className={refreshing ? "animate-spin" : ""}
+            />
+            <span>Refresh</span>
+          </button>
+        )}
       </div>
 
       {/* Interactive Command Control Bar */}

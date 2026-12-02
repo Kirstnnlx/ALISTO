@@ -521,6 +521,8 @@ export default function OutbreakMapView({
         onToggleClusterZones={() => setShowClusterZones((prev) => !prev)}
         layerMode={layerMode}
         onLayerModeChange={setLayerMode}
+        onRefreshReports={onRefreshReports}
+        refreshing={loading}
       />
 
       {aiError && (

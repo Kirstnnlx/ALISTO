@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import AssignedCasesList from "./AssignedCasesList";
 import ExpertChecklistTab from "./ExpertChecklistTab";
 import ExpertFarmerReportTab from "./ExpertFarmerReportTab";
@@ -34,6 +35,15 @@ export default function AssignedVerificationsView({
     initialSelectedCaseId
   );
   const [activeTab, setActiveTab] = useState<ExpertCaseTab>("verification");
+  const [baselineVersion, setBaselineVersion] = useState<{
+    caseId: string;
+    updatedAt: string | null;
+  } | null>(null);
+
+  const onRefreshRef = useRef(onRefresh);
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
 
   const displayedCases = useMemo(() => {
     if (queueFilter === "ACTIVE") {
@@ -51,6 +61,43 @@ export default function AssignedVerificationsView({
       null
     );
   }, [displayedCases, selectedCaseId]);
+
+  const activeCaseId = activeCase?.id ?? null;
+  const activeCaseUpdatedAt = activeCase?.updated_at ?? null;
+
+  // Sync baseline version when selected case changes (avoids setState in useEffect)
+  if (!activeCaseId && baselineVersion !== null) {
+    setBaselineVersion(null);
+  } else if (activeCaseId && baselineVersion?.caseId !== activeCaseId) {
+    setBaselineVersion({
+      caseId: activeCaseId,
+      updatedAt: activeCaseUpdatedAt,
+    });
+  }
+
+  // Fresh read whenever the active case changes so expert never edits stale state
+  useEffect(() => {
+    if (!activeCaseId) return;
+    void onRefreshRef.current().catch(() => {});
+  }, [activeCaseId]);
+
+  const hasRemoteUpdate =
+    Boolean(activeCase) &&
+    Boolean(baselineVersion) &&
+    baselineVersion?.caseId === activeCase?.id &&
+    Boolean(baselineVersion?.updatedAt) &&
+    Boolean(activeCase?.updated_at) &&
+    baselineVersion?.updatedAt !== activeCase?.updated_at;
+
+  const handleSyncAndRefresh = async () => {
+    await onRefresh();
+    if (activeCase) {
+      setBaselineVersion({
+        caseId: activeCase.id,
+        updatedAt: activeCase.updated_at ?? null,
+      });
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_1fr]">
@@ -92,6 +139,28 @@ export default function AssignedVerificationsView({
             </span>
           </div>
 
+          {hasRemoteUpdate && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-900"
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0 text-amber-700" />
+                <span>
+                  Updated by OCVAS while you were reviewing. Your unsaved draft
+                  is intact—sync before saving if needed.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSyncAndRefresh()}
+                className="shrink-0 rounded-lg bg-amber-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-900"
+              >
+                Acknowledge &amp; Sync
+              </button>
+            </div>
+          )}
+
           {/* 2-Tab Navigation */}
           <div className="flex gap-5 overflow-x-auto border-b border-alisto-surface-border bg-alisto-bubble-bg px-5">
             <button
@@ -124,7 +193,7 @@ export default function AssignedVerificationsView({
               <ExpertChecklistTab
                 key={activeCase.id}
                 report={activeCase}
-                onRefresh={onRefresh}
+                onRefresh={handleSyncAndRefresh}
               />
             ) : (
               <ExpertFarmerReportTab report={activeCase} />

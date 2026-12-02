@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { X, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, X, RefreshCw } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 import TriageVerifierTab from "./Assessment&AssignmentTab";
@@ -25,13 +25,60 @@ export default function ReportInspectDrawer({
 }: ReportInspectDrawerProps) {
   const [activeTab, setActiveTab] = useState<DrawerTab>("triage");
   const [refreshing, setRefreshing] = useState(false);
+  const [baselineVersion, setBaselineVersion] = useState<{
+    reportId: string;
+    updatedAt: string | null;
+  } | null>(null);
+
+  const onRefreshRef = useRef(onRefresh);
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
+
+  const reportId = report?.id ?? null;
+  const reportUpdatedAt = report?.updated_at ?? null;
+
+  // Sync baseline version when selected report changes (avoids setState in useEffect)
+  if (!reportId && baselineVersion !== null) {
+    setBaselineVersion(null);
+  } else if (reportId && baselineVersion?.reportId !== reportId) {
+    setBaselineVersion({ reportId, updatedAt: reportUpdatedAt });
+  }
+
+  // Fresh read when drawer opens on a report so staff never edit stale list state
+  useEffect(() => {
+    if (!reportId) return;
+
+    let cancelled = false;
+    void onRefreshRef
+      .current()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRefreshing(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reportId]);
 
   if (!report) return null;
+
+  const hasRemoteUpdate =
+    Boolean(baselineVersion) &&
+    baselineVersion?.reportId === report.id &&
+    Boolean(baselineVersion?.updatedAt) &&
+    Boolean(report.updated_at) &&
+    baselineVersion?.updatedAt !== report.updated_at;
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
     try {
       await onRefresh();
+      setBaselineVersion({
+        reportId: report.id,
+        updatedAt: report.updated_at ?? null,
+      });
     } finally {
       setRefreshing(false);
     }
@@ -107,6 +154,28 @@ export default function ReportInspectDrawer({
             </div>
           </div>
 
+          {hasRemoteUpdate && (
+            <div
+              role="status"
+              className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0 text-amber-700" />
+                <span>
+                  Modified by another user while open. Your unsaved edits are
+                  preserved, but saving will ask you to sync first.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                className="shrink-0 rounded-lg bg-amber-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-900"
+              >
+                Acknowledge &amp; Sync
+              </button>
+            </div>
+          )}
+
           {/* 3 Workflow Tabs */}
           <div className="mt-4 flex gap-6">
             {(
@@ -142,14 +211,14 @@ export default function ReportInspectDrawer({
               report={report}
               experts={experts}
               officerId={officerId}
-              onRefresh={onRefresh}
+              onRefresh={handleManualRefresh}
             />
           )}
           {activeTab === "validation" && (
             <FieldValidationTab
               report={report}
               experts={experts}
-              onRefresh={onRefresh}
+              onRefresh={handleManualRefresh}
             />
           )}
           {activeTab === "dispatch" && (
@@ -157,7 +226,7 @@ export default function ReportInspectDrawer({
               report={report}
               experts={experts}
               officerId={officerId}
-              onRefresh={onRefresh}
+              onRefresh={handleManualRefresh}
             />
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { RefreshCw } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
 import ReportsFilterBar, {
@@ -32,6 +33,7 @@ export default function ReportsQueueView({
   const [inspectedReportId, setInspectedReportId] = useState<string | null>(
     initialReportId ?? null
   );
+  const [refreshing, setRefreshing] = useState(false);
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -141,14 +143,33 @@ export default function ReportsQueueView({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-alisto-primary">
-          Reports &amp; Resources
-        </h1>
-        <p className="mt-0.5 text-sm text-alisto-muted">
-          Review farmer reports, validate field findings, and endorse OCVAS
-          agricultural resources
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-alisto-primary">
+            Reports &amp; Resources
+          </h1>
+          <p className="mt-0.5 text-sm text-alisto-muted">
+            Review farmer reports, validate field findings, and endorse OCVAS
+            agricultural resources
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={async () => {
+            setRefreshing(true);
+            try {
+              await onRefresh();
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2.5 text-xs font-semibold text-alisto-primary hover:border-alisto-primary disabled:opacity-50"
+        >
+          <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
+          <span>Refresh</span>
+        </button>
       </div>
 
       <ReportsFilterBar

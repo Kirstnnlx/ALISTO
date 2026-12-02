@@ -15,6 +15,7 @@ import {
   confirmReportSeverity,
   type OfficeReportItem,
 } from "../../../lib/services/office";
+import { REPORT_CONFLICT_MESSAGE } from "../../../lib/services/office/officeActions";
 import { formatAuditDateTime } from "../../../lib/services/office/officeHelpers";
 import {
   parseExpertNotes,
@@ -69,7 +70,7 @@ export default function ReportReviewTab({
 
   const assignedAtIso = useMemo(() => {
     const match = (report.expert_notes ?? "").match(
-      /\[Expert Assigned At\]:\s*([^\n]+)/
+      /[Expert Assigned At]:\s*([^\n]+)/
     );
     return (
       match?.[1]?.trim() ||
@@ -170,7 +171,6 @@ export default function ReportReviewTab({
     !isClosed &&
     !hasActualExpertFindings;
 
-  // Fresh-Read Concurrency Guard: blocks stale drawer actions and auto-loads fresh state
   const verifyNoConcurrentEdit = async (): Promise<string | null> => {
     const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
       supabase
@@ -185,6 +185,11 @@ export default function ReportReviewTab({
         .maybeSingle(),
     ]);
 
+    const reportVersionChanged =
+      Boolean(report.updated_at) &&
+      Boolean(liveReport?.updated_at) &&
+      liveReport?.updated_at !== report.updated_at;
+
     const statusChanged =
       liveReport?.status &&
       liveReport.status.toLowerCase() !== report.status.toLowerCase();
@@ -194,13 +199,11 @@ export default function ReportReviewTab({
       Boolean(liveAssess?.updated_at) &&
       liveAssess?.updated_at !== report.assessment_updated_at;
 
-    if (statusChanged || assessmentChanged) {
+    if (reportVersionChanged || statusChanged || assessmentChanged) {
       await onRefresh();
       setSelectedExpertId(null);
       setSelectedSeverity(null);
-      throw new Error(
-        "Another staff member or Field Expert just updated this report. The latest details have been loaded—please review before submitting."
-      );
+      throw new Error(REPORT_CONFLICT_MESSAGE);
     }
 
     return liveAssess?.expert_notes ?? report.expert_notes ?? "";
@@ -211,7 +214,12 @@ export default function ReportReviewTab({
     setFeedback(null);
     try {
       await verifyNoConcurrentEdit();
-      await confirmReportSeverity(report.id, currentSeverity, officerId);
+      await confirmReportSeverity(
+        report.id,
+        currentSeverity,
+        officerId,
+        report.updated_at
+      );
       await onRefresh();
       setSelectedSeverity(null);
       setFeedback({
@@ -244,7 +252,12 @@ export default function ReportReviewTab({
     setFeedback(null);
     try {
       await verifyNoConcurrentEdit();
-      await assignExpertToReport(report.id, currentExpertId, officerId);
+      await assignExpertToReport(
+        report.id,
+        currentExpertId,
+        officerId,
+        report.updated_at
+      );
       await onRefresh();
       setSelectedExpertId(null);
       const chosen = experts.find((e) => e.id === currentExpertId);
@@ -276,7 +289,8 @@ export default function ReportReviewTab({
       await assignExpertToReport(
         report.id,
         recommendedMatch.expert.id,
-        officerId
+        officerId,
+        report.updated_at
       );
       await onRefresh();
       setSelectedExpertId(null);
@@ -316,6 +330,38 @@ export default function ReportReviewTab({
         (e) => e.id === report.assigned_expert_id
       );
 
+      const nextStatus = ["under_review", "needs_info"].includes(
+        report.status.toLowerCase()
+      )
+        ? "pending"
+        : report.status;
+
+      let lockQuery = supabase
+        .from("incident_reports")
+        .update({
+          status: nextStatus,
+          updated_at: now,
+        })
+        .eq("id", report.id);
+
+      if (report.updated_at) {
+        lockQuery = lockQuery.eq("updated_at", report.updated_at);
+      }
+
+      const { data: lockedRows, error: reportError } =
+        await lockQuery.select("id");
+
+      if (reportError) {
+        throw new Error(
+          `Failed to update report status: ${reportError.message}`
+        );
+      }
+
+      if (!lockedRows || lockedRows.length === 0) {
+        await onRefresh();
+        throw new Error(REPORT_CONFLICT_MESSAGE);
+      }
+
       const existingNotes = (liveNotes ?? "")
         .split("\n")
         .filter(
@@ -354,22 +400,6 @@ export default function ReportReviewTab({
         throw new Error(`Failed to unassign expert: ${assessError.message}`);
       }
 
-      if (["under_review", "needs_info"].includes(report.status.toLowerCase())) {
-        const { error: reportError } = await supabase
-          .from("incident_reports")
-          .update({
-            status: "pending",
-            updated_at: now,
-          })
-          .eq("id", report.id);
-
-        if (reportError) {
-          throw new Error(
-            `Failed to update report status: ${reportError.message}`
-          );
-        }
-      }
-
       await onRefresh();
       setSelectedExpertId(null);
       setFeedback({
@@ -401,8 +431,32 @@ export default function ReportReviewTab({
     try {
       const liveNotes = await verifyNoConcurrentEdit();
       const liveParsed = parseExpertNotes(liveNotes, report.revisit_date);
-
       const now = new Date().toISOString();
+
+      let lockQuery = supabase
+        .from("incident_reports")
+        .update({
+          status: "rejected",
+          updated_at: now,
+        })
+        .eq("id", report.id);
+
+      if (report.updated_at) {
+        lockQuery = lockQuery.eq("updated_at", report.updated_at);
+      }
+
+      const { data: lockedRows, error: reportError } =
+        await lockQuery.select("id");
+
+      if (reportError) {
+        throw new Error(`Failed to reject report: ${reportError.message}`);
+      }
+
+      if (!lockedRows || lockedRows.length === 0) {
+        await onRefresh();
+        throw new Error(REPORT_CONFLICT_MESSAGE);
+      }
+
       const updatedNotes = serializeExpertNotes({
         ...liveParsed,
         rejectionReason: finalReason,
@@ -425,18 +479,6 @@ export default function ReportReviewTab({
         throw new Error(
           `Failed to record rejection reason: ${assessError.message}`
         );
-      }
-
-      const { error: reportError } = await supabase
-        .from("incident_reports")
-        .update({
-          status: "rejected",
-          updated_at: now,
-        })
-        .eq("id", report.id);
-
-      if (reportError) {
-        throw new Error(`Failed to reject report: ${reportError.message}`);
       }
 
       setShowRejectBox(false);

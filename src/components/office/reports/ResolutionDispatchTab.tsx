@@ -13,6 +13,7 @@ import {
   dispatchReportResource,
   type OfficeReportItem,
 } from "../../../lib/services/office";
+import { REPORT_CONFLICT_MESSAGE } from "../../../lib/services/office/officeActions";
 import {
   formatAuditDateTime,
   formatAuditDateOnly,
@@ -105,7 +106,7 @@ export default function ResourceDispatchTab({
       const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
         supabase
           .from("incident_reports")
-          .select("status")
+          .select("status, updated_at")
           .eq("id", report.id)
           .maybeSingle(),
         supabase
@@ -114,6 +115,11 @@ export default function ResourceDispatchTab({
           .eq("report_id", report.id)
           .maybeSingle(),
       ]);
+
+      const reportVersionChanged =
+        Boolean(report.updated_at) &&
+        Boolean(liveReport?.updated_at) &&
+        liveReport?.updated_at !== report.updated_at;
 
       const statusChanged =
         liveReport?.status &&
@@ -124,11 +130,9 @@ export default function ResourceDispatchTab({
         Boolean(liveAssess?.updated_at) &&
         liveAssess?.updated_at !== report.assessment_updated_at;
 
-      if (statusChanged || assessmentChanged) {
+      if (reportVersionChanged || statusChanged || assessmentChanged) {
         await onRefresh();
-        throw new Error(
-          "Another staff member or Field Expert just updated this report. The latest details have been loaded—please review before closing."
-        );
+        throw new Error(REPORT_CONFLICT_MESSAGE);
       }
 
       await dispatchReportResource(report.id, {
@@ -136,6 +140,7 @@ export default function ResourceDispatchTab({
         fulfillmentMethod: effectiveMethod,
         releaseDate,
         officerId,
+        expectedUpdatedAt: report.updated_at,
       });
       await onRefresh();
       setFeedback({
