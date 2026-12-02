@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import {
-  Clock,
-  MapPin,
-  Sprout,
-} from "lucide-react";
+import { Clock, Layers, MapPin, Sprout } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import type { OutbreakMapCluster } from "../../../lib/services/office";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
@@ -17,6 +13,7 @@ import {
   buildSpatialOutbreakClusters,
   fetchSavedClusterInsights,
   type GeminiClusterInsight,
+  type SpatialOutbreakCluster,
 } from "../../../lib/services/office/outbreakClustering";
 
 interface OutbreakMapOverviewProps {
@@ -26,6 +23,11 @@ interface OutbreakMapOverviewProps {
   onViewMore: () => void;
   loading: boolean;
   reports?: OfficeReportItem[];
+}
+
+function formatBarangayLabel(name: string): string {
+  const trimmed = name.trim();
+  return /^brgy\.?\s+/i.test(trimmed) ? trimmed : `Brgy. ${trimmed}`;
 }
 
 function formatRelativeTime(isoTimestamp?: string | null): string | null {
@@ -185,6 +187,12 @@ export default function OutbreakMapOverview({
     return buildSpatialOutbreakClusters(valid, 1500);
   }, [reports]);
 
+  // Active outbreak cluster count (spatial 1.5km zones when reports exist, else barangay clusters)
+  const activeClusterCount = useMemo(() => {
+    if (spatialClusters.length > 0) return spatialClusters.length;
+    return clusters.filter((c) => c.status.toLowerCase() !== "resolved").length;
+  }, [spatialClusters, clusters]);
+
   useEffect(() => {
     if (spatialClusters.length === 0) return;
 
@@ -214,9 +222,11 @@ export default function OutbreakMapOverview({
     };
   }, [spatialClusters]);
 
+  const activeCluster = selectedCluster ?? clusters[0] ?? null;
+
   const selectedTelemetry = useMemo(() => {
-    if (!selectedCluster) return null;
-    const targetBrgy = selectedCluster.barangay.trim().toLowerCase();
+    if (!activeCluster) return null;
+    const targetBrgy = activeCluster.barangay.trim().toLowerCase();
 
     const matchedSpatial = spatialClusters.find((sc) =>
       sc.barangays.some((b) => b.trim().toLowerCase() === targetBrgy)
@@ -252,7 +262,6 @@ export default function OutbreakMapOverview({
         .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
 
     const lastUpdatedIso = savedBrief?.updatedAt ?? latestReportIso;
-    const isAiTimestamp = Boolean(savedBrief?.updatedAt);
 
     const bufferMeters =
       savedBrief?.recommendedBufferMeters ??
@@ -260,26 +269,27 @@ export default function OutbreakMapOverview({
       1500;
 
     return {
+      matchedSpatial,
       savedBrief,
       aiDiagnosis,
       incidentCount:
         brgyReports.length > 0
           ? brgyReports.length
-          : selectedCluster.reportCount,
+          : activeCluster.reportCount,
       verifiedOrCritical,
       pendingCount,
       bufferKm: (bufferMeters / 1000).toFixed(2),
       lastUpdatedIso,
       lastUpdatedLabel: formatRelativeTime(lastUpdatedIso),
-      isAiTimestamp,
     };
-  }, [selectedCluster, spatialClusters, savedInsights, reports]);
+  }, [activeCluster, spatialClusters, savedInsights, reports]);
 
-  // Initialize non-cluttered Leaflet mini-radar map
+  // Initialize Leaflet mini-radar map with ResizeObserver so tiles never clip
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container || mapRef.current) return;
 
-    const map = L.map(mapContainerRef.current, {
+    const map = L.map(container, {
       center: BATANGAS_CITY_CENTER,
       zoom: 11,
       zoomControl: false,
@@ -296,7 +306,13 @@ export default function OutbreakMapOverview({
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    resizeObserver.observe(container);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -313,28 +329,78 @@ export default function OutbreakMapOverview({
 
     const boundsPoints: [number, number][] = [];
 
-    spatialClusters.forEach((sc) => {
+    const resolveClusterForZone = (
+      sc: SpatialOutbreakCluster
+    ): OutbreakMapCluster | undefined => {
+      const zoneBarangays = new Set(
+        sc.barangays.map((b) => b.trim().toLowerCase())
+      );
+      const matching = clusters.filter((c) =>
+        zoneBarangays.has(c.barangay.trim().toLowerCase())
+      );
+      if (matching.length === 0) return clusters[0];
+      return (
+        matching.find((c) => c.severity.toLowerCase() === "critical") ??
+        matching.sort((a, b) => b.reportCount - a.reportCount)[0]
+      );
+    };
+
+    // Draw interactive 1.5 km spatial outbreak buffer zones
+    spatialClusters.forEach((sc, index) => {
       const insight = savedInsights[sc.id];
       const bufferMeters =
         insight?.recommendedBufferMeters ?? sc.recommendedBufferMeters;
       const strokeColor =
         sc.severityLevel === "critical" ? "#DC2626" : "#EA580C";
 
-      L.circle(sc.centroid, {
+      const isZoneSelected = Boolean(
+        activeCluster &&
+          sc.barangays.some(
+            (b) =>
+              b.trim().toLowerCase() ===
+              activeCluster.barangay.trim().toLowerCase()
+          )
+      );
+
+      const zoneCircle = L.circle(sc.centroid, {
         radius: bufferMeters,
         color: strokeColor,
-        weight: 1.5,
-        dashArray: "5 5",
+        weight: isZoneSelected ? 2.5 : 1.5,
+        dashArray: isZoneSelected ? undefined : "5 5",
         fillColor: strokeColor,
-        fillOpacity: 0.12,
-      }).addTo(group);
+        fillOpacity: isZoneSelected ? 0.22 : 0.11,
+        interactive: true,
+      });
+
+      const zoneLabel =
+        insight?.threatTitle || `Outbreak Cluster #${index + 1}`;
+      const barangaySummary = sc.barangays.map(formatBarangayLabel).join(", ");
+
+      zoneCircle.bindTooltip(
+        `<div style="font-family:inherit;padding:2px 4px;">
+          <div style="font-size:11px;font-weight:700;color:#2E221E;">${zoneLabel}</div>
+          <div style="font-size:10px;color:#6E5D56;">${barangaySummary} • ${(bufferMeters / 1000).toFixed(1)} km zone (Click to inspect)</div>
+        </div>`,
+        { sticky: true }
+      );
+
+      zoneCircle.on("click", () => {
+        const target = resolveClusterForZone(sc);
+        if (target) {
+          onSelectCluster(target);
+          map.flyTo(sc.centroid, 13, { duration: 0.6 });
+        }
+      });
+
+      zoneCircle.addTo(group);
     });
 
+    // Draw barangay outbreak markers
     clusters.forEach((cluster) => {
       const coords = parseClusterCoords(cluster);
       boundsPoints.push(coords);
 
-      const isSelected = selectedCluster?.id === cluster.id;
+      const isSelected = activeCluster?.id === cluster.id;
 
       const marker = L.marker(coords, {
         icon: createOverviewTacticalIcon(cluster, isSelected),
@@ -343,7 +409,7 @@ export default function OutbreakMapOverview({
 
       marker.bindTooltip(
         `<div style="font-family:inherit;padding:1px 3px;">
-          <div style="font-size:11px;font-weight:700;color:#2E221E;">Brgy. ${cluster.barangay}</div>
+          <div style="font-size:11px;font-weight:700;color:#2E221E;">${formatBarangayLabel(cluster.barangay)}</div>
           <div style="font-size:10px;color:#6E5D56;">${cluster.reportCount} ${cluster.reportCount === 1 ? "report" : "reports"} • ${cluster.severity}</div>
         </div>`,
         { direction: "top", offset: [0, -10] }
@@ -357,25 +423,37 @@ export default function OutbreakMapOverview({
       marker.addTo(group);
     });
 
-    if (selectedCluster) {
-      map.flyTo(parseClusterCoords(selectedCluster), 13, { duration: 0.6 });
+    if (activeCluster) {
+      map.flyTo(parseClusterCoords(activeCluster), 13, { duration: 0.6 });
     } else if (boundsPoints.length > 0) {
       map.fitBounds(L.latLngBounds(boundsPoints), {
         padding: [32, 32],
         maxZoom: 13,
       });
     }
-  }, [clusters, selectedCluster, spatialClusters, savedInsights, onSelectCluster]);
+  }, [clusters, activeCluster, spatialClusters, savedInsights, onSelectCluster]);
 
   return (
     <div className="flex-1 rounded-2xl border border-alisto-surface-border bg-alisto-surface p-5 shadow-xs">
-      <div className="mb-4">
-        <h2 className="font-display text-base font-bold text-alisto-primary">
-          Outbreak Map Overview
-        </h2>
-        <p className="text-xs text-alisto-muted">
-          Live Batangas City coordinates &amp; 1.5 km spatial clusters • Select a marker to inspect
-        </p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-base font-bold text-alisto-primary">
+            Outbreak Map Overview
+          </h2>
+          <p className="text-xs text-alisto-muted">
+            Live Batangas City coordinates &amp; 1.5 km spatial clusters • Click any marker or buffer zone to inspect
+          </p>
+        </div>
+
+        {clusters.length > 0 && (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-alisto-surface-border bg-alisto-bubble-bg px-3 py-1 text-xs font-bold text-alisto-primary">
+            <Layers size={13} className="text-alisto-terracotta-dark" />
+            <span>
+              {activeClusterCount} Active Outbreak{" "}
+              {activeClusterCount === 1 ? "Cluster" : "Clusters"}
+            </span>
+          </div>
+        )}
       </div>
 
       {clusters.length === 0 && !loading ? (
@@ -388,26 +466,28 @@ export default function OutbreakMapOverview({
             <div ref={mapContainerRef} className="z-0 h-full w-full" />
 
             <span className="pointer-events-none absolute bottom-2.5 left-2.5 z-400 rounded-md border border-alisto-surface-border/80 bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-alisto-earth backdrop-blur-xs">
-              Batangas City Surveillance Zone ({clusters.length}{" "}
-              {clusters.length === 1 ? "zone" : "zones"})
+              {activeClusterCount}{" "}
+              {activeClusterCount === 1 ? "Cluster" : "Clusters"} •{" "}
+              {clusters.length}{" "}
+              {clusters.length === 1 ? "Barangay" : "Barangays"}
             </span>
           </div>
 
-          {selectedCluster && selectedTelemetry && (
+          {activeCluster && selectedTelemetry ? (
             <div className="flex flex-col justify-between rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 md:col-span-5">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-sm font-bold text-alisto-primary">
-                    Brgy. {selectedCluster.barangay}
+                    {formatBarangayLabel(activeCluster.barangay)}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      selectedCluster.severity === "Critical"
+                      activeCluster.severity === "Critical"
                         ? "bg-alisto-danger/10 text-alisto-danger"
                         : "bg-alisto-amber/20 text-alisto-earth"
                     }`}
                   >
-                    {selectedCluster.severity}
+                    {activeCluster.severity}
                   </span>
                 </div>
 
@@ -416,9 +496,21 @@ export default function OutbreakMapOverview({
                   <span className="truncate">
                     {selectedTelemetry.savedBrief?.threatTitle ||
                       selectedTelemetry.aiDiagnosis ||
-                      selectedCluster.issue}
+                      activeCluster.issue}
                   </span>
                 </div>
+
+                {/* Zone Scope Pill when cluster spans multiple barangays */}
+                {selectedTelemetry.matchedSpatial &&
+                  selectedTelemetry.matchedSpatial.barangays.length > 1 && (
+                    <div className="mt-1.5 text-[11px] font-medium text-alisto-muted">
+                      Part of {selectedTelemetry.matchedSpatial.barangays.length}-barangay zone (
+                      {selectedTelemetry.matchedSpatial.barangays
+                        .map(formatBarangayLabel)
+                        .join(", ")}
+                      )
+                    </div>
+                  )}
 
                 {/* Quick 3-Column Cluster Metrics */}
                 <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-alisto-surface-border bg-white/85 p-2 text-center">
@@ -465,7 +557,7 @@ export default function OutbreakMapOverview({
                       <span>Primary Crop</span>
                     </dt>
                     <dd className="font-semibold text-alisto-text">
-                      {selectedCluster.crop}
+                      {activeCluster.crop}
                     </dd>
                   </div>
 
@@ -475,7 +567,7 @@ export default function OutbreakMapOverview({
                       <span>GPS</span>
                     </dt>
                     <dd className="font-mono text-[11px] text-alisto-text">
-                      {selectedCluster.coords}
+                      {activeCluster.coords}
                     </dd>
                   </div>
 
@@ -509,6 +601,10 @@ export default function OutbreakMapOverview({
               >
                 Open Full Outbreak Map
               </button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-alisto-surface-border bg-alisto-bubble-bg/60 p-4 text-center text-xs text-alisto-muted md:col-span-5">
+              Select a marker or buffer zone on the map to inspect cluster details.
             </div>
           )}
         </div>
