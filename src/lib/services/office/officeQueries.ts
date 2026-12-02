@@ -63,6 +63,7 @@ export async function getAllOfficeReports(): Promise<OfficeReportItem[]> {
         : (row.assessment as Record<string, unknown> | null | undefined);
 
       const createdAt = (row.created_at as string) || new Date().toISOString();
+      const updatedAt = (row.updated_at as string) || createdAt;
       const year = new Date(createdAt).getFullYear();
 
       const rawProblemType = (row.problem_type as string) || "other";
@@ -121,6 +122,7 @@ export async function getAllOfficeReports(): Promise<OfficeReportItem[]> {
         photo_url: resolvedPhotoUrl,
         photo_filename: resolvedPhotoFilename,
         created_at: createdAt,
+        updated_at: updatedAt,
         farmer_name: farmerObj?.full_name || "Registered Farmer",
         farmer_phone: farmerObj?.mobile_number || null,
         farm_size_ha:

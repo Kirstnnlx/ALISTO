@@ -1,28 +1,59 @@
 import { supabase } from "../../supabase";
 
-export async function updateReportStatus(
+export const REPORT_CONFLICT_MESSAGE =
+  "Modified by another user. Refresh and retry.";
+
+async function claimReportVersionLock(
   reportId: string,
-  status: string,
-): Promise<void> {
-  const { error } = await supabase
+  expectedUpdatedAt?: string | null,
+  patch: Record<string, unknown> = {},
+): Promise<string> {
+  const now = new Date().toISOString();
+
+  let query = supabase
     .from("incident_reports")
     .update({
-      status,
-      updated_at: new Date().toISOString(),
+      ...patch,
+      updated_at: now,
     })
     .eq("id", reportId);
 
-  if (error) {
-    throw new Error(`Failed to update report status: ${error.message}`);
+  if (expectedUpdatedAt) {
+    query = query.eq("updated_at", expectedUpdatedAt);
   }
+
+  const { data, error } = await query.select("id");
+
+  if (error) {
+    throw new Error(`Failed to update report: ${error.message}`);
+  }
+
+  if (!data || data.length === 0) {
+    throw new Error(REPORT_CONFLICT_MESSAGE);
+  }
+
+  return now;
+}
+
+export async function updateReportStatus(
+  reportId: string,
+  status: string,
+  expectedUpdatedAt?: string | null,
+): Promise<string> {
+  return claimReportVersionLock(reportId, expectedUpdatedAt, { status });
 }
 
 export async function assignExpertToReport(
   reportId: string,
   expertId: string | null,
   officerId?: string,
-): Promise<void> {
-  const now = new Date().toISOString();
+  expectedUpdatedAt?: string | null,
+): Promise<string> {
+  const now = await claimReportVersionLock(
+    reportId,
+    expectedUpdatedAt,
+    expertId ? { status: "under_review" } : {},
+  );
 
   const { data: existing } = await supabase
     .from("report_assessments")
@@ -35,7 +66,7 @@ export async function assignExpertToReport(
     .filter(
       (line: string) =>
         !line.startsWith("[Expert Assigned At]:") &&
-        !line.startsWith("[OCVAS Unassigned]:")
+        !line.startsWith("[OCVAS Unassigned]:"),
     )
     .join("\n")
     .trim();
@@ -61,30 +92,33 @@ export async function assignExpertToReport(
     throw new Error(`Failed to assign expert: ${assessmentError.message}`);
   }
 
-  if (expertId) {
-    await updateReportStatus(reportId, "under_review");
-  }
+  return now;
 }
 
 export async function confirmReportSeverity(
   reportId: string,
   confirmedSeverity: "Critical" | "High" | "Moderate" | "Low",
-  officerId?: string
-): Promise<void> {
+  officerId?: string,
+  expectedUpdatedAt?: string | null,
+): Promise<string> {
+  const now = await claimReportVersionLock(reportId, expectedUpdatedAt);
+
   const { error } = await supabase.from("report_assessments").upsert(
     {
       report_id: reportId,
       confirmed_severity: confirmedSeverity,
       severity_confirmed: true,
       reviewed_by: officerId ?? null,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     },
-    { onConflict: "report_id" }
+    { onConflict: "report_id" },
   );
 
   if (error) {
     throw new Error(`Failed to confirm severity: ${error.message}`);
   }
+
+  return now;
 }
 
 export async function saveFieldValidation(
@@ -93,14 +127,21 @@ export async function saveFieldValidation(
     expertNotes: string;
     revisitDate: string | null;
     status: string;
+    expectedUpdatedAt?: string | null;
   },
-): Promise<void> {
+): Promise<string> {
+  const now = await claimReportVersionLock(
+    reportId,
+    payload.expectedUpdatedAt,
+    { status: payload.status },
+  );
+
   const { error: assessErr } = await supabase.from("report_assessments").upsert(
     {
       report_id: reportId,
       expert_notes: payload.expertNotes,
       revisit_date: payload.revisitDate || null,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     },
     { onConflict: "report_id" },
   );
@@ -109,7 +150,7 @@ export async function saveFieldValidation(
     throw new Error(`Failed to save field validation: ${assessErr.message}`);
   }
 
-  await updateReportStatus(reportId, payload.status);
+  return now;
 }
 
 export async function dispatchReportResource(
@@ -119,9 +160,14 @@ export async function dispatchReportResource(
     fulfillmentMethod: string;
     releaseDate: string;
     officerId?: string;
-  }
-): Promise<void> {
-  const now = new Date().toISOString();
+    expectedUpdatedAt?: string | null;
+  },
+): Promise<string> {
+  const now = await claimReportVersionLock(
+    reportId,
+    payload.expectedUpdatedAt,
+    { status: "resolved" },
+  );
 
   const { error: assessmentError } = await supabase
     .from("report_assessments")
@@ -137,39 +183,32 @@ export async function dispatchReportResource(
         reviewed_by: payload.officerId ?? null,
         updated_at: now,
       },
-      { onConflict: "report_id" }
+      { onConflict: "report_id" },
     );
 
   if (assessmentError) {
     throw new Error(
-      `Failed to save resource allocation: ${assessmentError.message}`
+      `Failed to save resource allocation: ${assessmentError.message}`,
     );
   }
 
-  const { error: reportError } = await supabase
-    .from("incident_reports")
-    .update({
-      status: "resolved",
-      updated_at: now,
-    })
-    .eq("id", reportId);
-
-  if (reportError) {
-    throw new Error(`Failed to mark report resolved: ${reportError.message}`);
-  }
+  return now;
 }
 
 export async function saveResourceDispatch(
   reportId: string,
   endorsedResources: string[],
   officerId?: string,
-): Promise<void> {
+  expectedUpdatedAt?: string | null,
+): Promise<string> {
+  const now = await claimReportVersionLock(reportId, expectedUpdatedAt);
+
   const { error } = await supabase.from("report_assessments").upsert(
     {
       report_id: reportId,
       endorsed_resources: endorsedResources,
       reviewed_by: officerId ?? null,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     },
     { onConflict: "report_id" },
   );
@@ -177,4 +216,6 @@ export async function saveResourceDispatch(
   if (error) {
     throw new Error(`Failed to save resource dispatch: ${error.message}`);
   }
+
+  return now;
 }
