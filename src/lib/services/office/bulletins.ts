@@ -41,7 +41,9 @@ export interface BulletinDraftPayload {
 
 export interface ZoneConflictResult {
   hasConflict: boolean;
+  isHardBlock: boolean;
   conflictingBulletin?: OcvasBulletin;
+  coexistingWarnings: OcvasBulletin[];
   overlappingBarangays: string[];
   reason?: "cluster" | "barangay";
 }
@@ -143,7 +145,7 @@ export async function fetchOcvasBulletins(): Promise<OcvasBulletin[]> {
   return enriched;
 }
 
-// check if any active, non-expired Early Warning already covers the given cluster or barangays.
+// Check for active cluster lock (hard block) or overlapping barangay warnings (soft confirmation).
 export function checkActiveZoneConflict(
   existingBulletins: OcvasBulletin[],
   options: {
@@ -154,12 +156,20 @@ export function checkActiveZoneConflict(
   }
 ): ZoneConflictResult {
   if (options.bulletinType !== "early_warning") {
-    return { hasConflict: false, overlappingBarangays: [] };
+    return {
+      hasConflict: false,
+      isHardBlock: false,
+      coexistingWarnings: [],
+      overlappingBarangays: [],
+    };
   }
 
   const normalizedTargets = new Set(
     options.targetBarangays.map((b) => b.trim().toLowerCase())
   );
+
+  const coexistingWarnings: OcvasBulletin[] = [];
+  const overlappingSet = new Set<string>();
 
   for (const item of existingBulletins) {
     if (options.excludeBulletinId && item.id === options.excludeBulletinId) {
@@ -170,6 +180,7 @@ export function checkActiveZoneConflict(
       continue;
     }
 
+    // hard block: same spatial outbreak cluster already has an active Early Warning
     if (
       options.clusterKey &&
       item.cluster_key &&
@@ -177,30 +188,44 @@ export function checkActiveZoneConflict(
     ) {
       return {
         hasConflict: true,
+        isHardBlock: true,
         conflictingBulletin: item,
+        coexistingWarnings: [item],
         overlappingBarangays: item.target_barangays,
         reason: "cluster",
       };
     }
 
+    // soft overlap: another active Early Warning exists in one or more target barangays
     if (normalizedTargets.size > 0) {
       const overlap = item.target_barangays.filter((b) =>
         normalizedTargets.has(b.trim().toLowerCase())
       );
       if (overlap.length > 0) {
-        return {
-          hasConflict: true,
-          conflictingBulletin: item,
-          overlappingBarangays: overlap,
-          reason: "barangay",
-        };
+        coexistingWarnings.push(item);
+        overlap.forEach((b) => overlappingSet.add(b));
       }
     }
   }
 
-  return { hasConflict: false, overlappingBarangays: [] };
-}
+  if (coexistingWarnings.length > 0) {
+    return {
+      hasConflict: true,
+      isHardBlock: false,
+      conflictingBulletin: coexistingWarnings[0],
+      coexistingWarnings,
+      overlappingBarangays: Array.from(overlappingSet),
+      reason: "barangay",
+    };
+  }
 
+  return {
+    hasConflict: false,
+    isHardBlock: false,
+    coexistingWarnings: [],
+    overlappingBarangays: [],
+  };
+}
 
 // publish a new Early Warning or Voluntary Reference Article.
 export async function publishOcvasBulletin(
@@ -226,7 +251,7 @@ export async function publishOcvasBulletin(
       content: input.content.trim(),
       cluster_key:
         input.bulletinType === "early_warning"
-          ? input.clusterKey ?? null
+          ? (input.clusterKey ?? null)
           : null,
       status: "active",
       expires_at: input.expiresAt,
@@ -237,12 +262,9 @@ export async function publishOcvasBulletin(
     .single();
 
   if (error) {
-    if (
-      error.message.includes("CONFLICT_ACTIVE_BARANGAY_WARNING") ||
-      error.message.includes("uniq_active_cluster_early_warning")
-    ) {
+    if (error.message.includes("uniq_active_cluster_early_warning")) {
       throw new Error(
-        "Another officer already published an active Early Warning for this zone or barangay. Refresh the feed to update or archive the existing alert."
+        "Another officer already published an active Early Warning for this outbreak cluster. Refresh the feed to update or archive the existing alert."
       );
     }
     throw new Error(`Failed to publish bulletin: ${error.message}`);
@@ -271,7 +293,6 @@ export async function publishOcvasBulletin(
     recipient_count: recipientCount,
   };
 }
-
 export async function updateOcvasBulletinWithLock(
   input: UpdateBulletinInput
 ): Promise<void> {
@@ -327,128 +348,155 @@ export async function archiveOcvasBulletin(
   }
 }
 
-async function invokeDraftBulletinEdgeFunction(
-  payload: Record<string, unknown>
-): Promise<{
-  title: string;
-  content: string;
-  suggestedExpiryDays: number | null;
-} | null> {
-  const { data, error } = await supabase.functions.invoke(
-    "draft-ocvas-bulletin",
-    { body: payload }
-  );
-
-  if (error || !data || typeof data !== "object") {
-    return null;
-  }
-
-  const typed = data as {
-    title?: string;
-    content?: string;
-    suggestedExpiryDays?: number | null;
-  };
-
-  if (!typed.title || !typed.content) return null;
-  return {
-    title: typed.title,
-    content: typed.content,
-    suggestedExpiryDays:
-      typeof typed.suggestedExpiryDays === "number"
-        ? typed.suggestedExpiryDays
-        : null,
-  };
-}
-
 export async function generateClusterWarningDraft(
   cluster: SpatialOutbreakCluster,
-  insight?: GeminiClusterInsight | null,
-  availableSupplies?: string
+  insight?: GeminiClusterInsight
 ): Promise<BulletinDraftPayload> {
-  const barangays = Array.from(
-    new Set([
-      ...cluster.barangays,
-      ...(insight?.atRiskNeighborBarangays ?? []),
-    ])
-  );
-  const crops = Array.from(
-    new Set(cluster.reports.map((r) => r.crop_type).filter(Boolean))
+  const uniqueCrops = Array.from(
+    new Set<string>(
+      cluster.reports
+        .map((r) => r.crop_type)
+        .filter((crop): crop is string => Boolean(crop))
+    )
   );
   const threatLabel =
     insight?.threatTitle ||
-    `${crops[0] || "Crop"} Pest/Disease Cluster (${cluster.barangays[0]})`;
+    `${uniqueCrops[0] || "Crop"} Pest/Disease Cluster`;
+  const barangays = Array.from(new Set<string>(cluster.barangays));
+  const atRiskNeighbors = Array.from(
+    new Set<string>(insight?.atRiskNeighborBarangays ?? [])
+  );
+  const allTargetBarangays = Array.from(
+    new Set<string>([...barangays, ...atRiskNeighbors])
+  );
 
-  const aiResult = await invokeDraftBulletinEdgeFunction({
-    mode: "cluster_warning",
-    threatLabel,
-    barangays: cluster.barangays,
-    atRiskNeighbors: insight?.atRiskNeighborBarangays ?? [],
-    crops,
-    caseCount: cluster.reports.length,
-    severityLevel: cluster.severityLevel,
-    fieldProtocol: insight?.fieldProtocol || insight?.summary,
-    availableSupplies,
-  });
+  const insightRecord = insight as
+    | (GeminiClusterInsight & {
+        containmentSummary?: string;
+        fieldProtocol?: string;
+      })
+    | undefined;
+  const fieldProtocol =
+    insightRecord?.containmentSummary ?? insightRecord?.fieldProtocol ?? "";
 
-  if (aiResult) {
+  const { data, error } = await supabase.functions.invoke(
+    "draft-bulletin",
+    {
+      body: {
+        mode: "cluster_warning",
+        threatLabel,
+        barangays,
+        atRiskNeighbors,
+        crops: uniqueCrops,
+        caseCount: cluster.reports.length,
+        severityLevel: cluster.severityLevel,
+        fieldProtocol,
+      },
+    }
+  );
+
+  if (!error && data?.title && data?.content) {
     return {
-      clusterKey: cluster.id,
       bulletinType: "early_warning",
-      title: aiResult.title,
-      targetBarangays: barangays,
-      content: aiResult.content,
+      title: String(data.title),
+      targetBarangays: allTargetBarangays,
+      content: String(data.content),
+      clusterKey: cluster.id,
       suggestedExpiryDays:
-        aiResult.suggestedExpiryDays ??
-        (cluster.severityLevel === "critical" ? 14 : 7),
+        typeof data.suggestedExpiryDays === "number"
+          ? data.suggestedExpiryDays
+          : 7,
     };
   }
 
-  // deterministic fallback if Edge Function is temporarily unreachable
+  console.warn(
+    "[ALIS'TO Bulletin] Edge function fallback used for cluster warning:",
+    error
+  );
+
+  const cropText =
+    uniqueCrops.length > 0 ? uniqueCrops.join(" at ") : "mga pananim";
+
   return {
-    clusterKey: cluster.id,
     bulletinType: "early_warning",
     title: `Early Warning: ${threatLabel}`,
-    targetBarangays: barangays,
-    content: `Abiso mula sa OCVAS Batangas City: Nakapagtala ng ${cluster.reports.length} magkakalapit na kaso sa ${cluster.barangays.join(", ")} (${crops.join(", ") || "pananim"}). Pinapayuhan ang mga magsasaka na agad suriin ang kanilang taniman, ihiwalay ang mga apektadong halaman, at makipag-ugnayan sa OCVAS sa pamamagitan ng ALIS'TO portal para sa kaukulang tulong teknikal.`,
-    suggestedExpiryDays: cluster.severityLevel === "critical" ? 14 : 7,
+    targetBarangays: allTargetBarangays,
+    content: [
+      `Abiso mula sa OCVAS Batangas City para sa mga magsasaka sa ${barangays.join(", ")}: Nakapagtala ng ${cluster.reports.length} kumpirmadong kaso ng ${threatLabel} na nakaaapekto sa ${cropText}.`,
+      "",
+      "Mga Dapat Gawin Agad:",
+      "• Regular na suriin ang mga dahon at puno ng pananim tuwing umaga.",
+      "• Agad na ihiwalay o alisin ang mga bahaging may sintomas upang hindi kumalat sa katabing taniman.",
+      "• Iwasan ang labis na paggamit ng kemikal nang walang gabay mula sa agriculturist.",
+      "",
+      "Makipag-ugnayan sa OCVAS Batangas City o magpadala ng ulat sa ALIS'TO app para sa libreng inspeksyon at tulong teknikal.",
+    ].join("\n"),
+    clusterKey: cluster.id,
+    suggestedExpiryDays: 7,
   };
 }
 
-// generate a proactive Voluntary Reference Article draft by topic/crop via Edge Function
-export async function generateTopicArticleDraft(options: {
+export async function generateTopicArticleDraft(params: {
   topic: string;
-  targetBarangays: string[];
+  targetBarangays?: string[];
   availableSupplies?: string;
 }): Promise<BulletinDraftPayload> {
-  const aiResult = await invokeDraftBulletinEdgeFunction({
-    mode: "topic_article",
-    topic: options.topic,
-    barangays: options.targetBarangays,
-    availableSupplies: options.availableSupplies,
-  });
+  const targetBarangays = Array.from(
+    new Set<string>(params.targetBarangays ?? [])
+  );
 
-  if (aiResult) {
+  const { data, error } = await supabase.functions.invoke(
+    "draft-bulletin",
+    {
+      body: {
+        mode: "topic_article",
+        topic: params.topic,
+        barangays: targetBarangays,
+        availableSupplies: params.availableSupplies ?? "",
+      },
+    }
+  );
+
+  if (!error && data?.title && data?.content) {
     return {
-      clusterKey: null,
       bulletinType: "reference_article",
-      title: aiResult.title,
-      targetBarangays: options.targetBarangays,
-      content: aiResult.content,
+      title: String(data.title),
+      targetBarangays,
+      content: String(data.content),
+      clusterKey: null,
       suggestedExpiryDays: null,
     };
   }
 
-  const areaLabel =
-    options.targetBarangays.length > 0
-      ? options.targetBarangays.join(", ")
-      : "lahat ng barangay sa Batangas City";
+  console.warn(
+    "[ALIS'TO Bulletin] Edge function fallback used for topic article:",
+    error
+  );
+
+  const areaText =
+    targetBarangays.length > 0
+      ? `mga magsasaka sa Brgy. ${targetBarangays.join(", ")}`
+      : "lahat ng magsasaka sa Batangas City";
+
+  const supplyLine = params.availableSupplies?.trim()
+    ? `Maaari ring makipag-ugnayan sa tanggapan ng OCVAS Batangas City para sa ${params.availableSupplies.trim()}.`
+    : "Para sa libreng konsultasyon at gabay sa bukid, magtanong sa ALIS'TO o bumisita sa tanggapan ng OCVAS Batangas City.";
 
   return {
-    clusterKey: null,
     bulletinType: "reference_article",
-    title: `Sangguniang Artikulo: ${options.topic}`,
-    targetBarangays: options.targetBarangays,
-    content: `Sangguniang Artikulo: Para sa mga magsasaka sa ${areaLabel}, ugaliin ang regular na pag-inspeksyon ng taniman, tamang sanitasyon, at balanseng pag-aabono upang maiwasan ang pagkalat ng peste at sakit sa ${options.topic}. Maaaring magtanong sa ALIS'TO o bumisita sa tanggapan ng OCVAS Batangas City para sa karagdagang gabay.`,
+    title: `Karagdagang Kaalaman: ${params.topic.trim()}`,
+    targetBarangays,
+    content: [
+      `Para sa ${areaText}, mahalaga ang maagap na pangangalaga upang mapanatiling malusog ang ani at maiwasan ang pagkalat ng peste at sakit kaugnay ng ${params.topic.trim()}.`,
+      "",
+      "Mga Hakbang sa Pag-iwas at Pagkontrol:",
+      "• Ugaliin ang regular na pag-iikot at pag-inspeksyon sa taniman upang maagang makita ang mga sintomas.",
+      "• Panatilihing malinis ang paligid ng taniman at alisin ang mga damo o tuyong bahagi na maaaring pamahayan ng peste.",
+      "• Gumamit ng balanseng pataba at tamang patubig upang lumakas ang resistensya ng pananim.",
+      "",
+      supplyLine,
+    ].join("\n"),
+    clusterKey: null,
     suggestedExpiryDays: null,
   };
 }

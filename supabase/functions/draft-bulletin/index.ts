@@ -40,6 +40,22 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
+function uniqueCleanList(items?: string[]): string[] {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of items) {
+    const cleaned = String(raw ?? "").trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -118,46 +134,66 @@ Deno.serve(async (req) => {
       );
     }
 
+    const uniqueBarangays = uniqueCleanList(body.barangays);
+    const uniqueNeighbors = uniqueCleanList(body.atRiskNeighbors);
+    const uniqueCrops = uniqueCleanList(body.crops);
+
     let promptText = "";
 
     if (body.mode === "cluster_warning") {
-      const barangayList = (body.barangays ?? []).join(", ") || "Batangas City";
-      const neighborList = (body.atRiskNeighbors ?? []).join(", ") || "None";
-      const cropList = (body.crops ?? []).join(", ") || "Mixed crops";
+      const barangayList =
+        uniqueBarangays.length > 0
+          ? uniqueBarangays.join(", ")
+          : "Batangas City";
+      const neighborList =
+        uniqueNeighbors.length > 0 ? uniqueNeighbors.join(", ") : "Wala";
+      const cropList =
+        uniqueCrops.length > 0 ? uniqueCrops.join(", ") : "Iba't ibang pananim";
 
       promptText = [
-        "You are an agricultural extension writer for OCVAS (Office of the City Veterinarian and Agricultural Services) in Batangas City, Philippines.",
-        "Draft a concise, actionable Early Warning Alert in natural Tagalog/Taglish for farmers based ONLY on these verified field facts:",
-        `- Threat: ${body.threatLabel || "Crop Pest/Disease Cluster"}`,
-        `- Primary Affected Barangays: ${barangayList}`,
-        `- At-Risk Neighboring Barangays: ${neighborList}`,
-        `- Affected Crops: ${cropList}`,
-        `- Verified/Active Case Count: ${body.caseCount ?? 1}`,
-        `- Severity: ${body.severityLevel || "elevated"}`,
-        `- Field Protocol / Containment Summary: ${body.fieldProtocol || "Immediate field inspection and sanitation of infected plants."}`,
-        `- Available OCVAS Support/Supplies: ${body.availableSupplies?.trim() || "Field consultation and technical assistance at OCVAS Batangas City"}`,
+        "You are a senior agricultural extension communicator for OCVAS (Office of the City Veterinarian and Agricultural Services) in Batangas City, Philippines.",
+        "Your readers are local Filipino farmers reading on mobile phones. Write in natural, respectful, everyday Tagalog/Taglish (avoid stiff bureaucratic translations, awkward grammar, or unexplained English jargon).",
         "",
-        "Rules:",
-        "- Start title with 'Early Warning:' or 'Outbreak Alert:'",
-        "- Write content in 2 to 3 clear sentences starting with 'Abiso mula sa OCVAS Batangas City:' explaining the confirmed threat, immediate farm prevention steps, and how to request OCVAS assistance via ALIS'TO.",
-        "- Do not invent supplies that were not listed above.",
+        "Draft an urgent, easy-to-scan Early Warning Advisory based ONLY on these verified field facts:",
+        `- Confirmed Threat: ${body.threatLabel || "Peste o Sakit sa Pananim"}`,
+        `- Primary Affected Barangays: ${barangayList}`,
+        `- Neighboring Barangays on Watch: ${neighborList}`,
+        `- Affected Crops (deduplicated): ${cropList}`,
+        `- Verified/Active Cases: ${body.caseCount ?? 1}`,
+        `- Severity Level: ${body.severityLevel || "elevated"}`,
+        `- Field Containment Protocol: ${body.fieldProtocol || "Agarang pag-inspeksyon ng taniman at pag-aalis ng mga apektadong bahagi ng halaman."}`,
+        `- Available OCVAS Support/Supplies: ${body.availableSupplies?.trim() || "Libreng field inspection at technical consultation mula sa OCVAS Batangas City"}`,
+        "",
+        "Formatting & Writing Rules:",
+        "1. Title: Clear, urgent, natural Tagalog/Taglish headline starting with 'Early Warning:' (e.g., 'Early Warning: Babala Laban sa Fall Armyworm sa Maisan').",
+        "2. Content structure (use line breaks and bullet points so it is effortless to read):",
+        "   - Opening (1–2 short sentences): State clearly what pest/disease was confirmed, in which barangays, and which crops are affected. Address farmers warmly (e.g., 'Abiso mula sa OCVAS Batangas City para sa ating mga magsasaka...').",
+        "   - 'Mga Dapat Gawin Agad:' followed by 3 short, practical bullet points ('• ...') giving immediate, safe field actions based on the containment protocol.",
+        "   - Closing (1 short sentence): Tell farmers how to get the listed OCVAS support or report symptoms immediately via the ALIS'TO app or at the OCVAS office.",
+        "3. Strict accuracy: Never invent free seeds, chemicals, or supplies that were not listed above. Never repeat crop names.",
       ].join("\n");
     } else {
       const areaLabel =
-        (body.barangays ?? []).length > 0
-          ? (body.barangays ?? []).join(", ")
-          : "lahat ng barangay sa Batangas City";
+        uniqueBarangays.length > 0
+          ? `mga magsasaka sa Brgy. ${uniqueBarangays.join(", ")}`
+          : "lahat ng magsasaka sa Batangas City";
 
       promptText = [
-        "You are an agricultural extension writer for OCVAS Batangas City, Philippines.",
-        "Write a practical Voluntary Reference Article ('Karagdagang Kaalaman') in clear Tagalog/Taglish for farmers based on Department of Agriculture (DA / ATI) Integrated Pest Management (IPM) best practices.",
-        `- Topic / Crop Focus: ${body.topic!.trim()}`,
-        `- Target Area: ${areaLabel}`,
-        `- Available OCVAS Programs/Supplies (only mention if provided): ${body.availableSupplies?.trim() || "None specified"}`,
+        "You are a senior agricultural extension communicator for OCVAS (Office of the City Veterinarian and Agricultural Services) in Batangas City, Philippines.",
+        "Your readers are local Filipino farmers reading on mobile phones. Write in warm, natural, everyday Tagalog/Taglish that sounds like a helpful Batangas City agriculturist speaking directly to growers.",
         "",
-        "Rules:",
-        "- Start title with 'Karagdagang Kaalaman:'",
-        "- Write content in 2 to 4 clear, practical sentences starting with 'Karagdagang Kaalaman:' giving step-by-step preventive farming advice suitable for Batangas City farmers.",
+        "Write a practical, easy-to-follow Reference Guide ('Karagdagang Kaalaman') aligned with Department of Agriculture (DA / ATI) Integrated Pest Management (IPM) practices:",
+        `- Subject / Topic: ${body.topic!.trim()}`,
+        `- Target Audience: ${areaLabel}`,
+        `- Available OCVAS Programs / Supplies (mention ONLY if provided): ${body.availableSupplies?.trim() || "None specified"}`,
+        "",
+        "Formatting & Writing Rules:",
+        "1. Title: Engaging, clear Tagalog/Taglish title starting with 'Karagdagang Kaalaman:' (do NOT copy raw user input verbatim; polish it into a proper headline).",
+        "2. Content structure (use clean line breaks and bullet points—no walls of text):",
+        "   - Opening (1–2 short, welcoming sentences): Explain why this topic matters to farmers right now and what early signs/symptoms to watch out for in the field.",
+        "   - 'Mga Hakbang sa Pag-iwas at Pagkontrol:' followed by 3 to 4 concise, actionable bullet points ('• ...') with specific, practical farming steps (e.g., sanitation, proper spacing/water management, natural enemies/traps, safe monitoring).",
+        "   - Closing (1–2 short sentences): If OCVAS supplies/programs were specified above, invite farmers to claim them; otherwise invite them to consult OCVAS Batangas City or send photos via ALIS'TO for free technical guidance.",
+        "3. Never paste the raw topic string awkwardly inside a sentence. Ensure smooth, grammatically natural Filipino/Taglish throughout.",
       ].join("\n");
     }
 
@@ -170,6 +206,7 @@ Deno.serve(async (req) => {
 
       try {
         const generationConfig: Record<string, unknown> = {
+          temperature: 0.45,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
