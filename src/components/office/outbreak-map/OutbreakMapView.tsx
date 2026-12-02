@@ -10,6 +10,7 @@ import {
   buildSpatialOutbreakClusters,
   fetchSavedClusterInsights,
   type GeminiClusterInsight,
+  type SpatialOutbreakCluster,
 } from "../../../lib/services/office/outbreakClustering";
 import {
   classifyReportTacticalTier,
@@ -26,6 +27,11 @@ interface OutbreakMapViewProps {
   loading?: boolean;
   onSelectReportForDrawer: (report: OfficeReportItem) => void;
   onRefreshReports?: () => void;
+  onSilentRefreshReports?: () => void;
+  onDraftWarningFromCluster?: (
+    cluster: SpatialOutbreakCluster,
+    insight?: GeminiClusterInsight
+  ) => void;
 }
 
 function formatRelativeAnalysisTime(isoTimestamp?: string | null): string | null {
@@ -55,6 +61,8 @@ export default function OutbreakMapView({
   loading = false,
   onSelectReportForDrawer,
   onRefreshReports,
+  onSilentRefreshReports,
+  onDraftWarningFromCluster,
 }: OutbreakMapViewProps) {
   const [filterMode, setFilterMode] = useState<SurveillanceFilter>("all");
   const [cropFilter, setCropFilter] = useState<string>("all");
@@ -82,19 +90,20 @@ export default function OutbreakMapView({
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
-    if (!onRefreshReports) return;
+    const backgroundRefresh = onSilentRefreshReports ?? onRefreshReports;
+    if (!backgroundRefresh) return;
 
     const channel = supabase
       .channel("ocvas-outbreak-map-live")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "incident_reports" },
-        () => onRefreshReports()
+        () => backgroundRefresh()
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "report_assessments" },
-        () => onRefreshReports()
+        () => backgroundRefresh()
       )
       .subscribe((status) => {
         setIsLiveConnected(status === "SUBSCRIBED");
@@ -103,7 +112,7 @@ export default function OutbreakMapView({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [onRefreshReports]);
+  }, [onSilentRefreshReports, onRefreshReports]);
 
   const validReports = useMemo(() => {
     return reports.filter((r) => {
@@ -718,6 +727,7 @@ export default function OutbreakMapView({
           onCloseCluster={() => setSelectedClusterId(null)}
           onCloseSelection={() => setSelectedReportId(null)}
           onInspectReport={onSelectReportForDrawer}
+          onDraftWarningFromCluster={onDraftWarningFromCluster}
         />
       </div>
     </div>

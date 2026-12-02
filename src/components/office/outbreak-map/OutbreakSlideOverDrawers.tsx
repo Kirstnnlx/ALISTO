@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   MapPin,
+  Megaphone,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -23,6 +24,11 @@ interface OutbreakSlideOverDrawersProps {
   onCloseCluster: () => void;
   onCloseSelection: () => void;
   onInspectReport: (report: OfficeReportItem) => void;
+  /** Optional handoff to pre-fill the Warnings & Articles composer from this outbreak cluster */
+  onDraftWarningFromCluster?: (
+    cluster: SpatialOutbreakCluster,
+    insight?: GeminiClusterInsight
+  ) => void;
 }
 
 export default function OutbreakSlideOverDrawers({
@@ -34,6 +40,7 @@ export default function OutbreakSlideOverDrawers({
   onCloseCluster,
   onCloseSelection,
   onInspectReport,
+  onDraftWarningFromCluster,
 }: OutbreakSlideOverDrawersProps) {
   if (activeCluster && !activeSelection) {
     const insight = aiInsights[activeCluster.id];
@@ -93,6 +100,17 @@ export default function OutbreakSlideOverDrawers({
               </div>
             </div>
           </div>
+
+          {onDraftWarningFromCluster && (
+            <button
+              type="button"
+              onClick={() => onDraftWarningFromCluster(activeCluster, insight)}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-alisto-terracotta-dark py-2.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+            >
+              <Megaphone size={14} />
+              <span>Draft Early Warning from Cluster</span>
+            </button>
+          )}
 
           <div className="mt-3.5 rounded-xl border border-alisto-surface-border bg-[#F8F5F0] p-3.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-alisto-primary">
