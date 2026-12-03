@@ -308,7 +308,7 @@ export default function AnalyticsTrendAndPipeline({
             Validation Pipeline
           </p>
           <h2 className="mt-0.5 font-display text-base font-bold text-alisto-primary">
-            Case Triage &amp; Resolution
+            Case Review &amp; Resolution
           </h2>
 
           <div className="mt-5 divide-y divide-alisto-border">

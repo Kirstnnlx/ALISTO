@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Printer,
   CheckCircle2,
@@ -102,7 +103,6 @@ export default function ResourceDispatchTab({
     setSaving(true);
     setFeedback(null);
     try {
-      // Fresh-Read Guard: block overwrite if another staff member updated status or assessment
       const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
         supabase
           .from("incident_reports")
@@ -163,6 +163,18 @@ export default function ResourceDispatchTab({
     }
   };
 
+  const handlePrintVoucher = () => {
+    document.body.dataset.voucherPrint = "true";
+
+    const cleanup = () => {
+      delete document.body.dataset.voucherPrint;
+      window.removeEventListener("afterprint", cleanup);
+    };
+
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  };
+
   const submittedDateTime = formatAuditDateTime(report.created_at);
   const formattedReleaseDate = formatAuditDateOnly(releaseDate);
 
@@ -196,6 +208,145 @@ export default function ResourceDispatchTab({
     report.latitude && report.longitude
       ? `${report.latitude.toFixed(4)}° N, ${report.longitude.toFixed(4)}° E`
       : "GPS Not Tagged";
+
+  const voucherSheet = (
+    <>
+      {/* Official Printable Header */}
+      <header className="border-b-2 border-zinc-950 pb-3">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
+              REPUBLIC OF THE PHILIPPINES • CITY GOVERNMENT OF BATANGAS
+            </p>
+            <h1 className="mt-0.5 text-[18px] font-bold leading-tight tracking-tight text-zinc-950">
+              Office of the City Veterinary and Agricultural Services (OCVAS)
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-600">
+              ALIS&apos;TO Official Incident Verification &amp; Assistance
+              Voucher
+            </p>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <p className="font-mono text-xs font-extrabold uppercase tracking-wide text-zinc-950">
+              {report.reference_code}
+            </p>
+            <p className="mt-0.5 text-[10px] text-zinc-500">
+              Generated: {submittedDateTime}
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-zinc-800">
+              Severity: {report.ai_severity} • Status:{" "}
+              {isResolved ? "Resolved" : report.status}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Farmer & Incident Summary */}
+      <div className="mt-4 grid grid-cols-2 gap-3.5 rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg p-4">
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Farmer Beneficiary
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-text">
+            {report.farmer_name}
+          </strong>
+        </div>
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Farm Location &amp; GPS
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-text">
+            Brgy. {report.barangay} ({coordsText})
+          </strong>
+        </div>
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Affected Crop &amp; Category
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-text">
+            {report.crop_type} — {report.category}
+          </strong>
+        </div>
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Date Submitted / Official Severity
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-text">
+            {submittedDateTime} ({report.ai_severity})
+          </strong>
+        </div>
+      </div>
+
+      {/* Field Inspection Findings */}
+      <div className="mt-3.5 space-y-2 rounded-xl border border-alisto-surface-border bg-white p-4">
+        <div className="font-bold text-alisto-primary">
+          Field Specialist Verification Summary (
+          {assignedExpertObj?.full_name ?? "OCVAS Field Unit"})
+        </div>
+        <p className="leading-relaxed text-alisto-text">
+          <strong>On-Site Findings:</strong>{" "}
+          {parsedNotes.findings ||
+            "Verified crop condition per field inspection."}
+        </p>
+        {parsedNotes.recommendedAction && (
+          <p className="leading-relaxed text-alisto-text">
+            <strong>Recommended Action:</strong>{" "}
+            {parsedNotes.recommendedAction}
+          </p>
+        )}
+        {report.revisit_date && (
+          <p className="text-alisto-text">
+            <strong>10-Day Follow-Up Revisit:</strong>{" "}
+            {formatAuditDateOnly(report.revisit_date)} (
+            {parsedNotes.followUpStatus})
+          </p>
+        )}
+      </div>
+
+      {/* Assistance & Closure Block */}
+      <div className="mt-3.5 grid grid-cols-2 gap-3.5 rounded-xl border border-alisto-leaf/40 bg-alisto-leaf/5 p-4">
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Approved Disposition / Resource
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-primary">
+            {effectiveResource}
+          </strong>
+        </div>
+        <div>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-alisto-muted">
+            Fulfillment Method &amp; Release Date
+          </span>
+          <strong className="mt-0.5 block text-xs text-alisto-text">
+            {effectiveMethod} • {formattedReleaseDate}
+          </strong>
+        </div>
+      </div>
+
+      {/* Signatories */}
+      <div className="mt-12 grid grid-cols-3 gap-6 pt-4 text-center text-[11px]">
+        <div>
+          <div className="border-t border-alisto-text pt-1.5 font-bold uppercase text-alisto-text">
+            {report.farmer_name}
+          </div>
+          <div className="text-alisto-muted">Farmer / Recipient</div>
+        </div>
+        <div>
+          <div className="border-t border-alisto-text pt-1.5 font-bold uppercase text-alisto-text">
+            {assignedExpertObj?.full_name ?? "OCVAS Field Verifier"}
+          </div>
+          <div className="text-alisto-muted">Inspecting Field Specialist</div>
+        </div>
+        <div>
+          <div className="border-t border-alisto-text pt-1.5 font-bold uppercase text-alisto-text">
+            {officerName}
+          </div>
+          <div className="text-alisto-muted">Approving OCVAS Officer</div>
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -460,156 +611,52 @@ export default function ResourceDispatchTab({
         </div>
       </div>
 
-      {/* Printable Incident Summary & Voucher Modal */}
-      {voucherOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-alisto-surface-border bg-white p-6 text-xs text-alisto-text shadow-xl print:max-h-none print:max-w-none print:border-0 print:shadow-none">
-            <div className="mb-4 flex items-center justify-between border-b border-alisto-surface-border pb-3 print:hidden">
-              <strong className="text-sm text-alisto-primary">
-                OCVAS Incident Summary &amp; Resource Release Voucher
-              </strong>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-alisto-primary px-3.5 py-1.5 text-xs font-semibold text-alisto-cream hover:bg-alisto-plum"
-                >
-                  <Printer size={13} />
-                  <span>Print / Save PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVoucherOpen(false)}
-                  aria-label="Close printable voucher"
-                  className="rounded-xl border border-alisto-surface-border p-1.5 text-alisto-muted hover:text-alisto-text"
-                >
-                  <X size={14} />
-                </button>
+      {/* On-Screen Modal Preview + Dedicated Print Portal */}
+      {voucherOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            {/* Interactive On-Screen Modal */}
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
+              <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-alisto-surface-border bg-white p-6 text-xs text-alisto-text shadow-xl">
+                <div className="mb-4 flex items-center justify-between border-b border-alisto-surface-border pb-3">
+                  <strong className="text-sm text-alisto-primary">
+                    OCVAS Incident Summary &amp; Resource Release Voucher
+                  </strong>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePrintVoucher}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-alisto-primary px-3.5 py-1.5 text-xs font-semibold text-alisto-cream hover:bg-alisto-plum"
+                    >
+                      <Printer size={13} />
+                      <span>Print / Save PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVoucherOpen(false)}
+                      aria-label="Close printable voucher"
+                      className="rounded-xl border border-alisto-surface-border p-1.5 text-alisto-muted hover:text-alisto-text"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {voucherSheet}
               </div>
             </div>
 
-            {/* Official Printable Header */}
-            <div className="border-b-2 border-alisto-primary pb-3 text-center">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-alisto-muted">
-                City Government of Batangas • Office of the City Veterinary &amp;
-                Agricultural Services (OCVAS)
-              </div>
-              <h2 className="mt-1 text-base font-extrabold text-alisto-primary">
-                OFFICIAL INCIDENT VERIFICATION &amp; ASSISTANCE VOUCHER
-              </h2>
-              <div className="mt-1 font-mono text-xs font-bold text-alisto-terracotta-dark">
-                Reference No.: {report.reference_code}
-              </div>
+            {/* Isolated Print Sheet (Shown Only When handlePrintVoucher Runs) */}
+            <div
+              id="alisto-voucher-print-portal"
+              className="hidden bg-white p-2 text-xs text-alisto-text"
+            >
+              {voucherSheet}
             </div>
-
-            {/* Farmer & Incident Summary */}
-            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg p-3.5">
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Farmer Name
-                </span>
-                <strong>{report.farmer_name}</strong>
-              </div>
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Farm Location &amp; GPS
-                </span>
-                <strong>
-                  Brgy. {report.barangay} ({coordsText})
-                </strong>
-              </div>
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Affected Crop &amp; Category
-                </span>
-                <strong>
-                  {report.crop_type} — {report.category}
-                </strong>
-              </div>
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Date Submitted / Official Severity
-                </span>
-                <strong>
-                  {submittedDateTime} ({report.ai_severity})
-                </strong>
-              </div>
-            </div>
-
-            {/* Field Inspection Findings */}
-            <div className="mt-3 space-y-2 rounded-xl border border-alisto-surface-border p-3.5">
-              <div className="font-bold text-alisto-primary">
-                Field Specialist Verification Summary (
-                {assignedExpertObj?.full_name ?? "OCVAS Field Unit"})
-              </div>
-              <p className="leading-relaxed">
-                <strong>On-Site Findings:</strong>{" "}
-                {parsedNotes.findings ||
-                  "Verified crop condition per field inspection."}
-              </p>
-              {parsedNotes.recommendedAction && (
-                <p className="leading-relaxed">
-                  <strong>Recommended Action:</strong>{" "}
-                  {parsedNotes.recommendedAction}
-                </p>
-              )}
-              {report.revisit_date && (
-                <p>
-                  <strong>10-Day Follow-Up Revisit:</strong>{" "}
-                  {formatAuditDateOnly(report.revisit_date)} (
-                  {parsedNotes.followUpStatus})
-                </p>
-              )}
-            </div>
-
-            {/* Assistance & Closure Block */}
-            <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-alisto-leaf/40 bg-alisto-leaf/5 p-3.5">
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Approved Disposition / Resource
-                </span>
-                <strong className="text-alisto-primary">
-                  {effectiveResource}
-                </strong>
-              </div>
-              <div>
-                <span className="block text-[10.5px] text-alisto-muted">
-                  Fulfillment Method &amp; Release Date
-                </span>
-                <strong>
-                  {effectiveMethod} • {formattedReleaseDate}
-                </strong>
-              </div>
-            </div>
-
-            {/* Signatories */}
-            <div className="mt-8 grid grid-cols-3 gap-4 pt-4 text-center text-[11px]">
-              <div>
-                <div className="border-t border-alisto-text pt-1 font-bold">
-                  {report.farmer_name}
-                </div>
-                <div className="text-alisto-muted">Farmer / Recipient</div>
-              </div>
-              <div>
-                <div className="border-t border-alisto-text pt-1 font-bold">
-                  {assignedExpertObj?.full_name ?? "OCVAS Field Verifier"}
-                </div>
-                <div className="text-alisto-muted">
-                  Inspecting Field Specialist
-                </div>
-              </div>
-              <div>
-                <div className="border-t border-alisto-text pt-1 font-bold">
-                  {officerName}
-                </div>
-                <div className="text-alisto-muted">
-                  Approving OCVAS Officer
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+          </>,
+          document.body
+        )}
     </>
   );
 }

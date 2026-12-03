@@ -634,7 +634,7 @@ export function computeAnalyticsSummary(params: {
         displayValue: formatHoursLabel(currentTurnaround),
         deltaLabel:
           turnaroundDelta === null
-            ? "Median triage time"
+            ? "Median response time"
             : Math.abs(turnaroundDelta) < 0.2
               ? "Steady speed"
               : `${turnaroundDelta > 0 ? "+" : ""}${turnaroundDelta.toFixed(1)}h vs prev`,

@@ -32,7 +32,7 @@ const NAV_ITEMS: Array<{
   { key: "reports", label: "Reports & Resources", icon: FileSpreadsheet },
   { key: "map", label: "Outbreak Map", icon: MapPin },
   { key: "warnings", label: "Warnings & Articles", icon: Megaphone },
-  { key: "analytics", label: "Analytics & AI", icon: BarChart3 },
+  { key: "analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 export default function OfficeSidebar({

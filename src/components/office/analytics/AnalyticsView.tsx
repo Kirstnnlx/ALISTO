@@ -59,9 +59,16 @@ export default function AnalyticsView({
   };
 
   const handlePrintBrief = () => {
+    document.body.dataset.analyticsPrint = "true";
+
+    const cleanup = () => {
+      delete document.body.dataset.analyticsPrint;
+      window.removeEventListener("afterprint", cleanup);
+    };
+
+    window.addEventListener("afterprint", cleanup);
     window.print();
   };
-
   if (loading && reports.length === 0) {
     return (
       <div role="status" className="animate-pulse space-y-4 print:hidden">

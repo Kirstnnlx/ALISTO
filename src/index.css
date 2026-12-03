@@ -112,7 +112,38 @@ button {
   }
 }
 
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 15mm;
+  }
 
+  /* Analytics LGU Brief Print Mode */
+  body[data-analytics-print="true"] #root {
+    display: none !important;
+  }
+
+  body[data-analytics-print="true"] #alisto-analytics-print-portal {
+    display: block !important;
+    background: #ffffff !important;
+    color: #18181b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Incident Resource Release Voucher Print Mode */
+  body[data-voucher-print="true"] #root {
+    display: none !important;
+  }
+
+  body[data-voucher-print="true"] #alisto-voucher-print-portal {
+    display: block !important;
+    background: #ffffff !important;
+    color: #18181b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
 
 /* ALIS'TO Geospatial Outbreak Tactical Radar Markers */
 @keyframes alisto-sonar-wave {
