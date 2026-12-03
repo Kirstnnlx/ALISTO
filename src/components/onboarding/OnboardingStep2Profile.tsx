@@ -1,4 +1,3 @@
-
 import { useState, useMemo, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -13,7 +12,13 @@ import { BarangaySelect } from "../auth";
 import FarmLocationPicker, { type Coords } from "./FarmLocationPicker";
 import { CROPS } from "../../data/crops";
 import { saveOnboardingProfile } from "../../lib/services/profile";
-import { inputClass, labelClass, submitClass, errorClass } from "../auth/AuthStyles";
+import {
+  inputClass,
+  labelClass,
+  submitClass,
+  errorClass,
+} from "../auth/AuthStyles";
+import AlistoLoadingScreen from "../common/AlistoLoadingScreen";
 
 type OnboardingStep2ProfileProps = {
   initialMobile?: string | null;
@@ -53,7 +58,7 @@ export default function OnboardingStep2Profile({
   const [barangay, setBarangay] = useState(initialBarangay || "");
   const [coords, setCoords] = useState<Coords>(initialCoords);
   const [selectedCrops, setSelectedCrops] = useState<string[]>(
-    initialCrops || []
+    initialCrops || [],
   );
 
   const [cropSearch, setCropSearch] = useState("");
@@ -75,19 +80,19 @@ export default function OnboardingStep2Profile({
     return CROPS.filter(
       (crop) =>
         crop.label.toLowerCase().includes(query) ||
-        crop.value.toLowerCase().includes(query)
+        crop.value.toLowerCase().includes(query),
     );
   }, [cropSearch]);
 
-  const popularCrops = POPULAR_CROP_VALUES
-    .map((value) => CROPS.find((crop) => crop.value === value))
-    .filter((crop) => crop !== undefined);
+  const popularCrops = POPULAR_CROP_VALUES.map((value) =>
+    CROPS.find((crop) => crop.value === value),
+  ).filter((crop) => crop !== undefined);
 
   function toggleCrop(value: string) {
     setSelectedCrops((prev) =>
       prev.includes(value)
         ? prev.filter((item) => item !== value)
-        : [...prev, value]
+        : [...prev, value],
     );
 
     setFieldErrors((prev) => ({ ...prev, crops: undefined }));
@@ -160,6 +165,14 @@ export default function OnboardingStep2Profile({
     }
   }
 
+  // FULL-SCREEN LOADING
+
+  if (loading) {
+    return (
+      <AlistoLoadingScreen message="Nirerehistro ang impormasyon ng iyong sakahan..." />
+    );
+  }
+
   return (
     <div className="rounded-[28px] border border-white/80 bg-alisto-surface p-6 shadow-[0_24px_80px_rgba(73,61,80,0.14)] sm:p-8 lg:p-10">
       {/* header */}
@@ -168,7 +181,8 @@ export default function OnboardingStep2Profile({
           Ibahagi ang tungkol sa iyong sakahan
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-alisto-earth">
-          Ibahagi sa amin ang ilang impormasyon para mabigyan ka ng angkop na payo at babala tungkol sa iyong mga pananim.
+          Ibahagi sa amin ang ilang impormasyon para mabigyan ka ng angkop na
+          payo at babala tungkol sa iyong mga pananim.
         </p>
       </div>
 
@@ -299,10 +313,11 @@ export default function OnboardingStep2Profile({
                   type="button"
                   onClick={() => toggleCrop(crop.value)}
                   aria-pressed={isSelected}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${isSelected
-                    ? "border-alisto-leaf bg-alisto-leaf text-white"
-                    : "border-alisto-stepper-line bg-white text-alisto-primary hover:bg-[#F4F1EA]"
-                    }`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                    isSelected
+                      ? "border-alisto-leaf bg-alisto-leaf text-white"
+                      : "border-alisto-stepper-line bg-white text-alisto-primary hover:bg-[#F4F1EA]"
+                  }`}
                 >
                   {isSelected && <Check size={14} />}
                   {crop.label.split(" (")[0]}
@@ -349,10 +364,11 @@ export default function OnboardingStep2Profile({
                           type="button"
                           onClick={() => toggleCrop(crop.value)}
                           aria-pressed={isSelected}
-                          className={`rounded-lg px-3 py-2 text-xs font-medium ${isSelected
-                            ? "bg-alisto-leaf text-white"
-                            : "bg-[#F7F5F0] text-alisto-earth hover:bg-[#ECE8DF]"
-                            }`}
+                          className={`rounded-lg px-3 py-2 text-xs font-medium ${
+                            isSelected
+                              ? "bg-alisto-leaf text-white"
+                              : "bg-[#F7F5F0] text-alisto-earth hover:bg-[#ECE8DF]"
+                          }`}
                         >
                           {isSelected && "✓ "}
                           {crop.label}
@@ -405,9 +421,7 @@ export default function OnboardingStep2Profile({
             disabled={loading}
             className={`w-full sm:w-auto sm:min-w-55 ${submitClass} shadow-md`}
           >
-            <span>
-              {loading ? "Sine-save..." : "I-save at Magpatuloy"}
-            </span>
+            <span>{loading ? "Sine-save..." : "I-save at Magpatuloy"}</span>
 
             {!loading && <ArrowRight size={17} />}
           </button>

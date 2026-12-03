@@ -1,4 +1,3 @@
-
 type AuthLoadingScreenProps = {
   message?: string;
 };
