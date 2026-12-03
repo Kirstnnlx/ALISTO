@@ -1,10 +1,5 @@
-
 import { useState } from "react";
-import {
-  NavLink,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import AlistoLogo from "../AlistoLogo";
 
@@ -27,7 +22,7 @@ type NavigationItem = {
 
 const navigationItems: NavigationItem[] = [
   {
-    label: "Dashboard",
+    label: "Home",
     path: "/farmer/dashboard",
     icon: House,
   },
@@ -45,6 +40,7 @@ const navigationItems: NavigationItem[] = [
     label: "Profile",
     path: "/farmer/profile",
     icon: UserRound,
+    available: true,
   },
 ];
 
@@ -52,13 +48,12 @@ export default function FarmerNavigation() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [isLoggingOut, setIsLoggingOut] =
-    useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const activeIndex = navigationItems.findIndex(
     (item) =>
       location.pathname === item.path ||
-      location.pathname.startsWith(`${item.path}/`)
+      location.pathname.startsWith(`${item.path}/`),
   );
 
   async function handleLogout() {
@@ -115,11 +110,7 @@ export default function FarmerNavigation() {
                     }`
                   }
                 >
-                  <Icon
-                    size={17}
-                    strokeWidth={1.9}
-                    aria-hidden="true"
-                  />
+                  <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
 
                   <span>{item.label}</span>
                 </NavLink>
@@ -145,11 +136,7 @@ export default function FarmerNavigation() {
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              aria-label={
-                isLoggingOut
-                  ? "Nagla-logout..."
-                  : "Mag-logout"
-              }
+              aria-label={isLoggingOut ? "Nagla-logout..." : "Mag-logout"}
               title="Mag-logout"
               className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-[#493D50] backdrop-blur-sm transition-all duration-200 hover:bg-[#FFF1D3] hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#603D59] disabled:cursor-wait disabled:opacity-60"
             >
@@ -184,15 +171,9 @@ export default function FarmerNavigation() {
             >
               <div className="flex h-[48px] w-[48px] items-center justify-center rounded-full border-[3px] border-[#E7A83D] bg-[#493D50] text-[#FFF8EC] shadow-[0_4px_10px_rgba(73,61,80,0.20)]">
                 {(() => {
-                  const ActiveIcon =
-                    navigationItems[activeIndex].icon;
+                  const ActiveIcon = navigationItems[activeIndex].icon;
 
-                  return (
-                    <ActiveIcon
-                      size={21}
-                      strokeWidth={2.2}
-                    />
-                  );
+                  return <ActiveIcon size={21} strokeWidth={2.2} />;
                 })()}
               </div>
             </div>
@@ -220,11 +201,7 @@ export default function FarmerNavigation() {
                         : "scale-100 text-[#8D857C] opacity-100 group-hover:-translate-y-0.5 group-hover:text-[#603D59]"
                     }`}
                   >
-                    <Icon
-                      size={21}
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
+                    <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
                   </span>
 
                   {/* NAVIGATION LABEL */}

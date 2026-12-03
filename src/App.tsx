@@ -1,4 +1,3 @@
-
 import { Routes, Route, Navigate } from "react-router-dom";
 
 // Farmer authentication pages
@@ -24,11 +23,14 @@ import FarmerDashboardPage from "./pages/farmer/FarmerDashboardPage";
 import OfficeDashboardPage from "./pages/office/OfficeDashboardPage";
 import ExpertDashboardPage from "./pages/expert/ExpertDashboardPage";
 
-// Farmer reporting page
+// Farmer reporting pages
 import FarmerReportPage from "./pages/farmer/FarmerReportPage";
+import FarmerReportListPage from "./pages/farmer/FarmerReportListPage";
 
 // Route protection
 import ProtectedRoute from "./components/auth/ProtectedRoute";
+
+import FarmerProfilePage from "./pages/farmer/FarmerProfilePage";
 
 export default function App() {
   return (
@@ -45,49 +47,39 @@ export default function App() {
       <Route path="/staff/login" element={<StaffLoginPage />} />
       <Route path="/staff/invite" element={<StaffAcceptInvitePage />} />
 
-      {/* Developer-Only Staff Creation Route (stripped from production builds) */}
+      {/* Developer-Only Staff Creation Route */}
       {import.meta.env.DEV && (
         <Route path="/dev/staff-invite" element={<StaffInvitePage />} />
       )}
 
       {/* Farmer-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["farmer"]} />}>
-        <Route
-          path="/onboarding"
-          element={<OnboardingPage />}
-        />
+        <Route path="/onboarding" element={<OnboardingPage />} />
 
         <Route
           path="/complete-profile"
           element={<Navigate to="/onboarding" replace />}
         />
 
-        <Route
-          path="/farmer/dashboard"
-          element={<FarmerDashboardPage />}
-        />
+        <Route path="/farmer/profile" element={<FarmerProfilePage />} />
+
+        <Route path="/farmer/dashboard" element={<FarmerDashboardPage />} />
 
         {/* Farmer report submission */}
-        <Route
-          path="/farmer/report"
-          element={<FarmerReportPage />}
-        />
+        <Route path="/farmer/report" element={<FarmerReportPage />} />
+
+        {/* Farmer report history and progress */}
+        <Route path="/farmer/reports" element={<FarmerReportListPage />} />
       </Route>
 
       {/* Office-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["office"]} />}>
-        <Route
-          path="/office/dashboard"
-          element={<OfficeDashboardPage />}
-        />
+        <Route path="/office/dashboard" element={<OfficeDashboardPage />} />
       </Route>
 
       {/* Expert-only routes */}
       <Route element={<ProtectedRoute allowedRoles={["expert"]} />}>
-        <Route
-          path="/expert/dashboard"
-          element={<ExpertDashboardPage />}
-        />
+        <Route path="/expert/dashboard" element={<ExpertDashboardPage />} />
       </Route>
     </Routes>
   );
