@@ -1,15 +1,4 @@
-
 import { useEffect, useState } from "react";
-import {
-  CloudSun,
-  Cloud,
-  CloudDrizzle,
-  CloudRain,
-  CloudLightning,
-  Sun,
-  CloudFog,
-  MapPin,
-} from "lucide-react";
 
 import FarmerFarmMap from "./FarmerFarmMap";
 
@@ -25,12 +14,12 @@ type WeatherData = {
   isDay: boolean;
 };
 
-type WeatherStatus =
-  | "loading"
-  | "ready"
-  | "error"
-  | "no-location";
+type WeatherStatus = "loading" | "ready" | "error" | "no-location";
 
+// WEATHER IMAGE DIRECTORY
+const WEATHER_IMAGES = "/images/weather";
+
+// WEATHER CONDITION LABELS
 function getWeatherCondition(code: number): string {
   if (code === 0) return "Maaliwalas";
   if (code === 1) return "Bahagyang maaliwalas";
@@ -42,86 +31,54 @@ function getWeatherCondition(code: number): string {
   if (code >= 71 && code <= 77) return "May niyebe";
   if (code >= 80 && code <= 82) return "May pag-ulan";
   if (code >= 85 && code <= 86) return "May niyebe";
-  if (code >= 95) return "May pagkulog at pagkidlat";
+  if (code >= 95) return "May kulog at kidlat";
 
   return "Hindi matukoy";
 }
 
-function WeatherIcon({
-  code,
-  isDay,
-}: {
-  code: number;
-  isDay: boolean;
-}) {
-  const className =
-    "h-11 w-11 shrink-0 sm:h-[60px] sm:w-[60px]";
+// AUTOMATIC WEATHER BACKGROUND
+function getWeatherBackground(code: number, isDay: boolean): string | null {
+  // Clear weather at night
+  if (!isDay && (code === 0 || code === 1)) {
+    return null;
+  }
 
+  // Sunny
   if (code === 0) {
-    return isDay ? (
-      <Sun
-        className={`${className} text-[#D9A23E]`}
-        strokeWidth={1.5}
-      />
-    ) : (
-      <Cloud
-        className={`${className} text-[#8B91A9]`}
-        strokeWidth={1.5}
-      />
-    );
+    return `${WEATHER_IMAGES}/sunny.webp`;
   }
 
-  if (code <= 2) {
-    return (
-      <CloudSun
-        className={`${className} text-[#D9A23E]`}
-        strokeWidth={1.5}
-      />
-    );
+  // Partly cloudy
+  if (code === 1 || code === 2) {
+    return `${WEATHER_IMAGES}/partly-cloudy.webp`;
   }
 
+  // Cloudy
   if (code === 3) {
-    return (
-      <Cloud
-        className={`${className} text-[#8B91A9]`}
-        strokeWidth={1.5}
-      />
-    );
+    return `${WEATHER_IMAGES}/cloudy.webp`;
   }
 
+  // Foggy
   if (code === 45 || code === 48) {
-    return (
-      <CloudFog
-        className={`${className} text-[#8B91A9]`}
-        strokeWidth={1.5}
-      />
-    );
+    return `${WEATHER_IMAGES}/foggy.webp`;
   }
 
-  if (code >= 51 && code <= 57) {
-    return (
-      <CloudDrizzle
-        className={`${className} text-[#6D9DB0]`}
-        strokeWidth={1.5}
-      />
-    );
+  // Drizzle, rain, and rain showers
+  if (
+    (code >= 51 && code <= 57) ||
+    (code >= 61 && code <= 67) ||
+    (code >= 80 && code <= 82)
+  ) {
+    return `${WEATHER_IMAGES}/rainy.webp`;
   }
 
-  if (code >= 95) {
-    return (
-      <CloudLightning
-        className={`${className} text-[#A66F66]`}
-        strokeWidth={1.5}
-      />
-    );
+  // Thunderstorm
+  if (code === 95 || code === 96 || code === 99) {
+    return `${WEATHER_IMAGES}/thunderstorm.webp`;
   }
 
-  return (
-    <CloudRain
-      className={`${className} text-[#6D9DB0]`}
-      strokeWidth={1.5}
-    />
-  );
+  // Unsupported weather conditions
+  return null;
 }
 
 export default function FarmerDashboardCards({
@@ -131,12 +88,11 @@ export default function FarmerDashboardCards({
 }: FarmerDashboardCardsProps) {
   const location = barangay?.trim();
 
-  const [weather, setWeather] =
-    useState<WeatherData | null>(null);
+  const [weather, setWeather] = useState<WeatherData | null>(null);
 
-  const [weatherStatus, setWeatherStatus] =
-    useState<WeatherStatus>("loading");
+  const [weatherStatus, setWeatherStatus] = useState<WeatherStatus>("loading");
 
+  // VALIDATE FARM COORDINATES
   const validCoordinates =
     typeof latitude === "number" &&
     typeof longitude === "number" &&
@@ -147,6 +103,7 @@ export default function FarmerDashboardCards({
     longitude >= -180 &&
     longitude <= 180;
 
+  // FETCH WEATHER DATA
   useEffect(() => {
     if (!validCoordinates) {
       setWeather(null);
@@ -155,23 +112,31 @@ export default function FarmerDashboardCards({
     }
 
     const controller = new AbortController();
+    let isFetching = false;
+
+    setWeather(null);
+    setWeatherStatus("loading");
 
     async function loadWeather() {
-      setWeather(null);
-      setWeatherStatus("loading");
+      if (isFetching || controller.signal.aborted) {
+        return;
+      }
+
+      isFetching = true;
 
       try {
         const params = new URLSearchParams({
           latitude: String(latitude),
           longitude: String(longitude),
-          current:
-            "temperature_2m,weather_code,is_day",
+          current: "temperature_2m,weather_code,is_day",
           timezone: "Asia/Manila",
         });
 
         const response = await fetch(
           `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
-          { signal: controller.signal }
+          {
+            signal: controller.signal,
+          },
         );
 
         if (!response.ok) {
@@ -185,7 +150,9 @@ export default function FarmerDashboardCards({
           !current ||
           typeof current.temperature_2m !== "number" ||
           typeof current.weather_code !== "number" ||
-          typeof current.is_day !== "number"
+          typeof current.is_day !== "number" ||
+          !Number.isFinite(current.temperature_2m) ||
+          !Number.isFinite(current.weather_code)
         ) {
           throw new Error("Invalid weather response");
         }
@@ -202,75 +169,165 @@ export default function FarmerDashboardCards({
       } catch (error) {
         if (controller.signal.aborted) return;
 
-        console.error(
-          "Failed to load weather:",
-          error
-        );
+        console.error("Failed to load weather:", error);
 
+        setWeather(null);
         setWeatherStatus("error");
+      } finally {
+        isFetching = false;
       }
     }
 
+    // Load weather immediately
     void loadWeather();
 
-    return () => controller.abort();
+    // Refresh every 15 minutes
+    const refreshInterval = window.setInterval(
+      () => {
+        void loadWeather();
+      },
+      15 * 60 * 1000,
+    );
+
+    return () => {
+      controller.abort();
+      window.clearInterval(refreshInterval);
+    };
   }, [latitude, longitude, validCoordinates]);
 
+  const hasWeather = weatherStatus === "ready" && weather !== null;
+
+  // SELECT BACKGROUND USING ACTUAL WEATHER CONDITION
+  const weatherBackground =
+    hasWeather && weather
+      ? getWeatherBackground(weather.weatherCode, weather.isDay)
+      : null;
+
   return (
-    <div className="mt-6 pb-5 sm:mt-8 sm:pb-7">
+    <div className="mt-3 pb-3 sm:mt-5 sm:pb-5">
       <section aria-label="Buod ng kalagayan ng sakahan">
-        {/* WEATHER + LOCATION CARD */}
         <article
-          className="relative overflow-hidden rounded-[12px] border border-[#D8CCB8] bg-[#FFFDF7] transition-shadow duration-300"
-          style={{
-            boxShadow:
-              "0 6px 12px rgba(73, 61, 80, 0.10), 0 18px 40px rgba(73, 61, 80, 0.24)",
-          }}
+          className="
+            relative overflow-hidden
+            rounded-[18px]
+            border border-[#D6C8B9]
+            bg-white
+          "
         >
-          {/* WEATHER + LOCATION INFORMATION */}
-          <div className="grid grid-cols-2 items-center gap-3 px-4 py-5 sm:gap-8 sm:px-7 sm:py-7">
-            {/* WEATHER */}
-            <div className="flex min-w-0 flex-col justify-center">
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.09em] text-[#92774F] sm:text-xs">
+          {/* DYNAMIC WEATHER PANEL */}
+          <div
+            className="
+              relative isolate flex
+              min-h-[142px]
+              items-center overflow-hidden
+              bg-[#FAF7F1]
+              px-4 py-4
+              sm:min-h-[175px]
+              sm:px-6 sm:py-5
+            "
+          >
+            {/* Weather background image */}
+            {weatherBackground && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -z-10"
+                style={{
+                  backgroundImage: [
+                    "linear-gradient(90deg,",
+                    "rgba(255,255,255,0.95) 0%,",
+                    "rgba(255,255,255,0.90) 25%,",
+                    "rgba(255,255,255,0.75) 40%,",
+                    "rgba(255,255,255,0.45) 55%,",
+                    "rgba(255,255,255,0.15) 75%,",
+                    "rgba(255,255,255,0) 100%),",
+                    `url("${weatherBackground}")`,
+                  ].join(" "),
+                  backgroundSize: "cover",
+                  backgroundPosition: "center center",
+                  backgroundRepeat: "no-repeat",
+                }}
+              />
+            )}
+
+            {/* Weather information */}
+            <div
+              className="
+                relative z-10
+                w-[62%] min-w-0
+                sm:w-[55%]
+              "
+            >
+              <p
+                className="
+                  text-[10px] font-semibold
+                  uppercase tracking-[0.10em]
+                  text-[#756353]
+                  sm:text-xs
+                "
+              >
                 Lagay ng Panahon
               </p>
 
-              {weatherStatus === "ready" && weather ? (
+              {hasWeather && weather ? (
                 <>
-                  <div className="flex items-center gap-2 sm:gap-4">
-                    <WeatherIcon
-                      code={weather.weatherCode}
-                      isDay={weather.isDay}
-                    />
+                  {/* Temperature */}
+                  <p
+                    className="
+                      mt-2
+                      font-[family-name:var(--font-display)]
+                      text-[36px] font-extrabold
+                      leading-none tracking-tight
+                      tabular-nums
+                      text-[#493548]
+                      sm:text-[48px]
+                    "
+                  >
+                    {Math.round(weather.temperature)}
 
-                    <p className="font-[family-name:var(--font-display)] text-[clamp(28px,6.5vw,58px)] font-extrabold leading-none tracking-tight text-[#493D50]">
-                      {Math.round(weather.temperature)}°C
-                    </p>
-                  </div>
+                    <span
+                      className="
+                        align-top text-[23px]
+                        sm:text-[30px]
+                      "
+                    >
+                      °C
+                    </span>
+                  </p>
 
-                  <p className="mt-3 text-xs leading-5 text-[#795D44] sm:text-sm">
-                    {getWeatherCondition(
-                      weather.weatherCode
-                    )}
+                  {/* Weather description */}
+                  <p
+                    className="
+                      mt-2 text-[13px]
+                      font-medium leading-snug
+                      text-[#493548]
+                      sm:text-[15px]
+                    "
+                  >
+                    {getWeatherCondition(weather.weatherCode)}
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 sm:gap-4">
-                    <CloudSun
-                      size={43}
-                      strokeWidth={1.5}
-                      className="shrink-0 text-[#D9A23E] sm:h-[60px] sm:w-[60px]"
-                    />
-
-                    <p className="font-[family-name:var(--font-display)] text-[clamp(28px,6.5vw,58px)] font-extrabold leading-none text-[#493D50]">
-                      —°
-                    </p>
-                  </div>
+                  {/* Unavailable temperature */}
+                  <p
+                    className="
+                      mt-2
+                      font-[family-name:var(--font-display)]
+                      text-[36px] font-extrabold
+                      leading-none text-[#493548]
+                      sm:text-[48px]
+                    "
+                  >
+                    —°
+                  </p>
 
                   <p
                     role="status"
-                    className="mt-3 text-xs leading-5 text-[#795D44] sm:text-sm"
+                    className="
+                      mt-2 text-[12px]
+                      leading-snug text-[#756353]
+                      sm:text-sm
+                    "
                   >
                     {weatherStatus === "loading"
                       ? "Kinukuha ang panahon..."
@@ -281,36 +338,67 @@ export default function FarmerDashboardCards({
                 </>
               )}
             </div>
-
-            {/* LOCATION */}
-            <div className="flex min-w-0 flex-col justify-center border-l border-[#E9DFD0] pl-3 sm:pl-7">
-              <div className="flex min-w-0 items-center gap-2">
-                <MapPin
-                  size={19}
-                  className="shrink-0 text-[#A66F66]"
-                />
-
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#92774F]">
-                    Lokasyon ng Sakahan
-                  </p>
-
-                  <p className="mt-1 break-words text-sm font-bold text-[#493D50] sm:text-base">
-                    {location || "Hindi pa nakatala"}
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
 
-          {/* INTERACTIVE LEAFLET MAP */}
-          <div className="relative border-t border-[#E2E5D5]">
-            <div className="h-[200px] w-full sm:h-[270px] lg:h-[320px]">
+          {/* INTERACTIVE FARM MAP */}
+          <div
+            className="
+              relative isolate
+              border-t border-[#E5DCD0]
+              bg-[#F1EFEA]
+            "
+          >
+            {/* Existing Leaflet map */}
+            <div
+              className="
+                relative z-0
+                h-[190px] w-full
+                sm:h-[240px]
+                lg:h-[290px]
+              "
+            >
               <FarmerFarmMap
                 barangay={barangay}
                 latitude={latitude}
                 longitude={longitude}
               />
+            </div>
+
+            {/* Compact location box */}
+            <div
+              className="
+                pointer-events-none
+                absolute right-2 top-2
+                z-[500]
+                max-w-[55%]
+                rounded-[8px]
+                border border-[#D6C8B9]
+                bg-white
+                px-3 py-1.5
+                sm:right-3 sm:top-3
+                sm:px-4 sm:py-2
+              "
+            >
+              <p
+                className="
+                  text-[10px] font-medium
+                  leading-tight text-[#756353]
+                  sm:text-xs
+                "
+              >
+                Lokasyon
+              </p>
+
+              <p
+                className="
+                  mt-0.5 break-words
+                  text-[13px] font-bold
+                  leading-tight text-[#392C3D]
+                  sm:text-sm
+                "
+              >
+                {location || "Hindi pa nakatala"}
+              </p>
             </div>
           </div>
         </article>
