@@ -1,8 +1,12 @@
+// must be IT Administrator in real workflows
+// only for this project
+
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import { CheckCircle2, CircleAlert, Send, Search, ChevronDown, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, Send, Search, ChevronDown, X, MapPin } from "lucide-react";
 import StaffAuthShell from "../../components/auth/StaffAuthShell";
 import { inputClass, labelClass, submitClass, errorClass } from "../../components/auth/AuthStyles";
 import { EXPERT_SPECIALIZATIONS } from "../../data/specializations";
+import { BARANGAYS } from "../../data/barangays";
 
 type StaffRole = "expert" | "office";
 
@@ -16,21 +20,30 @@ export default function StaffInvitePage() {
   const [specOpen, setSpecOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // Barangay coverage territory state
+  const [assignedBarangays, setAssignedBarangays] = useState<string[]>([]);
+  const [brgySearch, setBrgySearch] = useState("");
+  const [brgyOpen, setBrgyOpen] = useState(false);
+  const brgyDropdownRef = useRef<HTMLDivElement>(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setSpecOpen(false);
+      }
+      if (brgyDropdownRef.current && !brgyDropdownRef.current.contains(target)) {
+        setBrgyOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Filter using the imported EXPERT_SPECIALIZATIONS array
   const filteredSpecializations = EXPERT_SPECIALIZATIONS.filter((item) => {
     const q = specSearch.trim().toLowerCase();
     if (!q) return true;
@@ -38,6 +51,15 @@ export default function StaffInvitePage() {
       item.label.toLowerCase().includes(q) ||
       item.domain.toLowerCase().includes(q) ||
       item.categories.some((cat) => cat.toLowerCase().includes(q))
+    );
+  });
+
+  const filteredBarangays = BARANGAYS.filter((item) => {
+    const q = brgySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.value.toLowerCase().includes(q)
     );
   });
 
@@ -53,6 +75,17 @@ export default function StaffInvitePage() {
     setSpecSearch("");
     setSpecOpen(true);
     setError(null);
+  }
+
+  function toggleBarangay(value: string) {
+    setAssignedBarangays((prev) =>
+      prev.includes(value) ? prev.filter((b) => b !== value) : [...prev, value]
+    );
+    setError(null);
+  }
+
+  function removeBarangay(value: string) {
+    setAssignedBarangays((prev) => prev.filter((b) => b !== value));
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -104,6 +137,7 @@ export default function StaffInvitePage() {
           email: cleanEmail,
           role,
           specialization: role === "expert" ? cleanSpec : null,
+          assignedBarangays: role === "expert" ? assignedBarangays : [],
         }),
       });
 
@@ -114,15 +148,22 @@ export default function StaffInvitePage() {
         return;
       }
 
+      const brgyNote =
+        role === "expert" && assignedBarangays.length > 0
+          ? ` covering ${assignedBarangays.length} barangay${assignedBarangays.length > 1 ? "s" : ""}`
+          : "";
+
       setSuccessMessage(
         role === "expert"
-          ? `Invitation sent to ${cleanEmail} as EXPERT (${cleanSpec}). They will receive an email to set their password.`
+          ? `Invitation sent to ${cleanEmail} as EXPERT (${cleanSpec}${brgyNote}). They will receive an email to set their password.`
           : `Invitation sent to ${cleanEmail} with role "OFFICE". They will receive an email to set their password.`
       );
       setFullName("");
       setEmail("");
       setSpecialization("");
       setSpecSearch("");
+      setAssignedBarangays([]);
+      setBrgySearch("");
     } catch {
       setError("Network error while calling the invite-staff Edge Function.");
     } finally {
@@ -227,107 +268,236 @@ export default function StaffInvitePage() {
         </div>
 
         {role === "expert" && (
-          <div ref={dropdownRef} className="relative">
-            <label htmlFor="expert-specialization" className={labelClass}>
-              Expert Specialization
-            </label>
-            <div className="relative">
-              <Search
-                size={15}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-alisto-primary/45"
-              />
-              <input
-                id="expert-specialization"
-                type="text"
-                autoComplete="off"
-                value={specSearch}
-                onFocus={() => setSpecOpen(true)}
-                onChange={(e) => {
-                  setSpecSearch(e.target.value);
-                  setSpecialization(e.target.value);
-                  setSpecOpen(true);
-                  setError(null);
-                }}
-                placeholder="Search specialization (e.g. Crop Protection, Irrigation, Livestock)..."
-                className={`${inputClass} pl-9 pr-14`}
-              />
-              <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                {specSearch && (
+          <>
+            {/* Specialization Picker */}
+            <div ref={dropdownRef} className="relative">
+              <label htmlFor="expert-specialization" className={labelClass}>
+                Expert Specialization
+              </label>
+              <div className="relative">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-alisto-primary/45"
+                />
+                <input
+                  id="expert-specialization"
+                  type="text"
+                  autoComplete="off"
+                  value={specSearch}
+                  onFocus={() => setSpecOpen(true)}
+                  onChange={(e) => {
+                    setSpecSearch(e.target.value);
+                    setSpecialization(e.target.value);
+                    setSpecOpen(true);
+                    setError(null);
+                  }}
+                  placeholder="Search specialization (e.g. Crop Protection, Irrigation, Livestock)..."
+                  className={`${inputClass} pl-9 pr-14`}
+                />
+                <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                  {specSearch && (
+                    <button
+                      type="button"
+                      onClick={handleClearSpecialization}
+                      aria-label="Clear specialization"
+                      className="rounded-md p-1 text-alisto-primary/45 hover:bg-alisto-primary/10 hover:text-alisto-primary"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleClearSpecialization}
-                    aria-label="Clear specialization"
-                    className="rounded-md p-1 text-alisto-primary/45 hover:bg-alisto-primary/10 hover:text-alisto-primary"
+                    onClick={() => setSpecOpen((prev) => !prev)}
+                    aria-label="Toggle specialization options"
+                    className="rounded-md p-1 text-alisto-primary/50 hover:bg-alisto-primary/10 hover:text-alisto-primary"
                   >
-                    <X size={14} />
+                    <ChevronDown
+                      size={15}
+                      className={`transition-transform ${specOpen ? "rotate-180" : ""}`}
+                    />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSpecOpen((prev) => !prev)}
-                  aria-label="Toggle specialization options"
-                  className="rounded-md p-1 text-alisto-primary/50 hover:bg-alisto-primary/10 hover:text-alisto-primary"
-                >
-                  <ChevronDown
-                    size={15}
-                    className={`transition-transform ${specOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
+                </div>
               </div>
+
+              {specOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Agricultural Specializations"
+                  className="absolute z-20 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-alisto-primary/15 bg-white p-1.5 shadow-lg"
+                >
+                  {filteredSpecializations.length > 0 ? (
+                    filteredSpecializations.map((item) => {
+                      const isSelected = specialization === item.value;
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => handleSelectSpecialization(item.value)}
+                          className={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
+                            isSelected
+                              ? "bg-alisto-primary/10 text-alisto-primary"
+                              : "hover:bg-alisto-primary/5"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-display text-xs font-semibold text-alisto-primary">
+                              {item.label}
+                            </span>
+                            {isSelected && (
+                              <CheckCircle2 size={14} className="shrink-0 text-alisto-leaf" />
+                            )}
+                          </div>
+                          <span className="mt-0.5 text-[11px] text-alisto-primary/60">
+                            {item.domain}
+                          </span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="px-3 py-2.5 text-xs text-alisto-primary/65">
+                      No preset match. Click{" "}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSpecialization(specSearch.trim())}
+                        className="font-semibold text-alisto-leaf underline"
+                      >
+                        Use "{specSearch.trim()}"
+                      </button>{" "}
+                      as custom specialization.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {specOpen && (
-              <div
-                role="listbox"
-                aria-label="Agricultural Specializations"
-                className="absolute z-20 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-alisto-primary/15 bg-white p-1.5 shadow-lg"
-              >
-                {filteredSpecializations.length > 0 ? (
-                  filteredSpecializations.map((item) => {
-                    const isSelected = specialization === item.value;
+            {/* Assigned Barangays Multi-Select Picker */}
+            <div ref={brgyDropdownRef} className="relative">
+              <div className="flex items-center justify-between">
+                <label htmlFor="expert-barangays" className={labelClass}>
+                  Assigned Barangays{" "}
+                  <span className="font-normal text-alisto-primary/50">(Optional)</span>
+                </label>
+                {assignedBarangays.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAssignedBarangays([])}
+                    className="text-[11px] font-medium text-alisto-primary/60 hover:text-alisto-primary"
+                  >
+                    Clear all ({assignedBarangays.length})
+                  </button>
+                )}
+              </div>
+
+              {/* Selected Barangay Chips */}
+              {assignedBarangays.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {assignedBarangays.map((brgyValue) => {
+                    const match = BARANGAYS.find((b) => b.value === brgyValue);
                     return (
-                      <button
-                        key={item.value}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => handleSelectSpecialization(item.value)}
-                        className={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
-                          isSelected
-                            ? "bg-alisto-primary/10 text-alisto-primary"
-                            : "hover:bg-alisto-primary/5"
-                        }`}
+                      <span
+                        key={brgyValue}
+                        className="inline-flex items-center gap-1 rounded-lg border border-alisto-leaf/30 bg-alisto-leaf/10 px-2 py-0.5 text-[11px] font-medium text-alisto-primary"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-display text-xs font-semibold text-alisto-primary">
-                            {item.label}
-                          </span>
+                        <MapPin size={11} className="text-alisto-leaf" />
+                        {match ? match.label : brgyValue}
+                        <button
+                          type="button"
+                          onClick={() => removeBarangay(brgyValue)}
+                          aria-label={`Remove ${brgyValue}`}
+                          className="ml-0.5 rounded p-0.5 text-alisto-primary/50 hover:bg-alisto-primary/10 hover:text-alisto-primary"
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="relative">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-alisto-primary/45"
+                />
+                <input
+                  id="expert-barangays"
+                  type="text"
+                  autoComplete="off"
+                  value={brgySearch}
+                  onFocus={() => setBrgyOpen(true)}
+                  onChange={(e) => {
+                    setBrgySearch(e.target.value);
+                    setBrgyOpen(true);
+                  }}
+                  placeholder="Search Batangas City barangays (e.g. San Jose Sico, Barangay 1)..."
+                  className={`${inputClass} pl-9 pr-14`}
+                />
+                <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                  {brgySearch && (
+                    <button
+                      type="button"
+                      onClick={() => setBrgySearch("")}
+                      aria-label="Clear barangay search"
+                      className="rounded-md p-1 text-alisto-primary/45 hover:bg-alisto-primary/10 hover:text-alisto-primary"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setBrgyOpen((prev) => !prev)}
+                    aria-label="Toggle barangay list"
+                    className="rounded-md p-1 text-alisto-primary/50 hover:bg-alisto-primary/10 hover:text-alisto-primary"
+                  >
+                    <ChevronDown
+                      size={15}
+                      className={`transition-transform ${brgyOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {brgyOpen && (
+                <div
+                  role="listbox"
+                  aria-multiselectable="true"
+                  aria-label="Batangas City Barangays"
+                  className="absolute z-20 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-alisto-primary/15 bg-white p-1.5 shadow-lg"
+                >
+                  {filteredBarangays.length > 0 ? (
+                    filteredBarangays.map((item) => {
+                      const isSelected = assignedBarangays.includes(item.value);
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => toggleBarangay(item.value)}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                            isSelected
+                              ? "bg-alisto-primary/10 font-semibold text-alisto-primary"
+                              : "text-alisto-primary/85 hover:bg-alisto-primary/5"
+                          }`}
+                        >
+                          <span>{item.label}</span>
                           {isSelected && (
                             <CheckCircle2 size={14} className="shrink-0 text-alisto-leaf" />
                           )}
-                        </div>
-                        <span className="mt-0.5 text-[11px] text-alisto-primary/60">
-                          {item.domain}
-                        </span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="px-3 py-2.5 text-xs text-alisto-primary/65">
-                    No preset match. Click{" "}
-                    <button
-                      type="button"
-                      onClick={() => handleSelectSpecialization(specSearch.trim())}
-                      className="font-semibold text-alisto-leaf underline"
-                    >
-                      Use "{specSearch.trim()}"
-                    </button>{" "}
-                    as custom specialization.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="px-3 py-2.5 text-xs text-alisto-primary/65">
+                      No matching barangay in Batangas City.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
 

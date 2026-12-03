@@ -12,9 +12,25 @@ export type Profile = {
   longitude: number | null;
   role: UserRole;
   crops: string[];
+  specialization: string | null;
   onboarding_completed: boolean;
   is_active: boolean;
 };
+
+export interface OfficeExpertProfile {
+  id: string;
+  full_name: string;
+  specialization: string | null;
+  assigned_barangays: string[];
+  is_active: boolean;
+}
+
+export interface CurrentOfficerProfile {
+  id: string;
+  full_name: string;
+  role: string;
+  specialization: string | null;
+}
 
 export function isStaffRole(role: string | undefined | null): role is "office" | "expert" {
   return role === "office" || role === "expert";
@@ -133,4 +149,55 @@ export function nextPathAfterLogin(p: Profile | null) {
     default:
       return "/login";
   }
+}
+
+
+// OCVAS Office Portal Queries
+
+export async function getActiveExperts(): Promise<OfficeExpertProfile[]> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, specialization, assigned_barangays, is_active")
+    .eq("role", "expert")
+    .eq("is_active", true)
+    .order("full_name", { ascending: true });
+
+  if (error) {
+    throw new Error(`Failed to load active field experts: ${error.message}`);
+  }
+
+  return (data ?? []).map((row) => ({
+    ...row,
+    assigned_barangays: Array.isArray(row.assigned_barangays)
+      ? row.assigned_barangays
+      : [],
+  }));
+}
+
+export async function getCurrentStaffProfile(): Promise<CurrentOfficerProfile | null> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, role, specialization")
+    .eq("id", user.id)
+    .single();
+
+  if (error) {
+    return {
+      id: user.id,
+      full_name:
+        (user.user_metadata?.full_name as string) ||
+        user.email?.split("@")[0] ||
+        "OCVAS Officer",
+      role: "office",
+      specialization: null,
+    };
+  }
+
+  return data as CurrentOfficerProfile;
 }
