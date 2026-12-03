@@ -30,7 +30,6 @@ type ReportMediaPayloadItem = {
   size_bytes: number;
 };
 
-// max 6mb per file
 const MAX_FILE_SIZE_BYTES = 6 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -72,14 +71,16 @@ function mapSubmitReportError(rawMessage?: string): string {
   if (rawMessage.includes("too_many_photos")) {
     return "Maaari lamang maglakip ng hanggang tatlong (3) larawan bawat ulat.";
   }
-  if (rawMessage.includes("invalid_media_path") || rawMessage.includes("file_missing")) {
+  if (
+    rawMessage.includes("invalid_media_path") ||
+    rawMessage.includes("file_missing")
+  ) {
     return "Hindi matagpuan ang na-upload na larawan. Pakisubukan muling i-upload.";
   }
 
   return "Hindi naipasa ang ulat. Pakisubukan muli makalipas ang ilang sandali.";
 }
 
-// submits a new incident report to the backend via rpc submit_report
 export async function submitIncidentReport(
   input: SubmitReportInput
 ): Promise<{ data: SubmitReportResult | null; error: string | null }> {
@@ -149,61 +150,69 @@ export async function submitIncidentReport(
       }
     }
 
-    // generate a client request id for idempotency and folder naming
     const clientRequestId = crypto.randomUUID();
-    const uploadedMedia: ReportMediaPayloadItem[] = [];
 
-    // upload each photo to report-media bucket: <userId>/<clientRequestId>/<filename>
-    for (let i = 0; i < selectedPhotos.length; i++) {
-      const originalPhoto = selectedPhotos[i];
-      let photoToUpload: File;
+    // compress and upload all photos in parallel
+    const uploadResults = await Promise.all(
+      selectedPhotos.map(async (originalPhoto) => {
+        let photoToUpload: File;
+        try {
+          photoToUpload = await compressImage(originalPhoto, {
+            maxWidth: 1280,
+            maxHeight: 1280,
+            quality: 0.8,
+            outputType: "image/jpeg",
+          });
+        } catch {
+          photoToUpload = originalPhoto;
+        }
 
-      try {
-        // compress image using canvas before uploading to save bandwidth and fit storage limits
-        photoToUpload = await compressImage(originalPhoto, {
-          maxWidth: 1920,
-          maxHeight: 1920,
-          quality: 0.8,
-          outputType: "image/jpeg",
-        });
-      } catch {
-        // fallback to original photo if compression fails
-        photoToUpload = originalPhoto;
-      }
+        const extension = getFileExtension(photoToUpload);
+        const fileName = `${crypto.randomUUID()}.${extension}`;
+        const storagePath = `${user.id}/${clientRequestId}/${fileName}`;
 
-      const extension = getFileExtension(photoToUpload);
-      const fileName = `${crypto.randomUUID()}.${extension}`;
-      const storagePath = `${user.id}/${clientRequestId}/${fileName}`;
+        const { error: uploadError } = await supabase.storage
+          .from("report-media")
+          .upload(storagePath, photoToUpload, {
+            contentType: photoToUpload.type,
+            upsert: false,
+          });
 
-      const { error: uploadError } = await supabase.storage
-        .from("report-media")
-        .upload(storagePath, photoToUpload, {
-          contentType: photoToUpload.type,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        // attempt to clean up any files already uploaded for this attempt
-        if (uploadedMedia.length > 0) {
-          await supabase.storage
-            .from("report-media")
-            .remove(uploadedMedia.map((m) => m.path));
+        if (uploadError) {
+          return { ok: false as const, fileName: originalPhoto.name };
         }
 
         return {
-          data: null,
-          error: `Hindi nai-upload ang larawan (${originalPhoto.name}). Pakisubukan muli.`,
+          ok: true as const,
+          media: {
+            path: storagePath,
+            mime_type: photoToUpload.type,
+            size_bytes: photoToUpload.size,
+          } satisfies ReportMediaPayloadItem,
         };
+      })
+    );
+
+    const failedUpload = uploadResults.find((r) => !r.ok);
+    if (failedUpload && !failedUpload.ok) {
+      const succeededPaths = uploadResults
+        .filter((r): r is Extract<typeof r, { ok: true }> => r.ok)
+        .map((r) => r.media.path);
+
+      if (succeededPaths.length > 0) {
+        await supabase.storage.from("report-media").remove(succeededPaths);
       }
 
-      uploadedMedia.push({
-        path: storagePath,
-        mime_type: photoToUpload.type,
-        size_bytes: photoToUpload.size,
-      });
+      return {
+        data: null,
+        error: `Hindi nai-upload ang larawan (${failedUpload.fileName}). Pakisubukan muli.`,
+      };
     }
 
-    // call the submit_report rpc function
+    const uploadedMedia = uploadResults
+      .filter((r): r is Extract<typeof r, { ok: true }> => r.ok)
+      .map((r) => r.media);
+
     const { data, error: rpcError } = await supabase.rpc("submit_report", {
       p_client_request_id: clientRequestId,
       p_crops: input.crops,
@@ -218,7 +227,6 @@ export async function submitIncidentReport(
     });
 
     if (rpcError) {
-      // clean up uploaded files if submission failed
       if (uploadedMedia.length > 0) {
         await supabase.storage
           .from("report-media")
@@ -231,8 +239,23 @@ export async function submitIncidentReport(
       };
     }
 
+    const submitResult = data as SubmitReportResult;
+
+    // trigger server-side Edge Function for secure Gemini AI triage
+    if (!submitResult.duplicate && submitResult.id) {
+      void supabase.functions
+        .invoke("analyze-report", {
+          body: { report_id: submitResult.id },
+        })
+        .then(({ error }) => {
+          if (error) {
+            console.error("[ALIS'TO AI] Edge function error:", error.message);
+          }
+        });
+    }
+
     return {
-      data: data as SubmitReportResult,
+      data: submitResult,
       error: null,
     };
   } catch (err) {

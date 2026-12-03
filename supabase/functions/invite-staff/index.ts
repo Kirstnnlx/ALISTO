@@ -43,6 +43,20 @@ Deno.serve(async (req) => {
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const role = body.role;
+    const rawSpecialization =
+      typeof body.specialization === "string" ? body.specialization.trim() : "";
+
+    const assignedBarangays =
+      role === "expert" && Array.isArray(body.assignedBarangays)
+        ? Array.from(
+            new Set(
+              body.assignedBarangays
+                .filter((b: unknown): b is string => typeof b === "string")
+                .map((b) => b.trim())
+                .filter(Boolean)
+            )
+          )
+        : [];
 
     if (fullName.length < 2) {
       return jsonResponse({ error: "Full name must be at least 2 characters." }, 400);
@@ -56,6 +70,15 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Role must be either 'expert' or 'office'." }, 400);
     }
 
+    if (role === "expert" && rawSpecialization.length < 2) {
+      return jsonResponse(
+        { error: "Specialization is required when inviting an expert." },
+        400
+      );
+    }
+
+    const specialization = role === "expert" ? rawSpecialization : null;
+
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -66,6 +89,8 @@ Deno.serve(async (req) => {
       data: {
         full_name: fullName,
         role,
+        specialization,
+        assigned_barangays: assignedBarangays,
       },
       redirectTo,
     });
@@ -76,7 +101,11 @@ Deno.serve(async (req) => {
 
     if (data?.user?.id) {
       await supabaseAdmin.auth.admin.updateUserById(data.user.id, {
-        app_metadata: { role },
+        app_metadata: {
+          role,
+          specialization,
+          assigned_barangays: assignedBarangays,
+        },
       });
 
       const { error: profileError } = await supabaseAdmin
@@ -86,6 +115,8 @@ Deno.serve(async (req) => {
             id: data.user.id,
             full_name: fullName,
             role,
+            specialization,
+            assigned_barangays: assignedBarangays,
             onboarding_completed: true,
             is_active: true,
           },
@@ -102,6 +133,8 @@ Deno.serve(async (req) => {
       userId: data.user?.id,
       email,
       role,
+      specialization,
+      assignedBarangays,
     });
   } catch (err) {
     return jsonResponse(
