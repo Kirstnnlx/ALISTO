@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -9,8 +8,8 @@ import FarmerReportAction from "../../components/farmer/FarmerReportAction";
 import FarmerReportTracker from "../../components/farmer/FarmerReportTracker";
 import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus";
 import AlistoLogo from "../../components/AlistoLogo";
+import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
 
-// Shared ALIS'TO loading screen
 import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
 
 import { getMyProfile } from "../../lib/services/profile";
@@ -58,9 +57,7 @@ export default function FarmerDashboardPage() {
         setLatitude(profile.latitude ?? null);
         setLongitude(profile.longitude ?? null);
 
-        setDashboardState(
-          profile.full_name?.trim() ? "ready" : "empty"
-        );
+        setDashboardState(profile.full_name?.trim() ? "ready" : "empty");
       } catch (error) {
         if (!active) return;
 
@@ -77,24 +74,22 @@ export default function FarmerDashboardPage() {
   }, [navigate, retryCount]);
 
   // OFFICIAL FULL-SCREEN ALIS'TO LOADING
+
   if (dashboardState === "loading") {
     return (
-      <AuthLoadingScreen message="Kinukuha ang impormasyon ng iyong sakahan..." />
+      <AlistoLoadingScreen message="Kinukuha ang impormasyon ng iyong sakahan..." />
     );
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FFF8EC]">
+    <div className="min-h-screen overflow-x-hidden bg-[#FFFAF0]">
       {/* FLOATING NAVIGATION */}
       <FarmerNavigation />
 
       {/* DASHBOARD STATES */}
       {dashboardState === "error" ? (
         <main className="mx-auto max-w-7xl px-5 py-12">
-          <FarmerDashboardStatus
-            type="error"
-            onRetry={retryLoading}
-          />
+          <FarmerDashboardStatus type="error" onRetry={retryLoading} />
         </main>
       ) : dashboardState === "empty" ? (
         <main className="mx-auto max-w-7xl px-5 py-12">
@@ -103,41 +98,64 @@ export default function FarmerDashboardPage() {
       ) : (
         <main>
           {/* SECTION 1: WELCOME HERO */}
-          <FarmerWelcomeSection
-            name={name}
-            barangay={barangay}
-          />
+          <FarmerWelcomeSection name={name} barangay={barangay} />
 
-          {/* SECTION 2: REPORTING */}
+          {/* SECTION 2: PRIMARY SERVICES */}
           <section
             aria-labelledby="farmer-services-title"
-            className="relative bg-gradient-to-b from-[#FFF9EE] via-[#FFF2D9] to-[#FFF0CE] px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-10"
+            className="
+              relative bg-[#FFFAF0]
+              px-4 pb-10 pt-8
+              sm:px-8 sm:pb-14 sm:pt-12
+            "
           >
             <div className="mx-auto max-w-[1120px]">
-              <div className="mb-5 max-w-[650px] sm:mb-7">
+              {/* Section heading */}
+              <div className="mb-5 sm:mb-7">
                 <div className="mb-2 flex items-center gap-2.5">
-                  <span className="h-[2px] w-7 shrink-0 bg-[#A66F66]" />
+                  <span
+                    aria-hidden="true"
+                    className="h-[2px] w-6 shrink-0 bg-[#C18C69]"
+                  />
 
-                  <span className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#92774F] sm:text-xs">
+                  <span
+                    className="
+                      text-[10px] font-semibold
+                      uppercase tracking-[0.13em]
+                      text-[#756353]
+                      sm:text-xs
+                    "
+                  >
                     Pangunahing Serbisyo
                   </span>
                 </div>
 
                 <h2
                   id="farmer-services-title"
-                  className="font-[family-name:var(--font-display)] text-[clamp(25px,6.5vw,42px)] font-extrabold leading-[1.12] tracking-tight text-[#493D50]"
+                  className="
+                    font-[family-name:var(--font-display)]
+                    text-[clamp(26px,6.5vw,38px)]
+                    font-extrabold
+                    leading-[1.15]
+                    tracking-[-0.025em]
+                    text-[#392C3D]
+                  "
                 >
                   Para sa Iyong Sakahan
                 </h2>
-
-                <p className="mt-2 max-w-[540px] text-[13px] leading-[1.6] text-[#795D44] sm:mt-3 sm:text-base">
-                  Mag-ulat ng problema, humingi ng tulong, at
-                  subaybayan ang iyong mga ulat.
-                </p>
               </div>
 
-              <div className="grid grid-cols-2 items-start gap-1.5 sm:gap-3 lg:gap-4">
+              {/* Responsive primary service cards */}
+              <div
+                className="
+                  grid grid-cols-1
+                  items-stretch gap-4
+                  sm:gap-5
+                  lg:grid-cols-2 lg:gap-6
+                "
+              >
                 <FarmerReportAction />
+
                 <FarmerReportTracker />
               </div>
             </div>
@@ -146,29 +164,45 @@ export default function FarmerDashboardPage() {
           {/* SECTION 3: WEATHER AND LOCATION */}
           <section
             aria-labelledby="farmer-farm-title"
-            className="bg-gradient-to-b from-[#FFF0CE] via-[#FFF6E5] to-[#FFF8EC] px-5 pb-6 pt-10 sm:px-8 sm:pb-10 sm:pt-14"
+            className="
+              bg-[#FFFAF0]
+              px-4 pb-6 pt-5
+              sm:px-8 sm:pb-10 sm:pt-8
+            "
           >
             <div className="mx-auto max-w-[1120px]">
               <div className="mb-5 sm:mb-7">
                 <div className="mb-2 flex items-center gap-2.5">
-                  <span className="h-[2px] w-7 shrink-0 bg-[#A66F66]" />
+                  <span
+                    aria-hidden="true"
+                    className="h-[2px] w-6 shrink-0 bg-[#C18C69]"
+                  />
 
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#92774F] sm:text-xs">
+                  <span
+                    className="
+                      text-[10px] font-semibold
+                      uppercase tracking-[0.12em]
+                      text-[#756353]
+                      sm:text-xs
+                    "
+                  >
                     Impormasyon sa Sakahan
                   </span>
                 </div>
 
                 <h2
                   id="farmer-farm-title"
-                  className="font-[family-name:var(--font-display)] text-[clamp(24px,6vw,34px)] font-extrabold leading-[1.15] tracking-tight text-[#493D50]"
+                  className="
+                    font-[family-name:var(--font-display)]
+                    text-[clamp(24px,6vw,34px)]
+                    font-extrabold
+                    leading-[1.15]
+                    tracking-[-0.025em]
+                    text-[#392C3D]
+                  "
                 >
                   Panahon at Lokasyon
                 </h2>
-
-                <p className="mt-2 text-[13px] leading-5 text-[#665B49] sm:text-sm">
-                  Tingnan ang panahon at lokasyon ng iyong
-                  sakahan.
-                </p>
               </div>
 
               <FarmerDashboardCards
@@ -180,34 +214,41 @@ export default function FarmerDashboardPage() {
           </section>
 
           {/* FOOTER */}
-          <footer className="relative isolate overflow-hidden bg-[#FFF8EC] px-5 pb-28 pt-14 sm:px-8 sm:pb-16 sm:pt-16 lg:pb-12">
+          <footer
+            className="
+              relative isolate overflow-hidden
+              bg-[#FFFAF0]
+              px-5 pb-28 pt-14
+              sm:px-8 sm:pb-16 sm:pt-16
+              lg:pb-12
+            "
+          >
             {/* Background image */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
+              className="
+                pointer-events-none absolute inset-0
+                z-0 bg-cover bg-center bg-no-repeat
+              "
               style={{
-                backgroundImage:
-                  "url('/images/backgrounds/footer-bg.jpg')",
+                backgroundImage: "url('/images/backgrounds/footer-bg.jpg')",
                 filter: "saturate(0.55) brightness(0.85)",
               }}
             />
 
-            {/* Cream fade */}
+            {/* Ivory fade */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
               style={{
                 background:
-                  "linear-gradient(to bottom, #FFF8EC 0%, rgba(255,248,236,0.94) 15%, rgba(255,248,236,0.72) 42%, rgba(255,248,236,0.48) 75%, rgba(255,248,236,0.38) 100%)",
+                  "linear-gradient(to bottom, #FFFAF0 0%, rgba(255,250,240,0.94) 15%, rgba(255,250,240,0.72) 42%, rgba(255,250,240,0.48) 75%, rgba(255,250,240,0.38) 100%)",
               }}
             />
 
             {/* Footer content */}
             <div className="relative z-10 mx-auto flex max-w-[1120px] flex-col items-center text-center">
-              <AlistoLogo
-                width={160}
-                className="w-[150px] sm:w-[175px]"
-              />
+              <AlistoLogo width={160} className="w-[150px] sm:w-[175px]" />
 
               <p className="mt-3 text-[13px] leading-5 text-[#493D50] sm:text-sm">
                 Katuwang sa pangangalaga ng iyong sakahan.
@@ -239,8 +280,8 @@ export default function FarmerDashboardPage() {
               <div className="mt-6 h-px w-full max-w-[420px] bg-[#A66F66]/30" />
 
               <p className="mt-5 text-[11px] text-[#493D50]">
-                © {new Date().getFullYear()} ALIS'TO.
-                Lahat ng karapatan ay nakalaan.
+                © {new Date().getFullYear()} ALIS'TO. Lahat ng karapatan ay
+                nakalaan.
               </p>
 
               <p className="mt-1.5 text-[11px] text-[#493D50]">
