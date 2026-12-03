@@ -28,9 +28,9 @@ export default function OfficeShell({
   };
 
   return (
-    <div className="flex min-h-screen bg-alisto-cream text-alisto-text">
+    <div className="flex min-h-screen bg-alisto-cream text-alisto-text print:block print:min-h-0 print:bg-white">
       {/* Desktop Fixed Sidebar */}
-      <div className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64">
+      <div className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 print:hidden">
         <OfficeSidebar
           activeNav={activeNav}
           onNavigate={handleNavigate}
@@ -43,7 +43,7 @@ export default function OfficeShell({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
@@ -70,9 +70,9 @@ export default function OfficeShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col lg:pl-64">
+      <div className="flex flex-1 flex-col lg:pl-64 print:pl-0">
         {/* Mobile Top Bar */}
-        <header className="flex items-center justify-between border-b border-alisto-surface-border bg-alisto-surface px-4 py-3 lg:hidden">
+        <header className="flex items-center justify-between border-b border-alisto-surface-border bg-alisto-surface px-4 py-3 lg:hidden print:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -86,7 +86,7 @@ export default function OfficeShell({
           </span>
         </header>
 
-        <main className="mx-auto w-full max-w-350 flex-1 p-5 sm:p-7">
+        <main className="mx-auto w-full max-w-350 flex-1 p-5 sm:p-7 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

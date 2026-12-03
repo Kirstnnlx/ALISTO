@@ -98,7 +98,7 @@ export default function OutbreakMapControls({
               { key: "all", label: `All Active (${totalValidCount})` },
               { key: "active_outbreak", label: "Pulsing Outbreaks" },
               { key: "in_field", label: "Field Inspection" },
-              { key: "pending", label: "Pending Triage" },
+              { key: "pending", label: "Pending Review" },
               { key: "resolved", label: "Resolved" },
             ] as const
           ).map((item) => {

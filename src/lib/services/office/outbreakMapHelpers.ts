@@ -73,7 +73,7 @@ export function classifyReportTacticalTier(report: OfficeReportItem): TacticalTi
 
   return {
     key: "pending",
-    label: "Pending Triage",
+    label: "Pending Review",
     dotColor: "#D97706",
     radarColor: "rgba(217, 119, 6, 0.28)",
     pulse: false,
