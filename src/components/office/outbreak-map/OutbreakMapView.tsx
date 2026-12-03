@@ -710,7 +710,7 @@ export default function OutbreakMapView({
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
-            Pending Triage
+            Pending Review
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" />

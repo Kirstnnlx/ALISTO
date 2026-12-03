@@ -12,6 +12,7 @@ import RecentFarmerReportsSection from "../../components/office/dashboard/Recent
 import ReportsQueueView from "../../components/office/reports/ReportsQueueView";
 import OutbreakMapView from "../../components/office/outbreak-map/OutbreakMapView";
 import WarningsArticlesView from "../../components/office/warnings-articles/WarningsArticlesView";
+import AnalyticsView from "../../components/office/analytics/AnalyticsView";
 import {
   getAllOfficeReports,
   computeOfficeStats,
@@ -21,8 +22,10 @@ import {
   type OfficeDashboardStats,
 } from "../../lib/services/office";
 import {
+  fetchOcvasBulletins,
   generateClusterWarningDraft,
   type BulletinDraftPayload,
+  type OcvasBulletin,
 } from "../../lib/services/office/bulletins";
 import type {
   GeminiClusterInsight,
@@ -44,6 +47,7 @@ export default function OfficeDashboardPage() {
     useState<BulletinDraftPayload | null>(null);
 
   const [reports, setReports] = useState<OfficeReportItem[]>([]);
+  const [bulletins, setBulletins] = useState<OcvasBulletin[]>([]);
   const [experts, setExperts] = useState<ExpertWithCaseload[]>([]);
   const [clusters, setClusters] = useState<OutbreakMapCluster[]>([]);
   const [selectedCluster, setSelectedCluster] =
@@ -63,10 +67,12 @@ export default function OfficeDashboardPage() {
     (
       fetchedReports: OfficeReportItem[],
       fetchedExperts: OfficeExpertProfile[],
-      staffProfile: CurrentOfficerProfile | null
+      staffProfile: CurrentOfficerProfile | null,
+      fetchedBulletins: OcvasBulletin[]
     ) => {
       setOfficer(staffProfile);
       setReports(fetchedReports);
+      setBulletins(fetchedBulletins);
       setStats(computeOfficeStats(fetchedReports));
 
       const builtClusters = buildOutbreakClusters(fetchedReports);
@@ -105,12 +111,25 @@ export default function OfficeDashboardPage() {
       getAllOfficeReports(),
       getActiveExperts(),
       getCurrentStaffProfile(),
+      fetchOcvasBulletins(),
     ])
-      .then(([fetchedReports, fetchedExperts, staffProfile]) => {
-        if (ignore) return;
-        applyDashboardPayload(fetchedReports, fetchedExperts, staffProfile);
-        setError(null);
-      })
+      .then(
+        ([
+          fetchedReports,
+          fetchedExperts,
+          staffProfile,
+          fetchedBulletins,
+        ]) => {
+          if (ignore) return;
+          applyDashboardPayload(
+            fetchedReports,
+            fetchedExperts,
+            staffProfile,
+            fetchedBulletins
+          );
+          setError(null);
+        }
+      )
       .catch((err: unknown) => {
         if (ignore) return;
         setError(
@@ -134,13 +153,23 @@ export default function OfficeDashboardPage() {
       setError(null);
 
       try {
-        const [fetchedReports, fetchedExperts, staffProfile] =
-          await Promise.all([
-            getAllOfficeReports(),
-            getActiveExperts(),
-            getCurrentStaffProfile(),
-          ]);
-        applyDashboardPayload(fetchedReports, fetchedExperts, staffProfile);
+        const [
+          fetchedReports,
+          fetchedExperts,
+          staffProfile,
+          fetchedBulletins,
+        ] = await Promise.all([
+          getAllOfficeReports(),
+          getActiveExperts(),
+          getCurrentStaffProfile(),
+          fetchOcvasBulletins(),
+        ]);
+        applyDashboardPayload(
+          fetchedReports,
+          fetchedExperts,
+          staffProfile,
+          fetchedBulletins
+        );
       } catch (err) {
         setError(
           err instanceof Error
@@ -158,7 +187,7 @@ export default function OfficeDashboardPage() {
     void loadDashboard(true);
   }, [loadDashboard]);
 
-  // Live Realtime subscription so office queues & overview stay synced across staff sessions
+  // Live Realtime subscription so office queues, bulletins & analytics stay synced across staff sessions
   useEffect(() => {
     const scheduleRefresh = () => {
       if (realtimeTimerRef.current !== null) {
@@ -180,6 +209,11 @@ export default function OfficeDashboardPage() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "report_assessments" },
+        scheduleRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "ocvas_bulletins" },
         scheduleRefresh
       )
       .subscribe();
@@ -334,23 +368,15 @@ export default function OfficeDashboardPage() {
           onConsumeInitialDraft={() => setPendingBulletinDraft(null)}
         />
       ) : (
-        <div className="rounded-2xl border border-alisto-surface-border bg-alisto-surface p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold capitalize text-alisto-primary">
-              {activeNav.replace(/-/g, " ")} View
-            </h2>
-            <button
-              type="button"
-              onClick={() => setActiveNav("dashboard")}
-              className="rounded-xl bg-alisto-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-alisto-plum"
-            >
-              ← Back to Dashboard
-            </button>
-          </div>
-          <p className="mt-2 text-xs text-alisto-muted">
-            Connect your {activeNav} sub-view component here.
-          </p>
-        </div>
+        <AnalyticsView
+          reports={reports}
+          bulletins={bulletins}
+          loading={loading}
+          error={error}
+          onDraftWarningForCluster={(cluster) =>
+            void handleDraftWarningFromCluster(cluster)
+          }
+        />
       )}
     </OfficeShell>
   );
