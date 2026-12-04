@@ -1,7 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, MapPin, Megaphone, X } from "lucide-react";
+
+import {
+  ArrowRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Megaphone,
+  X,
+} from "lucide-react";
+
 import type { OcvasBulletinItem } from "../../lib/services/farmer";
+
+/* =========================================
+   TYPES
+========================================= */
 
 type FarmerOcvasAdvisoriesSectionProps = {
   bulletins: OcvasBulletinItem[];
@@ -11,6 +25,17 @@ type FarmerOcvasAdvisoriesSectionProps = {
 type FormattedBlock =
   | { type: "paragraph"; text: string }
   | { type: "list"; items: string[] };
+
+/* =========================================
+   COLORS
+========================================= */
+
+const ADVISORY_RED = "#C62828";
+const BUTTON_GREEN = "#4A6A22";
+
+/* =========================================
+   BULLETIN CATEGORY STYLES
+========================================= */
 
 function getBulletinBadge(rawType: string): {
   label: string;
@@ -72,15 +97,25 @@ function getBulletinBadge(rawType: string): {
   };
 }
 
+/* =========================================
+   DATE FORMATTING
+========================================= */
+
 function formatShortDate(isoDate: string): string {
   const date = new Date(isoDate);
+
   if (Number.isNaN(date.getTime())) return "";
+
   return date.toLocaleDateString("fil-PH", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
 }
+
+/* =========================================
+   ARTICLE CONTENT FORMATTING
+========================================= */
 
 function parseArticleBlocks(rawContent: string): FormattedBlock[] {
   const normalizedText = rawContent
@@ -94,26 +129,37 @@ function parseArticleBlocks(rawContent: string): FormattedBlock[] {
     .filter(Boolean);
 
   const blocks: FormattedBlock[] = [];
+
   let currentList: string[] = [];
 
   const flushList = () => {
     if (currentList.length > 0) {
-      blocks.push({ type: "list", items: currentList });
+      blocks.push({
+        type: "list",
+        items: currentList,
+      });
+
       currentList = [];
     }
   };
 
   for (const line of lines) {
     const bulletMatch = line.match(/^(?:•|-|\*)\s+(.*)$/);
+
     if (bulletMatch) {
       currentList.push(bulletMatch[1].trim());
     } else {
       flushList();
-      blocks.push({ type: "paragraph", text: line });
+
+      blocks.push({
+        type: "paragraph",
+        text: line,
+      });
     }
   }
 
   flushList();
+
   return blocks;
 }
 
@@ -125,8 +171,13 @@ function buildPlainPreview(rawContent: string): string {
     .trim();
 
   if (cleaned.length <= 115) return cleaned;
+
   return `${cleaned.slice(0, 112).trimEnd()}...`;
 }
+
+/* =========================================
+   FULL ADVISORY MODAL
+========================================= */
 
 function AdvisoryModal({
   bulletin,
@@ -137,23 +188,67 @@ function AdvisoryModal({
   barangay: string | null;
   onClose: () => void;
 }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    const prevOverflow = document.body.style.overflow;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+
+    const previousOverflow = document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
+
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onCloseRef.current();
+      }
+
+      if (e.key === "Tab") {
+        const elements = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex="0"]',
+        );
+
+        if (!elements?.length) return;
+
+        const first = elements[0];
+        const last = elements[elements.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = previousOverflow;
+
       window.removeEventListener("keydown", handleKeyDown);
+
+      previousFocus?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const badge = getBulletinBadge(bulletin.bulletinType);
+
   const blocks = parseArticleBlocks(bulletin.content);
+
   const formattedDate = formatShortDate(bulletin.createdAt);
+
   const coverageLabel = bulletin.isCityWide
     ? "Buong Lungsod"
     : barangay
@@ -162,170 +257,150 @@ function AdvisoryModal({
 
   const modalContent = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="advisory-modal-title"
       onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9999,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "14px",
-        backgroundColor: "rgba(42, 31, 45, 0.55)",
-        backdropFilter: "blur(2px)",
-      }}
+      className="
+        fixed inset-0 z-[9999]
+        flex items-center justify-center
+        bg-[#2A1F2D]/55
+        p-3.5 backdrop-blur-[2px]
+      "
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="advisory-modal-title"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: "660px",
-          maxHeight: "84vh",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          borderRadius: "22px",
-          border: "1px solid #E7DCC8",
-          backgroundColor: "#FFFDF9",
-          boxShadow: "0 24px 60px rgba(42, 31, 45, 0.25)",
-        }}
+        className="
+          flex max-h-[84dvh]
+          w-full max-w-[660px]
+          flex-col overflow-hidden
+          rounded-[18px]
+          border border-[#E5D9CE]
+          bg-white
+          shadow-[0_24px_60px_rgba(42,31,45,0.25)]
+        "
       >
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: "12px",
-            padding: "16px 20px",
-            borderBottom: "1px solid #EFE5D6",
-            backgroundColor: "#FFF8EC",
-          }}
+        {/* MODAL HEADER */}
+
+        <header
+          className="
+            flex shrink-0
+            items-start justify-between
+            gap-3 border-b border-[#EDE5DE]
+            px-4 py-4
+            sm:px-6 sm:py-5
+          "
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
+          <div className="min-w-0 flex-1">
+            {/* RED ADVISORY LABEL */}
+
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  padding: "3px 10px",
-                  borderRadius: "9999px",
-                  fontSize: "11px",
+                  color: ADVISORY_RED,
                   fontWeight: 700,
-                  backgroundColor: badge.bg,
-                  color: badge.color,
-                  border: `1px solid ${badge.border}`,
                 }}
+                className="
+                  inline-flex items-center
+                  gap-2 text-[12px]
+                  sm:text-[13px]
+                "
               >
-                <Megaphone size={12} strokeWidth={2.3} aria-hidden="true" />
+                <Megaphone
+                  size={19}
+                  strokeWidth={2.4}
+                  color={ADVISORY_RED}
+                  style={{
+                    color: ADVISORY_RED,
+                    stroke: ADVISORY_RED,
+                  }}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+
                 {badge.label}
               </span>
 
               {bulletin.referenceCode && (
-                <span
-                  style={{
-                    fontSize: "11px",
-                    fontWeight: 500,
-                    color: "#756353",
-                  }}
-                >
+                <span className="text-[11px] text-alisto-muted">
                   #{bulletin.referenceCode}
                 </span>
               )}
             </div>
 
+            {/* ARTICLE TITLE */}
+
             <h3
               id="advisory-modal-title"
-              style={{
-                marginTop: "8px",
-                marginBottom: 0,
-                fontFamily: "var(--font-display, inherit)",
-                fontSize: "clamp(18px, 4.5vw, 23px)",
-                fontWeight: 800,
-                lineHeight: 1.28,
-                color: "#392C3D",
-              }}
+              className="
+                mt-3 font-display
+                text-[19px] font-extrabold
+                leading-snug tracking-tight
+                text-alisto-primary
+                sm:text-[23px]
+              "
             >
               {bulletin.title}
             </h3>
           </div>
 
+          {/* CLOSE BUTTON */}
+
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Isara ang abiso"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "34px",
-              height: "34px",
-              flexShrink: 0,
-              borderRadius: "9999px",
-              border: "1px solid #E7DCC8",
-              backgroundColor: "#FFFDF9",
-              color: "#493D50",
-              cursor: "pointer",
-              padding: 0,
-            }}
+            className="
+              flex h-9 w-9 shrink-0
+              cursor-pointer items-center
+              justify-center rounded-full
+              border border-[#E5D9CE]
+              bg-white text-alisto-primary
+              transition-colors
+              hover:bg-[#F5F0EB]
+            "
           >
-            <X size={17} strokeWidth={2.2} />
+            <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
-        {/* Scrollable Formatted Body */}
+        {/* SCROLLABLE ARTICLE CONTENT */}
+
         <div
-          style={{
-            overflowY: "auto",
-            padding: "18px 20px",
-            flex: 1,
-          }}
+          tabIndex={0}
+          aria-label="Nilalaman ng abiso"
+          className="
+            min-h-0 flex-1
+            overflow-y-auto
+            overscroll-contain
+            px-4 py-4
+            sm:px-6 sm:py-5
+          "
         >
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-              fontSize: "14.5px",
-              lineHeight: 1.68,
-              color: "#493D50",
-            }}
+            className="
+              space-y-3
+              text-[14px]
+              leading-[1.75]
+              text-alisto-text
+              sm:text-[15px]
+            "
           >
-            {blocks.map((block, idx) => {
+            {blocks.map((block, index) => {
               if (block.type === "list") {
                 return (
                   <ul
-                    key={idx}
-                    style={{
-                      listStyleType: "disc",
-                      paddingLeft: "20px",
-                      margin: "2px 0",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "7px",
-                    }}
+                    key={index}
+                    className="
+                      list-disc space-y-1.5
+                      pl-5
+                      marker:text-alisto-leaf
+                    "
                   >
-                    {block.items.map((item, itemIdx) => (
-                      <li
-                        key={itemIdx}
-                        style={{
-                          display: "list-item",
-                          color: "#3E3228",
-                        }}
-                      >
-                        {item}
-                      </li>
+                    {block.items.map((item, itemIndex) => (
+                      <li key={itemIndex}>{item}</li>
                     ))}
                   </ul>
                 );
@@ -336,19 +411,11 @@ function AdvisoryModal({
 
               return (
                 <p
-                  key={idx}
-                  style={
+                  key={index}
+                  className={
                     isHeadingLine
-                      ? {
-                          margin: "4px 0 0",
-                          fontFamily: "var(--font-display, inherit)",
-                          fontSize: "12.5px",
-                          fontWeight: 800,
-                          letterSpacing: "0.06em",
-                          textTransform: "uppercase",
-                          color: "#392C3D",
-                        }
-                      : { margin: 0 }
+                      ? "font-display text-[13px] font-bold uppercase tracking-wide text-alisto-primary"
+                      : "wrap-break-word"
                   }
                 >
                   {block.text}
@@ -358,70 +425,290 @@ function AdvisoryModal({
           </div>
         </div>
 
-        {/* Footer */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px",
-            padding: "12px 20px",
-            borderTop: "1px solid #EFE5D6",
-            backgroundColor: "#FFF8EC",
-            fontSize: "12px",
-            fontWeight: 500,
-            color: "#756353",
-          }}
+        {/* MODAL FOOTER */}
+
+        <footer
+          className="
+            flex shrink-0 flex-wrap
+            items-center justify-between
+            gap-2 border-t border-[#EDE5DE]
+            bg-[#FAF8F5]
+            px-4 py-3
+            text-[12px]
+            font-medium text-alisto-earth
+            sm:px-6
+          "
         >
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "12px",
-            }}
-          >
-            <span
+          <span className="inline-flex items-center gap-1.5">
+            {/* RED LOCATION ICON */}
+
+            <MapPin
+              size={18}
+              strokeWidth={2.4}
+              color={ADVISORY_RED}
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
+                color: ADVISORY_RED,
+                stroke: ADVISORY_RED,
               }}
-            >
-              <MapPin
-                size={13}
-                style={{ color: "#617D30", flexShrink: 0 }}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+
+            <span>Para sa: {coverageLabel}</span>
+          </span>
+
+          {formattedDate && (
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar
+                size={14}
+                className="shrink-0 text-alisto-terracotta"
                 aria-hidden="true"
               />
-              <span>Para sa: {coverageLabel}</span>
-            </span>
 
-            {formattedDate && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                }}
-              >
-                <Calendar
-                  size={13}
-                  style={{ color: "#C18C69", flexShrink: 0 }}
-                  aria-hidden="true"
-                />
-                <span>{formattedDate}</span>
-              </span>
-            )}
-          </div>
-        </div>
+              {formattedDate}
+            </span>
+          )}
+        </footer>
       </div>
     </div>
   );
 
-  if (typeof document === "undefined") return modalContent;
+  if (typeof document === "undefined") {
+    return modalContent;
+  }
+
   return createPortal(modalContent, document.body);
 }
+
+/* =========================================
+   INDIVIDUAL ADVISORY CARD
+========================================= */
+
+function AdvisoryCard({
+  bulletin,
+  barangay,
+  onOpen,
+}: {
+  bulletin: OcvasBulletinItem;
+  barangay: string | null;
+  onOpen: () => void;
+}) {
+  const badge = getBulletinBadge(bulletin.bulletinType);
+
+  const previewText = buildPlainPreview(bulletin.content);
+
+  const formattedDate = formatShortDate(bulletin.createdAt);
+
+  const coverageLabel = bulletin.isCityWide
+    ? "Buong Lungsod"
+    : barangay
+      ? `Brgy. ${barangay}`
+      : bulletin.targetBarangays.join(", ");
+
+  return (
+    <article
+      className="
+        flex h-full min-w-0 flex-col
+        rounded-[15px]
+        border border-[#D6C8B9]
+        bg-white
+        p-3.5
+        shadow-[0_4px_12px_rgba(73,61,80,0.04)]
+        transition-colors
+        hover:border-[#BCA894]
+        sm:p-5
+      "
+    >
+      {/* =====================================
+          CATEGORY AND DATE
+      ===================================== */}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* RED ADVISORY LABEL */}
+
+        <span
+          style={{
+            color: ADVISORY_RED,
+            fontWeight: 700,
+          }}
+          className="
+            inline-flex items-center
+            gap-2
+            text-[13px]
+            sm:text-[14px]
+          "
+        >
+          <Megaphone
+            size={19}
+            strokeWidth={2.4}
+            color={ADVISORY_RED}
+            style={{
+              color: ADVISORY_RED,
+              stroke: ADVISORY_RED,
+            }}
+            className="shrink-0"
+            aria-hidden="true"
+          />
+
+          {badge.label}
+        </span>
+
+        {/* PUBLICATION DATE */}
+
+        {formattedDate && (
+          <span
+            className="
+              shrink-0 text-[11px]
+              font-medium
+              text-alisto-muted
+              sm:text-[12px]
+            "
+          >
+            {formattedDate}
+          </span>
+        )}
+      </div>
+
+      {/* =====================================
+          ADVISORY TITLE
+      ===================================== */}
+
+      <h3
+        className="
+          mt-3 line-clamp-3
+          min-h-[3.9em]
+          wrap-break-word
+          font-display
+          text-[16px] font-extrabold
+          leading-[1.3]
+          tracking-tight
+          text-alisto-primary
+          sm:text-[19px]
+        "
+      >
+        {bulletin.title}
+      </h3>
+
+      {/* =====================================
+          SHORT PREVIEW
+      ===================================== */}
+
+      <p
+        className="
+          mt-2 line-clamp-2
+          min-h-[3.2em]
+          text-[13px]
+          leading-[1.6]
+          text-alisto-earth
+          sm:text-[14px]
+        "
+      >
+        {previewText}
+      </p>
+
+      {/* =====================================
+          CARD FOOTER
+      ===================================== */}
+
+      <div className="mt-auto pt-3.5">
+        <div
+          className="
+            flex flex-wrap
+            items-center justify-between
+            gap-2 border-t
+            border-[#EDE5DE]
+            pt-3
+          "
+        >
+          {/* RED LOCATION ICON */}
+
+          <span
+            className="
+              inline-flex min-w-0
+              items-center gap-1.5
+              text-[11px] font-medium
+              text-alisto-earth
+              sm:text-[12px]
+            "
+          >
+            <MapPin
+              size={18}
+              strokeWidth={2.4}
+              color={ADVISORY_RED}
+              style={{
+                color: ADVISORY_RED,
+                stroke: ADVISORY_RED,
+              }}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+
+            <span className="wrap-break-word">{coverageLabel}</span>
+          </span>
+
+          {/* =================================
+              READ FULL ADVISORY BUTTON
+
+              Solid green background
+              White bold text
+              More noticeable arrow
+          ================================= */}
+
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Basahin ang buong abiso: ${bulletin.title}`}
+            style={{
+              backgroundColor: BUTTON_GREEN,
+              color: "#FFFFFF",
+              fontWeight: 700,
+              fontSize: "13px",
+              borderColor: BUTTON_GREEN,
+            }}
+            className="
+              group inline-flex
+              min-h-[44px] shrink-0
+              cursor-pointer items-center
+              justify-center gap-2
+              whitespace-nowrap
+              rounded-[9px]
+              border
+              px-3.5 py-2
+              shadow-[0_3px_8px_rgba(74,106,34,0.18)]
+              transition-all duration-200
+              hover:brightness-110
+              active:scale-[0.98]
+              focus-visible:outline
+              focus-visible:outline-2
+              focus-visible:outline-offset-2
+              focus-visible:outline-alisto-green
+            "
+          >
+            Basahin ang buo
+            <ArrowRight
+              size={17}
+              strokeWidth={2.2}
+              color="#FFFFFF"
+              style={{
+                color: "#FFFFFF",
+                stroke: "#FFFFFF",
+              }}
+              className="
+                shrink-0 transition-transform
+                group-hover:translate-x-1
+              "
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* =========================================
+   FARMER ADVISORIES SECTION
+========================================= */
 
 export default function FarmerOcvasAdvisoriesSection({
   bulletins,
@@ -430,9 +717,122 @@ export default function FarmerOcvasAdvisoriesSection({
   const [selectedBulletin, setSelectedBulletin] =
     useState<OcvasBulletinItem | null>(null);
 
-  if (bulletins.length === 0) {
-    return null;
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const carouselRef = useRef<HTMLDivElement>(null);
+
+  /* LATEST ADVISORIES FIRST */
+
+  const sortedBulletins = [...bulletins].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
+  const totalBulletins = sortedBulletins.length;
+
+  const hasMultiple = totalBulletins > 1;
+
+  /* =========================================
+     CAROUSEL SCROLL POSITION
+  ========================================= */
+
+  useEffect(() => {
+    const carousel = carouselRef.current;
+
+    if (!carousel) {
+      setActiveIndex(0);
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+
+    function updateScrollState() {
+      if (!carousel) return;
+
+      const maximumScroll = carousel.scrollWidth - carousel.clientWidth;
+
+      setCanScrollLeft(carousel.scrollLeft > 3);
+
+      setCanScrollRight(carousel.scrollLeft < maximumScroll - 3);
+
+      const cards = Array.from(carousel.children) as HTMLElement[];
+
+      if (!cards.length) return;
+
+      const firstOffset = cards[0].offsetLeft;
+
+      let closestIndex = 0;
+      let closestDistance = Infinity;
+
+      cards.forEach((card, index) => {
+        const cardPosition = card.offsetLeft - firstOffset;
+
+        const distance = Math.abs(cardPosition - carousel.scrollLeft);
+
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closestIndex = index;
+        }
+      });
+
+      setActiveIndex(closestIndex);
+    }
+
+    updateScrollState();
+
+    carousel.addEventListener("scroll", updateScrollState, { passive: true });
+
+    const resizeObserver = new ResizeObserver(updateScrollState);
+
+    resizeObserver.observe(carousel);
+
+    return () => {
+      carousel.removeEventListener("scroll", updateScrollState);
+
+      resizeObserver.disconnect();
+    };
+  }, [totalBulletins]);
+
+  /* =========================================
+     MANUAL CAROUSEL NAVIGATION
+  ========================================= */
+
+  function scrollCarousel(direction: -1 | 1) {
+    const carousel = carouselRef.current;
+
+    if (!carousel) return;
+
+    const cards = Array.from(carousel.children) as HTMLElement[];
+
+    if (!cards.length) return;
+
+    const firstOffset = cards[0].offsetLeft;
+
+    const maximumScroll = carousel.scrollWidth - carousel.clientWidth;
+
+    const targetIndex = Math.max(
+      0,
+      Math.min(activeIndex + direction, cards.length - 1),
+    );
+
+    const targetPosition = cards[targetIndex].offsetLeft - firstOffset;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    carousel.scrollTo({
+      left: Math.min(maximumScroll, Math.max(0, targetPosition)),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
   }
+
+  /* =========================================
+     MAIN INTERFACE
+  ========================================= */
 
   return (
     <section
@@ -440,132 +840,340 @@ export default function FarmerOcvasAdvisoriesSection({
       aria-labelledby="farmer-advisories-title"
       className="
         scroll-mt-24 bg-[#FFFAF0]
-        px-4 pb-24 pt-3
-        sm:px-8 sm:pb-12 sm:pt-6
-        lg:pb-10
+        px-4 pb-8 pt-3
+        sm:px-8 sm:pb-10 sm:pt-6
       "
     >
       <div className="mx-auto max-w-280">
-        {/* Section header */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:mb-7 sm:items-end">
-          <div className="min-w-0">
-            <div className="mb-1.5 flex items-center gap-2 sm:mb-2 sm:gap-2.5">
-              <span
-                aria-hidden="true"
-                className="h-0.5 w-5 shrink-0 bg-[#C18C69] sm:w-6"
-              />
-              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#756353] sm:text-xs">
-                Mula sa OCVAS Batangas
-              </span>
-            </div>
+        {/* ===================================
+            SECTION HEADER
+        =================================== */}
 
-            <h2
-              id="farmer-advisories-title"
+        <header className="mb-4 sm:mb-5">
+          <div
+            className="
+              mb-1.5 flex items-center
+              gap-2 sm:gap-2.5
+            "
+          >
+            <span
+              aria-hidden="true"
               className="
-                font-display
-                text-[clamp(22px,6vw,34px)]
-                font-extrabold
-                leading-[1.15]
-                tracking-tight
-                text-[#392C3D]
+                h-0.5 w-5 shrink-0
+                bg-alisto-terracotta
+                sm:w-6
+              "
+            />
+
+            <span
+              className="
+                text-[10px] font-semibold
+                uppercase tracking-[0.12em]
+                text-alisto-earth
+                sm:text-[11px]
               "
             >
-              Mga Abiso para sa Sakahan
-            </h2>
+              Mula sa OCVAS Batangas
+            </span>
           </div>
 
-          <span className="inline-flex shrink-0 items-center rounded-full border border-[#E7DCC8] bg-[#FFFDF9] px-3 py-1 text-[11px] font-bold text-[#493D50] sm:px-3.5 sm:text-xs">
-            {bulletins.length}{" "}
-            {bulletins.length === 1 ? "Bagong Abiso" : "Aktibong Abiso"}
-          </span>
-        </div>
+          <h2
+            id="farmer-advisories-title"
+            className="
+              font-display
+              text-[clamp(22px,6vw,34px)]
+              font-extrabold
+              leading-[1.15]
+              tracking-tight
+              text-alisto-primary
+            "
+          >
+            Mga Abiso para sa Sakahan
+          </h2>
 
-        {/* Compact Preview Cards Grid */}
-        <div
-          className={`grid grid-cols-1 gap-3.5 sm:gap-5 ${
-            bulletins.length > 1 ? "lg:grid-cols-2" : ""
-          }`}
-        >
-          {bulletins.map((bulletin) => {
-            const badge = getBulletinBadge(bulletin.bulletinType);
-            const previewText = buildPlainPreview(bulletin.content);
-            const formattedDate = formatShortDate(bulletin.createdAt);
-            const coverageLabel = bulletin.isCityWide
-              ? "Buong Lungsod"
-              : barangay
-                ? `Brgy. ${barangay}`
-                : bulletin.targetBarangays.join(", ");
+          {/* ADVISORY COUNT */}
 
-            return (
-              <article
-                key={bulletin.id}
-                onClick={() => setSelectedBulletin(bulletin)}
-                className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E7DCC8] bg-[#FFFDF9] p-4 shadow-[0_6px_20px_rgba(73,61,80,0.06)] transition-all hover:border-[#D4C3A8] hover:shadow-[0_10px_24px_rgba(73,61,80,0.09)] sm:p-6"
+          {totalBulletins > 0 && (
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <span
+                className="
+                  inline-flex items-center
+                  gap-1.5
+                  text-[12px] font-semibold
+                  text-alisto-green
+                  sm:text-[13px]
+                "
               >
-                <div className="min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      style={{
-                        backgroundColor: badge.bg,
-                        color: badge.color,
-                        borderColor: badge.border,
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
-                    >
-                      <Megaphone size={11} strokeWidth={2.3} aria-hidden="true" />
-                      {badge.label}
-                    </span>
+                <span
+                  aria-hidden="true"
+                  className="
+                    h-[7px] w-[7px]
+                    rounded-full
+                    bg-alisto-leaf
+                  "
+                />
+                {totalBulletins}{" "}
+                {totalBulletins === 1 ? "Aktibong Abiso" : "Aktibong mga Abiso"}
+              </span>
 
-                    {formattedDate && (
-                      <span className="shrink-0 text-[11px] font-medium text-[#756353] sm:text-xs">
-                        {formattedDate}
-                      </span>
-                    )}
-                  </div>
+              {hasMultiple && (canScrollLeft || canScrollRight) && (
+                <span
+                  className="
+                      text-[11px]
+                      font-medium tabular-nums
+                      text-alisto-muted
+                    "
+                >
+                  {activeIndex + 1} sa {totalBulletins}
+                </span>
+              )}
+            </div>
+          )}
+        </header>
 
-                  <h3 className="mt-2.5 font-display text-base font-extrabold leading-snug text-[#392C3D] sm:mt-3 sm:text-xl">
-                    {bulletin.title}
-                  </h3>
+        {/* ===================================
+            EMPTY STATE
+        =================================== */}
 
-                  <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[#493D50] sm:min-h-[42px] sm:text-sm">
-                    {previewText}
-                  </p>
-                </div>
+        {totalBulletins === 0 && (
+          <div
+            className="
+              flex items-center gap-3
+              rounded-[15px]
+              border border-dashed
+              border-[#D6C8B9]
+              bg-white p-4
+              sm:p-5
+            "
+          >
+            <Megaphone
+              size={32}
+              strokeWidth={1.5}
+              className="
+                shrink-0
+                text-alisto-terracotta
+              "
+              aria-hidden="true"
+            />
 
-                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#EFE5D6] pt-3 sm:mt-4 sm:pt-3.5">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs font-medium text-[#756353]">
-                    <MapPin
-                      size={13}
-                      className="shrink-0 text-[#617D30]"
-                      aria-hidden="true"
+            <div className="min-w-0">
+              <p
+                className="
+                  text-[14px] font-bold
+                  text-alisto-primary
+                "
+              >
+                Wala pang abiso
+              </p>
+
+              <p
+                className="
+                  mt-1 text-[12px]
+                  leading-relaxed
+                  text-alisto-earth
+                "
+              >
+                Dito makikita ang mga bagong paalala mula sa OCVAS.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================
+            SINGLE ADVISORY
+        =================================== */}
+
+        {totalBulletins === 1 && (
+          <AdvisoryCard
+            bulletin={sortedBulletins[0]}
+            barangay={barangay}
+            onOpen={() => setSelectedBulletin(sortedBulletins[0])}
+          />
+        )}
+
+        {/* ===================================
+            MULTIPLE ADVISORIES
+        =================================== */}
+
+        {hasMultiple && (
+          <>
+            <div
+              ref={carouselRef}
+              role="region"
+              aria-label="Mga aktibong abiso"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) {
+                  return;
+                }
+
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  scrollCarousel(1);
+                }
+
+                if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  scrollCarousel(-1);
+                }
+              }}
+              className="
+                relative flex items-stretch
+                gap-3 overflow-x-auto
+                overscroll-x-contain
+                snap-x snap-mandatory
+                pb-1
+                [scrollbar-width:none]
+                [&::-webkit-scrollbar]:hidden
+                sm:gap-4
+              "
+            >
+              {sortedBulletins.map((bulletin) => (
+                <div
+                  key={bulletin.id}
+                  className="
+                    flex min-w-0 shrink-0
+                    basis-[88%]
+                    snap-start
+                    sm:basis-[calc((100%-1rem)/2)]
+                  "
+                >
+                  <div className="w-full">
+                    <AdvisoryCard
+                      bulletin={bulletin}
+                      barangay={barangay}
+                      onOpen={() => setSelectedBulletin(bulletin)}
                     />
-                    <span className="truncate">{coverageLabel}</span>
-                  </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* =================================
+                CAROUSEL CONTROLS
+            ================================= */}
+
+            {(canScrollLeft || canScrollRight) && (
+              <div className="mt-3">
+                <div
+                  className="
+                    flex items-center
+                    justify-center gap-3
+                  "
+                >
+                  {/* PREVIOUS ARROW */}
 
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedBulletin(bulletin);
-                    }}
-                    style={{
-                      backgroundColor: "#617D30",
-                      color: "#FFFAF0",
-                      border: "none",
-                      boxShadow: "none",
-                    }}
-                    className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition-opacity hover:opacity-90 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                    onClick={() => scrollCarousel(-1)}
+                    disabled={!canScrollLeft}
+                    aria-label="Naunang abiso"
+                    className="
+                      flex h-9 w-9
+                      cursor-pointer
+                      items-center justify-center
+                      rounded-full
+                      border border-[#C9B9A3]
+                      bg-white
+                      text-alisto-primary
+                      transition-colors
+                      hover:bg-[#F5F0EB]
+                      disabled:cursor-not-allowed
+                      disabled:opacity-35
+                    "
                   >
-                    Basahin ang buo
+                    <ChevronLeft size={19} strokeWidth={2} aria-hidden="true" />
+                  </button>
+
+                  {/* POSITION INDICATORS */}
+
+                  {totalBulletins <= 5 ? (
+                    <div
+                      aria-hidden="true"
+                      className="
+                        flex items-center
+                        justify-center gap-1.5
+                      "
+                    >
+                      {sortedBulletins.map((bulletin, index) => (
+                        <span
+                          key={bulletin.id}
+                          className={`
+                              h-[7px] rounded-full
+                              transition-all duration-200
+                              ${
+                                index === activeIndex
+                                  ? "w-6 bg-alisto-primary"
+                                  : "w-[7px] bg-[#D8CCC0]"
+                              }
+                            `}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <span
+                      className="
+                        min-w-[48px]
+                        text-center
+                        text-[12px]
+                        font-semibold
+                        tabular-nums
+                        text-alisto-earth
+                      "
+                    >
+                      {activeIndex + 1}/{totalBulletins}
+                    </span>
+                  )}
+
+                  {/* NEXT ARROW */}
+
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(1)}
+                    disabled={!canScrollRight}
+                    aria-label="Susunod na abiso"
+                    className="
+                      flex h-9 w-9
+                      cursor-pointer
+                      items-center justify-center
+                      rounded-full
+                      border border-[#C9B9A3]
+                      bg-white
+                      text-alisto-primary
+                      transition-colors
+                      hover:bg-[#F5F0EB]
+                      disabled:cursor-not-allowed
+                      disabled:opacity-35
+                    "
+                  >
+                    <ChevronRight
+                      size={19}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
+
+                <p
+                  className="
+                    mt-1.5 text-center
+                    text-[11px]
+                    text-alisto-muted
+                    sm:hidden
+                  "
+                >
+                  I-swipe para makita ang iba pang abiso.
+                </p>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {/* Popup Modal */}
+      {/* =====================================
+          FULL ADVISORY POPUP
+      ===================================== */}
+
       {selectedBulletin && (
         <AdvisoryModal
           bulletin={selectedBulletin}
