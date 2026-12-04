@@ -201,3 +201,87 @@ export async function getCurrentStaffProfile(): Promise<CurrentOfficerProfile | 
 
   return data as CurrentOfficerProfile;
 }
+
+export async function updateFarmerProfile(input: {
+  fullName: string;
+  mobileNumber: string;
+  barangay: string;
+  latitude: number | null;
+  longitude: number | null;
+  crops: string[];
+}): Promise<{ error: string | null }> {
+  const fullName = input.fullName.trim().replace(/\s+/g, " ");
+  if (fullName.length < 2) {
+    return { error: "Ilagay ang iyong buong pangalan." };
+  }
+
+  const mobile = normalizeMobile(input.mobileNumber);
+  if (!/^09\d{9}$/.test(mobile)) {
+    return {
+      error:
+        "Hindi tamang numero ng cellphone. Gamitin ang format na 09XX XXX XXXX.",
+    };
+  }
+
+  const barangay = input.barangay.trim();
+  if (!barangay) {
+    return { error: "Ilagay o piliin ang barangay ng iyong sakahan." };
+  }
+
+  if (
+    input.latitude == null ||
+    input.longitude == null ||
+    !Number.isFinite(input.latitude) ||
+    !Number.isFinite(input.longitude) ||
+    Math.abs(input.latitude) > 90 ||
+    Math.abs(input.longitude) > 180
+  ) {
+    return {
+      error:
+        "Kailangan ng wastong lokasyon (latitude at longitude) ng iyong sakahan.",
+    };
+  }
+
+  const cleanedCrops = Array.from(
+    new Set(
+      (input.crops ?? [])
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0),
+    ),
+  );
+
+  if (cleanedCrops.length === 0) {
+    return {
+      error: "Maglagay ng kahit isang pananim na iyong itinatanim.",
+    };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Hindi ka naka-log in." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      full_name: fullName,
+      mobile_number: mobile,
+      barangay,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      crops: cleanedCrops,
+    })
+    .eq("id", user.id);
+
+  if (error) {
+    if (error.code === "23505") {
+      return { error: "Gamit na ng ibang account ang numerong ito." };
+    }
+    return { error: "Hindi na-save ang iyong profile. Subukan muli." };
+  }
+
+  return { error: null };
+}

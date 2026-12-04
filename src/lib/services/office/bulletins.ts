@@ -28,6 +28,9 @@ export interface OcvasBulletin {
   updated_at: string;
   lifecycle: BulletinLifecycleState;
   recipient_count: number;
+  summary_taglish?: string | null;
+  summary_has_outbreak?: boolean | null;
+  summarized_at?: string | null;
 }
 
 export interface BulletinDraftPayload {
@@ -138,6 +141,12 @@ export async function fetchOcvasBulletins(): Promise<OcvasBulletin[]> {
           (row.expires_at as string | null) ?? null
         ),
         recipient_count: recipientCount,
+        summary_taglish: (row.summary_taglish as string | null) ?? null,
+        summary_has_outbreak:
+          typeof row.summary_has_outbreak === "boolean"
+            ? row.summary_has_outbreak
+            : null,
+        summarized_at: (row.summarized_at as string | null) ?? null,
       } satisfies OcvasBulletin;
     })
   );
@@ -270,10 +279,13 @@ export async function publishOcvasBulletin(
     throw new Error(`Failed to publish bulletin: ${error.message}`);
   }
 
+  const bulletinId = data.id as string;
+  await summarizeOcvasBulletin(bulletinId);
+
   const recipientCount = await resolveRecipientCount(input.targetBarangays);
 
   return {
-    id: data.id as string,
+    id: bulletinId,
     reference_code: data.reference_code as string,
     bulletin_type: data.bulletin_type as BulletinType,
     title: data.title as string,
@@ -291,8 +303,15 @@ export async function publishOcvasBulletin(
       (data.expires_at as string | null) ?? null
     ),
     recipient_count: recipientCount,
+    summary_taglish: (data.summary_taglish as string | null) ?? null,
+    summary_has_outbreak:
+      typeof data.summary_has_outbreak === "boolean"
+        ? data.summary_has_outbreak
+        : null,
+    summarized_at: (data.summarized_at as string | null) ?? null,
   };
 }
+
 export async function updateOcvasBulletinWithLock(
   input: UpdateBulletinInput
 ): Promise<void> {
@@ -324,6 +343,8 @@ export async function updateOcvasBulletinWithLock(
       "CONCURRENT_EDIT_CONFLICT: This bulletin was modified by another OCVAS officer. Please reload the latest version before saving."
     );
   }
+
+  await summarizeOcvasBulletin(input.id);
 }
 
 export async function archiveOcvasBulletin(
@@ -499,4 +520,26 @@ export async function generateTopicArticleDraft(params: {
     clusterKey: null,
     suggestedExpiryDays: null,
   };
+}
+
+// for maya's speech bubble
+export async function summarizeOcvasBulletin(bulletinId: string): Promise<void> {
+  if (!bulletinId) return;
+
+  try {
+    const { data, error } = await supabase.functions.invoke("summarize-bulletin", {
+      body: { bulletinId },
+    });
+
+    if (error) {
+      console.error("Failed to summarize OCVAS bulletin:", error);
+      return;
+    }
+
+    if (data && typeof data === "object" && "error" in data && data.error) {
+      console.error("summarize-bulletin returned error:", data.error);
+    }
+  } catch (err) {
+    console.error("Unexpected error invoking summarize-bulletin:", err);
+  }
 }

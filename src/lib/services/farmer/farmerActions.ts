@@ -1,28 +1,6 @@
-import { supabase } from "../supabase";
-import { compressImage } from "../utils/imageCompression";
-
-export type ReportCategory = "pest" | "weather" | "water" | "other";
-
-export type AssistanceType =
-  | "help"
-  | "inspection"
-  | "information"
-  | "unsure";
-
-export type SubmitReportInput = {
-  crops: string[];
-  problem_type: ReportCategory;
-  assistance_type: AssistanceType;
-  description: string;
-  barangay: string;
-  photos?: File[];
-};
-
-export type SubmitReportResult = {
-  id: string;
-  reference_no: string;
-  duplicate: boolean;
-};
+import { supabase } from "../../supabase";
+import { compressImage } from "../../utils/imageCompression";
+import type { SubmitReportInput, SubmitReportResult } from "./types";
 
 type ReportMediaPayloadItem = {
   path: string;
@@ -82,7 +60,7 @@ function mapSubmitReportError(rawMessage?: string): string {
 }
 
 export async function submitIncidentReport(
-  input: SubmitReportInput
+  input: SubmitReportInput,
 ): Promise<{ data: SubmitReportResult | null; error: string | null }> {
   try {
     const {
@@ -150,7 +128,7 @@ export async function submitIncidentReport(
       }
     }
 
-    const clientRequestId = crypto.randomUUID();
+    const clientRequestId = input.clientRequestId ?? crypto.randomUUID();
 
     // compress and upload all photos in parallel
     const uploadResults = await Promise.all(
@@ -190,7 +168,7 @@ export async function submitIncidentReport(
             size_bytes: photoToUpload.size,
           } satisfies ReportMediaPayloadItem,
         };
-      })
+      }),
     );
 
     const failedUpload = uploadResults.find((r) => !r.ok);
