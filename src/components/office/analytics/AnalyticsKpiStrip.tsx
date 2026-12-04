@@ -10,11 +10,13 @@ export interface AnalyticsKpiStripProps {
 function getDeltaColor(tone: AnalyticsKpiMetric["deltaTone"]): string {
   switch (tone) {
     case "positive":
-      return "text-alisto-success";
+      return "text-[color:var(--office-success)]";
+
     case "negative":
-      return "text-alisto-danger";
+      return "text-[color:var(--office-danger)]";
+
     default:
-      return "text-alisto-muted";
+      return "text-[color:var(--office-text-secondary)]";
   }
 }
 
@@ -43,26 +45,35 @@ export default function AnalyticsKpiStrip({ kpis }: AnalyticsKpiStripProps) {
       {items.map(({ label, metric }) => (
         <div
           key={label}
-          className="rounded-2xl border border-alisto-surface-border bg-white px-5 py-4 shadow-2xs"
+          className="min-w-0 rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] px-5 py-4"
         >
-          <p className="text-[11px] font-bold uppercase tracking-wider text-alisto-muted">
+          {/* METRIC LABEL */}
+
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--office-text-secondary)]">
             {label}
           </p>
 
+          {/* METRIC VALUE & COMPARISON */}
+
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="font-display text-3xl font-bold tracking-tight text-alisto-primary tabular-nums">
+            <span className="font-display text-3xl font-extrabold tracking-tight tabular-nums text-[color:var(--office-text)]">
               {metric.displayValue}
             </span>
+
             <span
-              className={`text-xs font-semibold ${getDeltaColor(
-                metric.deltaTone
+              className={`text-right text-[11px] font-semibold leading-snug ${getDeltaColor(
+                metric.deltaTone,
               )}`}
             >
               {metric.deltaLabel}
             </span>
           </div>
 
-          <p className="mt-1.5 text-xs text-alisto-muted">{metric.subtitle}</p>
+          {/* METRIC DESCRIPTION */}
+
+          <p className="mt-1.5 text-xs leading-relaxed text-[color:var(--office-text-secondary)]">
+            {metric.subtitle}
+          </p>
         </div>
       ))}
     </div>

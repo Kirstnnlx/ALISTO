@@ -1,10 +1,8 @@
 import { useState, useMemo } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, LayoutDashboard, ChevronRight } from "lucide-react";
 import type { OfficeReportItem } from "../../../lib/services/office";
 import type { ExpertWithCaseload } from "../dashboard/FieldExpertsList";
-import ReportsFilterBar, {
-  type ReportStatusTab,
-} from "./ReportsFilterBar";
+import ReportsFilterBar, { type ReportStatusTab } from "./ReportsFilterBar";
 import ReportsTable from "./ReportsTable";
 import ReportInspectDrawer from "./ReportInspectDrawer";
 
@@ -31,7 +29,7 @@ export default function ReportsQueueView({
   const [barangayFilter, setBarangayFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [inspectedReportId, setInspectedReportId] = useState<string | null>(
-    initialReportId ?? null
+    initialReportId ?? null,
   );
   const [refreshing, setRefreshing] = useState(false);
 
@@ -99,10 +97,7 @@ export default function ReportsQueueView({
       if (statusTab === "rejected" && !["rejected", "declined"].includes(s)) {
         return false;
       }
-      if (
-        statusTab === "resolved" &&
-        !["resolved", "dispatched"].includes(s)
-      ) {
+      if (statusTab === "resolved" && !["resolved", "dispatched"].includes(s)) {
         return false;
       }
 
@@ -138,38 +133,67 @@ export default function ReportsQueueView({
 
   const inspectedReport = useMemo(
     () => reports.find((r) => r.id === inspectedReportId) ?? null,
-    [reports, inspectedReportId]
+    [reports, inspectedReportId],
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-alisto-primary">
+    <div className="space-y-4">
+      {/* PAGE HEADER */}
+      <div className="space-y-2 border-b border-[var(--office-border)] pb-3">
+        {/* BREADCRUMB */}
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--office-text-secondary)]">
+          <LayoutDashboard size={14} strokeWidth={1.8} aria-hidden="true" />
+
+          <span>Workspace</span>
+
+          <ChevronRight size={12} aria-hidden="true" />
+
+          <span className="font-semibold text-[color:var(--office-primary)]">
             Reports &amp; Resources
-          </h1>
-          <p className="mt-0.5 text-sm text-alisto-muted">
-            Review farmer reports, validate field findings, and endorse OCVAS
-            agricultural resources
-          </p>
+          </span>
         </div>
 
-        <button
-          type="button"
-          disabled={refreshing}
-          onClick={async () => {
-            setRefreshing(true);
-            try {
-              await onRefresh();
-            } finally {
-              setRefreshing(false);
-            }
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2.5 text-xs font-semibold text-alisto-primary hover:border-alisto-primary disabled:opacity-50"
-        >
-          <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
-          <span>Refresh</span>
-        </button>
+        {/* PAGE TITLE AND REFRESH */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-[color:var(--office-text)]">
+              Reports &amp; Resources
+            </h1>
+
+            <p className="mt-0.5 text-[12px] leading-normal text-[color:var(--office-text-secondary)]">
+              Review farmer reports, validate field findings, and endorse OCVAS
+              agricultural resources
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={async () => {
+              setRefreshing(true);
+              try {
+                await onRefresh();
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+            className="group inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--office-border)] bg-[var(--office-surface)] px-3 py-1.5 text-[12px] font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              className={`text-[color:var(--office-primary)] ${
+                refreshing
+                  ? "animate-spin motion-reduce:animate-none"
+                  : "transition-transform duration-300 motion-safe:group-hover:rotate-45"
+              }`}
+            />
+
+            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
+        </div>
       </div>
 
       <ReportsFilterBar
