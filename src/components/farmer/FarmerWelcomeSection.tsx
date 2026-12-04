@@ -1,6 +1,21 @@
 import { useEffect, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import type { OcvasBulletinItem } from "../../lib/services/farmer";
+import type { TrackerReportStatus } from "./FarmerReportTracker";
+
+export type MayaPose =
+  | "joyful"
+  | "thoughtful"
+  | "alert"
+  | "cheerful"
+  | "harvest";
+
+export type LatestReportSummary = {
+  title: string;
+  status: TrackerReportStatus | string;
+  referenceNo?: string;
+  revisitDate?: string | null;
+};
 
 type FarmerWelcomeSectionProps = {
   name: string | null;
@@ -8,35 +23,239 @@ type FarmerWelcomeSectionProps = {
   bulletins?: OcvasBulletinItem[];
   totalReports?: number;
   hasActiveReport?: boolean;
+  latestReport?: LatestReportSummary | null;
 };
 
 type MayaBubbleState = {
   eyebrow: string;
   message: string;
+  pose: MayaPose;
   showAdvisoryJump: boolean;
 };
+
+type BulletinWithAiFields = OcvasBulletinItem & {
+  summaryTaglish?: string | null;
+  summaryHasOutbreak?: boolean | null;
+  clusterKey?: string | null;
+  summary_taglish?: string | null;
+  summary_has_outbreak?: boolean | null;
+  cluster_key?: string | null;
+};
+
+const POSE_IMAGES: Record<MayaPose, string> = {
+  joyful: "/images/mascot/maya-welcome.webp",
+  thoughtful: "/images/mascot/maya-thoughtful.webp",
+  alert: "/images/mascot/maya-alert.webp",
+  cheerful: "/images/mascot/maya-cheerful.webp",
+  harvest: "/images/mascot/maya-harvest.webp",
+};
+
+const TOPIC_MATCHERS: Array<{ label: string; terms: string[] }> = [
+  { label: "fall armyworm", terms: ["fall armyworm", "armyworm", "harabas"] },
+  { label: "rice blast", terms: ["rice blast", "blast"] },
+  { label: "african swine fever", terms: ["african swine fever", "asf"] },
+  { label: "pest infestation", terms: ["pest", "peste", "insekto", "daga"] },
+  {
+    label: "plant disease",
+    terms: ["disease", "sakit ng halaman", "blight", "rot"],
+  },
+];
+
+function getSummaryTaglish(b: BulletinWithAiFields): string {
+  return (b.summaryTaglish ?? b.summary_taglish ?? "").trim();
+}
+
+function getSummaryHasOutbreak(b: BulletinWithAiFields): boolean | undefined {
+  if (typeof b.summaryHasOutbreak === "boolean") {
+    return b.summaryHasOutbreak;
+  }
+  if (typeof b.summary_has_outbreak === "boolean") {
+    return b.summary_has_outbreak;
+  }
+  return undefined;
+}
+
+function getClusterKey(b: BulletinWithAiFields): string | null {
+  return b.clusterKey ?? b.cluster_key ?? null;
+}
+
+function isBulletinOutbreak(b: BulletinWithAiFields): boolean {
+  const outbreakFlag = getSummaryHasOutbreak(b);
+  if (typeof outbreakFlag === "boolean") {
+    return outbreakFlag;
+  }
+
+  const haystack = `${b.title ?? ""} ${b.content ?? ""}`.toLowerCase();
+  const clusterKey = getClusterKey(b);
+  const hasCluster =
+    typeof clusterKey === "string" && clusterKey.trim().length > 0;
+
+  return hasCluster || haystack.includes("outbreak");
+}
+
+function extractOutbreakTopic(b: BulletinWithAiFields): string {
+  const haystack = `${b.title ?? ""} ${b.content ?? ""}`.toLowerCase();
+
+  for (const matcher of TOPIC_MATCHERS) {
+    if (matcher.terms.some((term) => haystack.includes(term))) {
+      return matcher.label;
+    }
+  }
+
+  const cleanTitle = b.title?.trim();
+  if (cleanTitle) return cleanTitle;
+
+  return "posibleng outbreak";
+}
+
+function normalizeMayaReportStatus(rawStatus?: string | null):
+  | "submitted"
+  | "reviewing"
+  | "needs_info"
+  | "resolved"
+  | "rejected" {
+  const s = (rawStatus ?? "submitted").toLowerCase();
+  if (s === "rejected") return "rejected";
+  if (s === "needs_info") return "needs_info";
+  if (s === "verified" || s === "resolved") return "resolved";
+  if (s === "under_review" || s === "reviewing") return "reviewing";
+  return "submitted";
+}
+
+function formatVisitDate(date?: string | null): string {
+  if (!date) return "";
+  const parsed = new Date(date.includes("T") ? date : `${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("fil-PH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(parsed);
+}
+
+function buildLatestReportBubble(
+  firstName: string,
+  latestReport: LatestReportSummary,
+): MayaBubbleState {
+  const status = normalizeMayaReportStatus(latestReport.status);
+  const refLabel = latestReport.referenceNo?.trim()
+    ? ` (${latestReport.referenceNo.trim()})`
+    : "";
+  const visitDateText =
+    status !== "rejected" ? formatVisitDate(latestReport.revisitDate) : "";
+
+  if (visitDateText) {
+    return {
+      eyebrow: "Pagbisita sa Bukid",
+      message: `${firstName}, may nakatakdang pagbisita sa bukid sa ${visitDateText} para sa ulat mo${refLabel}.`,
+      pose: "cheerful",
+      showAdvisoryJump: false,
+    };
+  }
+
+  switch (status) {
+    case "needs_info":
+      return {
+        eyebrow: "Dagdag na Detalye",
+        message: `${firstName}, may hinihinging dagdag na detalye o larawan para sa ulat mo${refLabel}.`,
+        pose: "thoughtful",
+        showAdvisoryJump: false,
+      };
+    case "rejected":
+      return {
+        eyebrow: "Update sa Ulat",
+        message: `${firstName}, hindi tinanggap ang ulat mo${refLabel}. Puwede kang magsumite ng bagong ulat kung may napansin pa sa bukid.`,
+        pose: "cheerful",
+        showAdvisoryJump: false,
+      };
+    case "reviewing":
+      return {
+        eyebrow: "Sinusuri na",
+        message: `${firstName}, sinusuri na ng OCVAS ang ulat mo${refLabel}.`,
+        pose: "cheerful",
+        showAdvisoryJump: false,
+      };
+    case "resolved":
+      return {
+        eyebrow: "May Resulta na",
+        message: `${firstName}, tapos na ang pagsusuri sa ulat mo${refLabel}. Salamat sa pagpapaalam sa amin!!`,
+        pose: "harvest",
+        showAdvisoryJump: false,
+      };
+    case "submitted":
+    default:
+      return {
+        eyebrow: "Ulat Mo",
+        message: `${firstName}, natanggap na namin ang ulat mo${refLabel} at nakapila na para masuri.`,
+        pose: "cheerful",
+        showAdvisoryJump: false,
+      };
+  }
+}
 
 function buildMayaBubble(params: {
   firstName: string;
   barangay: string | null;
-  bulletins: OcvasBulletinItem[];
+  bulletins: BulletinWithAiFields[];
   totalReports: number;
   hasActiveReport: boolean;
+  latestReport?: LatestReportSummary | null;
 }): MayaBubbleState {
-  const { firstName, barangay, bulletins, totalReports, hasActiveReport } =
-    params;
+  const {
+    firstName,
+    barangay,
+    bulletins,
+    totalReports,
+    hasActiveReport,
+    latestReport,
+  } = params;
 
-  // 1. Active OCVAS advisories
+  const brgyLabel = barangay?.trim() ? `Brgy. ${barangay.trim()}` : "inyong lugar";
+
+  // 1. Outbreak bulletin priority
+  const outbreakBulletin = bulletins.find((b) => isBulletinOutbreak(b));
+  if (outbreakBulletin) {
+    const cachedSummary = getSummaryTaglish(outbreakBulletin);
+    const targetBrgy =
+      barangay?.trim() && !outbreakBulletin.isCityWide
+        ? `Brgy. ${barangay.trim()}`
+        : brgyLabel;
+    const topic = extractOutbreakTopic(outbreakBulletin);
+
+    return {
+      eyebrow: "Babala sa Outbreak",
+      message:
+        cachedSummary ||
+        `${firstName}, may ulat ng ${topic} para sa ${targetBrgy}. Silipin ang abiso sa ibaba para sa gabay.`,
+      pose: "alert",
+      showAdvisoryJump: true,
+    };
+  }
+
+  // 2. Active OCVAS bulletins
   if (bulletins.length > 0) {
+    const primary = bulletins[0];
+    const cachedSummary = getSummaryTaglish(primary);
     const hasBarangaySpecific =
       Boolean(barangay) && bulletins.some((b) => !b.isCityWide);
+
+    if (cachedSummary && bulletins.length === 1) {
+      return {
+        eyebrow: "Paalala ng OCVAS",
+        message: cachedSummary,
+        pose: "cheerful",
+        showAdvisoryJump: true,
+      };
+    }
 
     if (bulletins.length === 1) {
       return {
         eyebrow: "Paalala ng OCVAS",
         message: hasBarangaySpecific
-          ? `${firstName}, may bagong paalala para sa mga magsasaka ng Brgy. ${barangay}. Silipin natin!`
+          ? `${firstName}, may bagong paalala para sa mga magsasaka ng ${brgyLabel}. Silipin natin!`
           : `${firstName}, may bagong paalala ang OCVAS para sa buong lungsod. Silipin natin!`,
+        pose: "cheerful",
         showAdvisoryJump: true,
       };
     }
@@ -44,38 +263,46 @@ function buildMayaBubble(params: {
     return {
       eyebrow: "Mga Paalala ng OCVAS",
       message: hasBarangaySpecific
-        ? `${firstName}, may ${bulletins.length} bagong paalala para sa mga magsasaka ng Brgy. ${barangay}. Silipin natin!`
+        ? `${firstName}, may ${bulletins.length} bagong paalala para sa mga magsasaka ng ${brgyLabel}. Silipin natin!`
         : `${firstName}, may ${bulletins.length} bagong paalala ang OCVAS. Silipin natin!`,
+      pose: "cheerful",
       showAdvisoryJump: true,
     };
   }
 
-  // 2. New farmer (no reports yet)
+  // 3. Farmer-friendly latest report status
+  if (latestReport) {
+    return buildLatestReportBubble(firstName, latestReport);
+  }
+
+  // 4. New farmer with no reports yet
   if (totalReports === 0) {
     return {
       eyebrow: "Maligayang Pagdating",
       message: barangay
-        ? `Maligayang pagdating, ${firstName}! Nandito lang ako kung may problema sa inyong mga pananim sa Brgy. ${barangay}.`
-        : `Maligayang pagdating, ${firstName}! Nandito lang ako kung may problema sa inyong mga pananim.`,
+        ? `Maligayang pagdating, ${firstName}! Nandito lang ako kung may napansin ka sa pananim o hayop sa Brgy. ${barangay}.`
+        : `Maligayang pagdating, ${firstName}! Nandito lang ako kung may napansin ka sa iyong pananim o hayop.`,
+      pose: "joyful",
       showAdvisoryJump: false,
     };
   }
 
-  // 3. Report under review
   if (hasActiveReport) {
     return {
-      eyebrow: "Ulat Mo",
-      message: `Natanggap na ng OCVAS ang ulat mo, ${firstName}. Kasalukuyan na itong sinusuri.`,
+      eyebrow: "Sinusuri na",
+      message: `${firstName}, sinusuri na ng taga-OCVAS ang iyong ulat.`,
+      pose: "cheerful",
       showAdvisoryJump: false,
     };
   }
 
-  // 4. Returning farmer on a calm day
+  // 5. Calm day
   return {
     eyebrow: "Kumusta, Magsasaka!",
     message: barangay
       ? `Magandang araw, ${firstName}! Patuloy na alagaan ang inyong mga pananim sa Brgy. ${barangay}.`
       : `Magandang araw, ${firstName}! Kumusta ang inyong mga pananim?`,
+    pose: "joyful",
     showAdvisoryJump: false,
   };
 }
@@ -86,6 +313,7 @@ export default function FarmerWelcomeSection({
   bulletins = [],
   totalReports = 0,
   hasActiveReport = false,
+  latestReport = null,
 }: FarmerWelcomeSectionProps) {
   const [isSmallScreen, setIsSmallScreen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 640 : false,
@@ -108,6 +336,7 @@ export default function FarmerWelcomeSection({
     bulletins,
     totalReports,
     hasActiveReport,
+    latestReport,
   });
 
   function scrollToAdvisories() {
@@ -170,7 +399,11 @@ export default function FarmerWelcomeSection({
             <div
               role="status"
               aria-live="polite"
-              className="relative z-20 mb-[-6px] w-full max-w-[208px] rounded-[16px] border border-[#E7DCC8] bg-[#FFFDF9]/95 px-3 py-2 text-center shadow-[0_8px_24px_rgba(73,61,80,0.08)] sm:max-w-[300px] sm:rounded-[22px] sm:px-5 sm:py-4"
+              className={`relative z-20 mb-[-6px] w-full max-w-[208px] rounded-[16px] border px-3 py-2 text-center shadow-[0_8px_24px_rgba(73,61,80,0.08)] sm:max-w-[300px] sm:rounded-[22px] sm:px-5 sm:py-4 ${
+                bubble.pose === "alert"
+                  ? "border-amber-300 bg-[#FFF8EB]/95"
+                  : "border-[#E7DCC8] bg-[#FFFDF9]/95"
+              }`}
             >
               <p className="mb-1 text-[8px] font-bold uppercase tracking-[0.06em] text-[#756353] sm:text-[10px]">
                 {bubble.eyebrow}
@@ -185,7 +418,8 @@ export default function FarmerWelcomeSection({
                   type="button"
                   onClick={scrollToAdvisories}
                   style={{
-                    backgroundColor: "#617D30",
+                    backgroundColor:
+                      bubble.pose === "alert" ? "#9A3412" : "#617D30",
                     color: "#FFFAF0",
                     border: "none",
                     boxShadow: "none",
@@ -212,13 +446,24 @@ export default function FarmerWelcomeSection({
               {/* Speech bubble tail */}
               <span
                 aria-hidden="true"
-                className="absolute -bottom-[7px] right-7 h-3.5 w-3.5 rotate-45 border-b border-r border-[#E7DCC8] bg-[#FFFDF9] sm:right-8"
+                className={`absolute -bottom-[7px] right-7 h-3.5 w-3.5 rotate-45 border-b border-r sm:right-8 ${
+                  bubble.pose === "alert"
+                    ? "border-amber-300 bg-[#FFF8EB]"
+                    : "border-[#E7DCC8] bg-[#FFFDF9]"
+                }`}
               />
             </div>
 
             <img
-              src="/images/mascot/maya-welcome.png"
+              src={POSE_IMAGES[bubble.pose]}
               alt="Si Maya, ang mascot ng ALIS'TO"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = "true";
+                  img.src = "/images/mascot/maya-welcome.webp";
+                }
+              }}
               className="relative z-10 w-full max-w-[165px] object-contain object-bottom drop-shadow-[0_10px_18px_rgba(65,50,30,0.15)] sm:max-w-[300px] lg:max-w-[380px]"
             />
           </div>

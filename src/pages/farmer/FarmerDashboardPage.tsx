@@ -228,8 +228,8 @@ export default function FarmerDashboardPage() {
             bulletins={bulletins}
             totalReports={totalReports}
             hasActiveReport={hasActiveReport}
+            latestReport={latestReport}
           />
-
           {/* SECTION 2: PRIMARY SERVICES */}
           <section
             aria-labelledby="farmer-services-title"
