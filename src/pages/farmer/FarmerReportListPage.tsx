@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  Building2,
   CalendarClock,
   Check,
+  CircleCheck,
+  ClipboardList,
   ChevronDown,
   ChevronRight,
   Clock,
+  PackageCheck,
   Plus,
   RefreshCw,
   X,
@@ -115,14 +119,14 @@ function getNextStepGuidance(report: FarmerReportItem): {
 
   // 5. Stage 3: Needs Info or On-Site Inspection Underway
   if (raw === "needs_info" || report.stage === 3) {
-  return {
-    title: "Isinasagawa ang Pagsusuri sa Sakahan",
-    message: report.expert
-      ? `Papunta o kasalukuyang nagsasagawa ng on-site inspection si ${report.expert.name} sa iyong sakahan. Maghintay ng resulta ng pagsusuri.`
-      : "Kasalukuyang isinasagawa ang on-site inspection sa iyong sakahan. Maghintay ng susunod na abiso.",
-    tone: "visit",
-  };
-}
+    return {
+      title: "Isinasagawa ang Pagsusuri sa Sakahan",
+      message: report.expert
+        ? `Papunta o kasalukuyang nagsasagawa ng on-site inspection si ${report.expert.name} sa iyong sakahan. Maghintay ng resulta ng pagsusuri.`
+        : "Kasalukuyang isinasagawa ang on-site inspection sa iyong sakahan. Maghintay ng susunod na abiso.",
+      tone: "visit",
+    };
+  }
 
   // 6. Stage 2: Under Review / Expert Assigned
   if (report.expert || report.stage === 2) {
@@ -457,6 +461,61 @@ function ReportPhotoIcon() {
 
 // EXPANDED REPORT DETAILS AND ASSIGNED EXPERT
 
+function ExpertFindings({ findings }: { findings: string }) {
+  const recoveryPattern =
+    /(Follow-Up Status:)[ \t]*(Recovered)(?=[ \t]*(?:\r?\n|$))/gi;
+  const parts: { text: string; label?: string; status?: string }[] = [];
+  let cursor = 0;
+
+  for (const match of findings.matchAll(recoveryPattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) {
+      parts.push({ text: findings.slice(cursor, index) });
+    }
+    parts.push({ text: match[0], label: match[1], status: match[2] });
+    cursor = index + match[0].length;
+  }
+  if (cursor < findings.length) {
+    parts.push({ text: findings.slice(cursor) });
+  }
+
+  return (
+    <div className="mt-2 space-y-2 rounded-[9px] border border-[#CEBCA9] bg-white px-3 py-2.5">
+      <p className="text-[11px] font-bold text-[#795D44]">
+        Resulta ng Pagsusuri
+      </p>
+      {parts.map((part, index) =>
+        part.status ? (
+          <div
+            key={index}
+            className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#E5DAD0] pt-2"
+          >
+            <span className="text-[12px] font-semibold text-[#403329]">
+              {part.label}
+            </span>
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#4F7040] px-2.5 py-1 text-[11px] font-bold text-white">
+              <CircleCheck
+                size={13}
+                strokeWidth={2.2}
+                className="shrink-0"
+                aria-hidden="true"
+              />
+              {part.status}
+            </span>
+          </div>
+        ) : part.text.trim() ? (
+          <p
+            key={index}
+            className="whitespace-pre-wrap wrap-break-word text-[13px] leading-relaxed text-[#403329]"
+          >
+            {part.text.trim()}
+          </p>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
 function ReportDetails({ report }: { report: FarmerReportItem }) {
   const [showSubmittedDetails, setShowSubmittedDetails] = useState(false);
 
@@ -464,12 +523,12 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
   const rawAssessment = report.expertAssessment;
   const assessment =
     rawAssessment?.findings &&
-      /\[[A-Za-z0-9\s-]+\]\s*:/.test(rawAssessment.findings)
+    /\[[A-Za-z0-9\s-]+\]\s*:/.test(rawAssessment.findings)
       ? parseExpertNotes(
-        rawAssessment.findings,
-        rawAssessment.revisitDate,
-        rawAssessment.assessedAt,
-      ).expertAssessment
+          rawAssessment.findings,
+          rawAssessment.revisitDate,
+          rawAssessment.assessedAt,
+        ).expertAssessment
       : rawAssessment;
 
   const hasExpertNotes = Boolean(
@@ -487,45 +546,13 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
 
   const nextStep = getNextStepGuidance(report);
 
-  const nextStepStyles: Record<
-    "visit" | "aid" | "action" | "waiting",
-    { wrapper: string; label: string; title: string; body: string }
-  > = {
-    visit: {
-      wrapper: "border-[#B7CAA3] bg-[#F2F7EC]",
-      label: "text-[#4F7040]",
-      title: "text-[#2B4220]",
-      body: "text-[#354E2A]",
-    },
-    aid: {
-      wrapper: "border-[#B7CAA3] bg-[#F2F7EC]",
-      label: "text-[#4F7040]",
-      title: "text-[#2B4220]",
-      body: "text-[#354E2A]",
-    },
-    action: {
-      wrapper: "border-[#DFC29B] bg-[#FDF7EE]",
-      label: "text-[#916A2B]",
-      title: "text-[#4A3210]",
-      body: "text-[#5C4118]",
-    },
-    waiting: {
-      wrapper: "border-[#DFD2C5] bg-white",
-      label: "text-[#795D44]",
-      title: "text-[#392838]",
-      body: "text-[#5C4938]",
-    },
-  };
-
-  const activeStepStyle = nextStep ? nextStepStyles[nextStep.tone] : null;
-
   return (
     <div
       className="
-        space-y-3.5
-        border-t border-[#EEE3D8]
-        bg-[#FCF8F3]
-        px-3.5 pb-4 pt-3.5
+        space-y-3
+        border-t border-[#E0D7CF]
+        bg-[#F6F3EF]
+        px-3.5 pb-3 pt-3
         sm:px-5
       "
     >
@@ -533,28 +560,30 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
       {/* 1. SUSUNOD NA HAKBANG (Hidden if Rejected) */}
       {/* ========================================== */}
 
-      {nextStep && activeStepStyle && (
+      {nextStep && (
         <section
           aria-label="Susunod na Hakbang"
-          className={`rounded-[12px] border px-3.5 py-3 sm:px-4 ${activeStepStyle.wrapper}`}
+          className="overflow-hidden rounded-[12px] border border-[#B89B8E] bg-white"
         >
-          <p
-            className={`text-[10.5px] font-bold uppercase tracking-[0.06em] ${activeStepStyle.label}`}
-          >
-            Susunod na Hakbang
-          </p>
-
-          <p
-            className={`mt-1 text-[13.5px] font-bold leading-snug ${activeStepStyle.title}`}
-          >
-            {nextStep.title}
-          </p>
-
-          <p
-            className={`mt-0.5 text-[12.5px] leading-relaxed ${activeStepStyle.body}`}
-          >
-            {nextStep.message}
-          </p>
+          <div className="flex items-center gap-2 bg-[#925E50] px-3.5 py-2.5 text-white sm:px-4">
+            <CalendarClock
+              size={16}
+              strokeWidth={2.1}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+            <h3 className="text-[12px] font-bold tracking-wide">
+              Susunod na Hakbang
+            </h3>
+          </div>
+          <div className="px-3.5 py-3 sm:px-4">
+            <p className="text-[14px] font-bold leading-snug text-[#493D50]">
+              {nextStep.title}
+            </p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[#403329]">
+              {nextStep.message}
+            </p>
+          </div>
         </section>
       )}
 
@@ -565,41 +594,46 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
       {report.endorsedResource && (
         <section
           aria-label="Inaprubahang Tulong"
-          className="rounded-[12px] border border-[#B7CAA3] bg-[#F2F7EC] px-3.5 py-3 sm:px-4"
+          className="overflow-hidden rounded-[12px] border border-[#BFAF9B] bg-white"
         >
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#4F7040]">
+          <div className="flex items-center gap-2 bg-[#79634B] px-3.5 py-2.5 text-white sm:px-4">
+            <PackageCheck
+              size={16}
+              strokeWidth={2.1}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+            <h3 className="text-[12px] font-bold tracking-wide">
               Inaprubahang Tulong (OCVAS)
-            </span>
-
-            {report.endorsedResource.releaseDate && (
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#354E2A]">
-                {formatReportDate(report.endorsedResource.releaseDate)}
-              </span>
-            )}
+            </h3>
           </div>
-
-          <p className="mt-1 wrap-break-word text-[14px] font-bold leading-snug text-[#2B4220] sm:text-[15px]">
-            {report.endorsedResource.approvedResource}
-          </p>
-
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#354E2A]">
-            {report.endorsedResource.fulfillmentMethod && (
-              <span>
-                Paraan:{" "}
-                <strong className="font-semibold">
-                  {report.endorsedResource.fulfillmentMethod}
-                </strong>
-              </span>
-            )}
-            {report.endorsedResource.endorsedAt && (
-              <span className="inline-flex items-center gap-1 text-[#466337]">
-                <Clock size={11} className="shrink-0" />
+          <div className="px-3.5 py-3 sm:px-4">
+            <p className="wrap-break-word text-[14px] font-bold leading-snug text-[#493D50] sm:text-[15px]">
+              {report.endorsedResource.approvedResource}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[12px] text-[#594A3C]">
+              {report.endorsedResource.fulfillmentMethod && (
                 <span>
-                  {formatReportTimestamp(report.endorsedResource.endorsedAt)}
+                  Paraan:{" "}
+                  <strong className="font-semibold">
+                    {report.endorsedResource.fulfillmentMethod}
+                  </strong>
                 </span>
-              </span>
-            )}
+              )}
+              {report.endorsedResource.releaseDate && (
+                <span className="rounded-full bg-[#79634B] px-2.5 py-1 text-[11px] font-bold text-white">
+                  {formatReportDate(report.endorsedResource.releaseDate)}
+                </span>
+              )}
+              {report.endorsedResource.endorsedAt && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#795D44]">
+                  <Clock size={11} className="shrink-0" />
+                  <span>
+                    {formatReportTimestamp(report.endorsedResource.endorsedAt)}
+                  </span>
+                </span>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -609,12 +643,12 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
       {/* ====================================== */}
 
       {hasExpertSection && (
-        <section className="overflow-hidden rounded-[12px] border border-[#DFD2C5] bg-white">
+        <section className="overflow-hidden rounded-[12px] border border-[#B49A80] bg-[#EDE3D8]">
           {/* Assigned Expert Header (Only when assigned) */}
           {report.expert && (
-            <div className="px-3.5 py-3 sm:px-4">
+            <div className="px-3.5 py-2.5 sm:px-4">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#795D44]">
+                <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#795D44]">
                   Nakatalagang Eksperto
                 </span>
 
@@ -626,14 +660,26 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
                 )}
               </div>
 
-              <p className="mt-1 wrap-break-word text-[14px] font-bold leading-snug text-[#392838] sm:text-[15px]">
+              <p className="mt-1 wrap-break-word text-[16px] font-bold leading-snug text-[#403329] sm:text-[17px]">
                 {report.expert.name}
               </p>
 
               {report.expert.specialization && (
-                <p className="mt-0.5 text-[12px] text-[#5C4938]">
-                  {report.expert.specialization} • {report.expert.affiliation}
-                </p>
+                <div className="mt-1 space-y-1 text-[12px] leading-snug text-[#594A3C]">
+                  <p className="wrap-break-word font-medium">
+                    {report.expert.specialization}
+                  </p>
+                  <p className="flex items-start gap-1.5">
+                    <Building2
+                      size={13}
+                      className="mt-0.5 shrink-0 text-[#795D44]"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 wrap-break-word">
+                      {report.expert.affiliation}
+                    </span>
+                  </p>
+                </div>
               )}
             </div>
           )}
@@ -641,14 +687,15 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
           {/* Expert Findings, Recommended Action & Follow-Up */}
           {hasExpertNotes && assessment ? (
             <div
-              className={`divide-y divide-[#F0E7DE] ${report.expert ? "border-t border-[#EFE6DC]" : ""
-                }`}
+              className={`divide-y divide-[#CEBCA9] ${
+                report.expert ? "border-t border-[#CEBCA9]" : ""
+              }`}
             >
               {/* Findings */}
               {assessment.findings && (
-                <div className="px-3.5 py-3 sm:px-4">
+                <div className="px-3.5 py-2.5 sm:px-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#795D44]">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#795D44]">
                       Pagsusuri ng Eksperto
                     </span>
                     {findingsTimestamp && (
@@ -659,19 +706,17 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
                     )}
                   </div>
 
-                  <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-[13px] leading-[1.6] text-[#392838]">
-                    {assessment.findings}
-                  </p>
+                  <ExpertFindings findings={assessment.findings} />
                 </div>
               )}
 
               {/* Recommended Action */}
               {assessment.recommendedAction && (
-                <div className="bg-[#FDF9F3] px-3.5 py-3 sm:px-4">
-                  <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#916A2B]">
+                <div className="px-3.5 py-2.5 sm:px-4">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#795D44]">
                     Rekomendadong Aksyon
                   </span>
-                  <p className="mt-1.5 whitespace-pre-wrap wrap-break-word border-l-[2.5px] border-[#C98A4B] pl-2.5 text-[13px] font-semibold leading-[1.6] text-[#392838]">
+                  <p className="mt-1.5 whitespace-pre-wrap wrap-break-word border-l-[2.5px] border-[#C98A4B] pl-2.5 text-[13px] font-semibold leading-[1.6] text-[#403329]">
                     {assessment.recommendedAction}
                   </p>
                 </div>
@@ -681,59 +726,67 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
               {(assessment.revisitDate ||
                 assessment.revisitStatus ||
                 assessment.revisitNote) && (
-                  <div className="bg-[#F6FAF1] px-3.5 py-3 sm:px-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#466337]">
-                        Pagsubaybay sa Sakahan
+                <div className="px-3.5 py-2.5 sm:px-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#795D44]">
+                      Pagsubaybay sa Sakahan
+                    </span>
+
+                    {assessment.revisitStatus && (
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          assessment.revisitStatus === "Follow-Up Completed"
+                            ? "bg-[#4F7040] text-[#FFF9F0]"
+                            : "border border-[#B49A80] bg-white text-[#594A3C]"
+                        }`}
+                      >
+                        {assessment.revisitStatus === "Follow-Up Completed" && (
+                          <Check
+                            size={12}
+                            className="mr-1 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {assessment.revisitStatus === "Follow-Up Completed"
+                          ? "Tapos na ang Follow-Up"
+                          : assessment.revisitStatus}
                       </span>
-
-                      {assessment.revisitStatus && (
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${assessment.revisitStatus === "Follow-Up Completed"
-                              ? "bg-[#4F7040] text-[#FFF9F0]"
-                              : "border border-[#B7CAA3] bg-white text-[#354E2A]"
-                            }`}
-                        >
-                          {assessment.revisitStatus === "Follow-Up Completed"
-                            ? "Tapos na ang Follow-Up"
-                            : assessment.revisitStatus}
-                        </span>
-                      )}
-                    </div>
-
-                    {assessment.revisitDate && (
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[#2B4220]">
-                        <CalendarClock
-                          size={14}
-                          strokeWidth={2.2}
-                          className="shrink-0 text-[#4F7040]"
-                        />
-                        <span className="text-[13px] font-bold">
-                          {formatReportDate(assessment.revisitDate)}
-                        </span>
-                      </div>
-                    )}
-
-                    {assessment.revisitNote && (
-                      <p className="mt-1 whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.55] text-[#354E2A]">
-                        {assessment.revisitNote}
-                      </p>
-                    )}
-
-                    {assessment.revisitCompletedAt && (
-                      <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#466337]">
-                        <Clock size={11} className="shrink-0" />
-                        <span>
-                          {formatReportTimestamp(assessment.revisitCompletedAt)}
-                        </span>
-                      </p>
                     )}
                   </div>
-                )}
+
+                  {assessment.revisitDate && (
+                    <div className="mt-1.5 flex items-center gap-2 text-[#403329]">
+                      <CalendarClock
+                        size={18}
+                        strokeWidth={2.2}
+                        className="shrink-0 text-[#995344]"
+                      />
+                      <span className="text-[13px] font-bold">
+                        {formatReportDate(assessment.revisitDate)}
+                      </span>
+                    </div>
+                  )}
+
+                  {assessment.revisitNote && (
+                    <p className="mt-1 whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.55] text-[#594A3C]">
+                      {assessment.revisitNote}
+                    </p>
+                  )}
+
+                  {assessment.revisitCompletedAt && (
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#795D44]">
+                      <Clock size={11} className="shrink-0" />
+                      <span>
+                        {formatReportTimestamp(assessment.revisitCompletedAt)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             report.expert && (
-              <div className="border-t border-[#EFE6DC] bg-[#FAF7F2] px-3.5 py-2.5 sm:px-4">
+              <div className="border-t border-[#CEBCA9] px-3.5 py-2.5 sm:px-4">
                 <p className="text-[12px] text-[#6E5641]">
                   Wala pang inilagay na tala o rekomendasyon ang eksperto.
                 </p>
@@ -747,39 +800,32 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
       {/* 4. FARMER'S ORIGINAL SUBMITTED REPORT  */}
       {/* ====================================== */}
 
-      <section className="overflow-hidden rounded-[12px] border border-[#DFD2C5] bg-white">
+      <section className="overflow-hidden rounded-[12px] border border-[#796078] bg-white">
         <button
           type="button"
           aria-expanded={showSubmittedDetails}
           onClick={() => setShowSubmittedDetails((current) => !current)}
-          className="
-            flex min-h-10.5 w-full cursor-pointer
-            items-center justify-between gap-2
-            px-3.5 py-2.5 text-left
-            transition-colors
-            hover:bg-[#FAF5EE]
-            focus-visible:outline-2
-            focus-visible:outline-[#995344]
-            sm:px-4
-          "
-          style={{
-            border: "none",
-            backgroundColor: "transparent",
-            boxShadow: "none",
-          }}
+          className="flex min-h-10.5 w-full cursor-pointer items-center justify-between gap-2 bg-[#493D50] px-3.5 py-2.5 text-left text-white transition-colors hover:bg-[#3A3040] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white sm:px-4"
+          style={{ border: "none", boxShadow: "none" }}
         >
-          <span className="truncate text-[12.5px] font-bold text-[#493548]">
-            Iyong Ipinasang Detalye
+          <span className="flex min-w-0 items-center gap-2">
+            <ClipboardList
+              size={17}
+              strokeWidth={2}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+            <span className="text-[13px] font-bold leading-snug text-white">
+              Iyong Ipinasang Detalye
+            </span>
           </span>
-
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#995344]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-white">
             <span>{showSubmittedDetails ? "Itago" : "Tingnan"}</span>
             <ChevronDown
-              size={14}
+              size={15}
               strokeWidth={2.2}
               aria-hidden="true"
-              className={`shrink-0 transition-transform duration-200 ${showSubmittedDetails ? "rotate-180" : ""
-                }`}
+              className={`shrink-0 transition-transform duration-200 ${showSubmittedDetails ? "rotate-180" : ""}`}
             />
           </span>
         </button>
@@ -925,139 +971,140 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
   return (
     <div
       className="
-        border-t border-[#EEE3D8]
-        bg-[#FCF8F3]
-        px-3.5 pb-5 pt-4
+        bg-[#F6F3EF]
+        px-3.5 pb-4 pt-0
         sm:px-5
       "
     >
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[13px] font-extrabold text-[#493548]">
-          Progreso ng Ulat
-        </h3>
+      <section className="rounded-[12px] border border-[#D8CEC6] bg-white p-3.5 sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-[15px] font-extrabold text-[#493548]">
+            Progreso ng Ulat
+          </h3>
 
-        {!isRejected && (
-          <span className="text-[12px] font-bold tabular-nums text-[#4F7040]">
-            {stage}/5 ({Math.round((stage / 5) * 100)}%)
-          </span>
-        )}
-      </div>
-
-      {isRejected ? (
-        <div className="rounded-[10px] border border-[#DFC4BC] bg-[#FBF2EF] p-3.5">
-          <p className="text-[13px] font-bold text-[#995344]">
-            Hindi naipagpatuloy ang ulat na ito
-          </p>
-          <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
-            {report.rejectionReason ||
-              "Isinara ng Tanggapan ng Pagsasaka (OCVAS) ang ulat na ito matapos ang paunang pagsusuri."}
-          </p>
+          {!isRejected && (
+            <span className="text-[12px] font-bold tabular-nums text-[#4F7040]">
+              {stage}/5 ({Math.round((stage / 5) * 100)}%)
+            </span>
+          )}
         </div>
-      ) : (
-        <>
-          <div className="mb-5 flex gap-1">
-            {stages.map((item, index) => (
-              <span
-                key={item.title}
-                className={`h-1.5 flex-1 rounded-full ${
-                  index < stage ? "bg-[#4F7040]" : "bg-[#DFD4C7]"
-                }`}
-              />
-            ))}
+
+        {isRejected ? (
+          <div className="rounded-[10px] border border-[#DFC4BC] bg-[#FBF2EF] p-3.5">
+            <p className="text-[13px] font-bold text-[#995344]">
+              Hindi naipagpatuloy ang ulat na ito
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
+              {report.rejectionReason ||
+                "Isinara ng Tanggapan ng Pagsasaka (OCVAS) ang ulat na ito matapos ang paunang pagsusuri."}
+            </p>
           </div>
-
-          <ol className="space-y-0">
-            {stages.map((item, index) => {
-              const number = index + 1;
-              const reached = number <= stage;
-              const current = number === stage && stage < 5;
-              const isInspectionStep = number === 3 && current;
-              const stepTimestamp = getStepTimestamp(number, reached);
-
-              return (
-                <li
+        ) : (
+          <>
+            <div className="mb-5 flex gap-1">
+              {stages.map((item, index) => (
+                <span
                   key={item.title}
-                  aria-current={current ? "step" : undefined}
-                  className="flex items-stretch gap-2.5 sm:gap-3"
-                >
-                  <div className="flex w-7 shrink-0 flex-col items-center">
-                    <div
-                      className={`
-                        flex h-7 w-7 shrink-0
-                        items-center justify-center
-                        rounded-full border
-                        text-[11px] font-bold
-                        ${
-                          reached
-                            ? current
-                              ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0] ring-[3px] ring-[#DCE8D0]"
-                              : "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
-                            : "border-[#C5B3A2] bg-[#F4EDE5] text-[#837468]"
-                        }
-                      `}
-                    >
-                      {reached ? (
-                        <Check size={14} strokeWidth={2.5} />
-                      ) : (
-                        number
-                      )}
-                    </div>
+                  className={`h-1.5 flex-1 rounded-full ${
+                    index < stage ? "bg-[#4F7040]" : "bg-[#DFD4C7]"
+                  }`}
+                />
+              ))}
+            </div>
 
-                    {index < stages.length - 1 && (
-                      <span
-                        className={`min-h-6.25 w-0.5 flex-1 ${
-                          number < stage ? "bg-[#4F7040]" : "bg-[#D8CBBE]"
-                        }`}
-                      />
-                    )}
-                  </div>
+            <ol className="space-y-0">
+              {stages.map((item, index) => {
+                const number = index + 1;
+                const reached = number <= stage;
+                const current = number === stage && stage < 5;
+                const isInspectionStep = number === 3 && current;
+                const stepTimestamp = getStepTimestamp(number, reached);
 
-                  <div
-                    className={`min-w-0 flex-1 pt-0.5 ${
-                      index === stages.length - 1 ? "pb-1" : "pb-5"
-                    }`}
+                return (
+                  <li
+                    key={item.title}
+                    aria-current={current ? "step" : undefined}
+                    className="flex items-stretch gap-2.5 sm:gap-3"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p
-                        className={`text-[13px] font-bold leading-snug ${
-                          reached ? "text-[#493548]" : "text-[#837468]"
-                        }`}
+                    <div className="flex w-7 shrink-0 flex-col items-center">
+                      <div
+                        className={`
+                          flex h-7 w-7 shrink-0
+                          items-center justify-center
+                          rounded-full border
+                          text-[11px] font-bold
+                          ${
+                            reached
+                              ? current
+                                ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0] ring-[3px] ring-[#DCE8D0]"
+                                : "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
+                              : "border-[#C5B3A2] bg-[#F4EDE5] text-[#837468]"
+                          }
+                        `}
                       >
-                        {item.title}
-                      </p>
+                        {reached ? (
+                          <Check size={14} strokeWidth={2.5} />
+                        ) : (
+                          number
+                        )}
+                      </div>
 
-                      {current && (
-                        <span className="rounded-full bg-[#E5EDDA] px-2 py-0.5 text-[10px] font-bold text-[#354E2A]">
-                          {isInspectionStep ? "Isinasagawa" : "Kasalukuyan"}
-                        </span>
+                      {index < stages.length - 1 && (
+                        <span
+                          className={`min-h-6.25 w-0.5 flex-1 ${
+                            number < stage ? "bg-[#4F7040]" : "bg-[#D8CBBE]"
+                          }`}
+                        />
                       )}
                     </div>
 
-                    {stepTimestamp && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#4F7040]">
-                        <Clock size={11} className="shrink-0" />
-                        <span>{stepTimestamp}</span>
-                      </p>
-                    )}
+                    <div
+                      className={`min-w-0 flex-1 pt-0.5 ${
+                        index === stages.length - 1 ? "pb-1" : "pb-5"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p
+                          className={`text-[13px] font-bold leading-snug ${
+                            reached ? "text-[#493548]" : "text-[#837468]"
+                          }`}
+                        >
+                          {item.title}
+                        </p>
 
-                    {reached ? (
-                      <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
-                        {isInspectionStep
-                          ? "Kasalukuyang sinusuri nang personal ng field specialist ang kondisyon ng mga pananim sa bukid."
-                          : item.description}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-[11px] text-[#837468]">
-                        Hindi pa nasisimulan
-                      </p>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
+                        {current && (
+                          <span className="rounded-full bg-[#E5EDDA] px-2 py-0.5 text-[10px] font-bold text-[#354E2A]">
+                            {isInspectionStep ? "Isinasagawa" : "Kasalukuyan"}
+                          </span>
+                        )}
+                      </div>
+
+                      {stepTimestamp && (
+                        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#4F7040]">
+                          <Clock size={11} className="shrink-0" />
+                          <span>{stepTimestamp}</span>
+                        </p>
+                      )}
+
+                      {reached ? (
+                        <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
+                          {isInspectionStep
+                            ? "Kasalukuyang sinusuri nang personal ng field specialist ang kondisyon ng mga pananim sa bukid."
+                            : item.description}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[11px] text-[#837468]">
+                          Hindi pa nasisimulan
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </section>
     </div>
   );
 }
@@ -1216,7 +1263,7 @@ function ReportModal({
             min-h-0 flex-1
             overflow-y-auto
             overscroll-contain
-            bg-[#FCF8F3]
+            bg-[#F6F3EF]
           "
         >
           {/* Report category, crops and timestamps */}
@@ -1407,10 +1454,7 @@ function ReportStatusIcon({ status }: { status: ReportStatus }) {
         stroke="#FFF9F0"
         strokeWidth="1.2"
       />
-      <path
-        d="M19.8 22L25 19.6L23.2 24.8L22.1 22.8L19.8 22Z"
-        fill="#FFF9F0"
-      />
+      <path d="M19.8 22L25 19.6L23.2 24.8L22.1 22.8L19.8 22Z" fill="#FFF9F0" />
     </svg>
   );
 }
@@ -1598,50 +1642,209 @@ function ReportCard({
 function EmptyReportsIllustration() {
   return (
     <svg
-      viewBox="0 0 120 110"
-      className="mx-auto h-25 w-27.5"
+      viewBox="0 0 160 140"
+      className="mx-auto h-[112px] w-[128px] sm:h-[125px] sm:w-[143px]"
       aria-hidden="true"
+      fill="none"
     >
-      <circle cx="60" cy="54" r="44" fill="#F3E3D6" />
-      <rect
-        x="32"
-        y="19"
-        width="54"
-        height="72"
-        rx="5"
-        fill="#D9AE94"
-        transform="rotate(-12 60 55)"
-      />
-      <rect
-        x="38"
-        y="17"
-        width="54"
-        height="72"
-        rx="5"
-        fill="#FFFDF8"
-        stroke="#C5AB94"
-        strokeWidth="1.5"
-      />
+      <defs>
+        <linearGradient id="emptyReportBoard" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#E1AC70" />
+          <stop offset="1" stopColor="#A76B36" />
+        </linearGradient>
+
+        <linearGradient id="emptyReportPaper" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#F2E9D9" />
+        </linearGradient>
+
+        <linearGradient id="emptyReportMetal" x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#A4ADB4" />
+          <stop offset="0.45" stopColor="#DCE2E6" />
+          <stop offset="1" stopColor="#63717C" />
+        </linearGradient>
+
+        <linearGradient id="emptyReportLeaf" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#A0D94C" />
+          <stop offset="1" stopColor="#34883D" />
+        </linearGradient>
+
+        <linearGradient id="emptyReportGlass" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#E0F7FF" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#7DC4DF" stopOpacity="0.7" />
+        </linearGradient>
+      </defs>
+
+      {/* Ground shadow */}
+      <ellipse cx="78" cy="130" rx="58" ry="5" fill="#65503C" opacity="0.12" />
+
+      {/* Wooden clipboard */}
+      <g transform="rotate(-8 70 65)">
+        <rect
+          x="27"
+          y="13"
+          width="85"
+          height="112"
+          rx="8"
+          fill="#966235"
+          opacity="0.18"
+          transform="translate(3 3)"
+        />
+
+        <rect
+          x="25"
+          y="10"
+          width="85"
+          height="112"
+          rx="8"
+          fill="url(#emptyReportBoard)"
+          stroke="#A36B38"
+          strokeWidth="1.2"
+        />
+
+        {/* Paper */}
+        <rect
+          x="31"
+          y="16"
+          width="73"
+          height="99"
+          rx="4"
+          fill="url(#emptyReportPaper)"
+          stroke="#D8C5AC"
+        />
+
+        {/* Metallic clipboard clip */}
+        <rect
+          x="48"
+          y="8"
+          width="38"
+          height="18"
+          rx="5"
+          fill="url(#emptyReportMetal)"
+          stroke="#78848B"
+        />
+
+        <path
+          d="M57 8V5Q67 -2 77 5V8"
+          stroke="#77848C"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+
+        {/* Empty report checklist */}
+        {[41, 61, 81].map((y) => (
+          <g key={y}>
+            <rect
+              x="42"
+              y={y - 5}
+              width="10"
+              height="10"
+              rx="2"
+              stroke="#91A68C"
+              strokeWidth="1.6"
+            />
+
+            <path
+              d={`M59 ${y}H93 M59 ${y + 6}H82`}
+              stroke="#B7B9B5"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+
+        <path
+          d="M42 101H88"
+          stroke="#D6C9B7"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Plant stem */}
       <path
-        d="M49 36H79M49 47H79M49 58H70"
-        stroke="#D6C5B3"
+        d="M28 124Q25 103 24 83"
+        stroke="#407D32"
         strokeWidth="3"
         strokeLinecap="round"
       />
+
+      {/* Left leaf */}
       <path
-        d="M28 97V64"
-        stroke="#78905C"
-        strokeWidth="2.5"
+        d="M26 109Q3 109 4 89Q26 90 26 109Z"
+        fill="url(#emptyReportLeaf)"
+        stroke="#4C9238"
+        strokeWidth="1"
+      />
+
+      {/* Right leaf */}
+      <path
+        d="M25 96Q23 74 44 70Q47 91 25 96Z"
+        fill="url(#emptyReportLeaf)"
+        stroke="#4C9238"
+        strokeWidth="1"
+      />
+
+      {/* Leaf veins */}
+      <path
+        d="M8 93L26 109M25 96L41 75"
+        stroke="#C9E6A0"
+        strokeWidth="1.2"
         strokeLinecap="round"
       />
-      <path d="M28 83Q11 80 13 68Q26 70 28 83Z" fill="#A4B78B" />
-      <path d="M28 75Q28 62 43 59Q42 73 28 75Z" fill="#81996A" />
-      <path
-        d="M20 98H99"
-        stroke="#C5AB94"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+
+      {/* Magnifying glass */}
+      <g transform="rotate(-38 117 97)">
+        {/* Handle */}
+        <rect
+          x="111"
+          y="103"
+          width="12"
+          height="32"
+          rx="5"
+          fill="#493D50"
+          stroke="#302637"
+        />
+
+        <rect
+          x="112"
+          y="104"
+          width="10"
+          height="7"
+          rx="2"
+          fill="url(#emptyReportMetal)"
+        />
+
+        {/* Outer frame */}
+        <circle cx="117" cy="82" r="25" fill="#493D50" />
+
+        {/* Glass lens */}
+        <circle
+          cx="117"
+          cy="82"
+          r="20"
+          fill="url(#emptyReportGlass)"
+          stroke="#A7DAED"
+          strokeWidth="1.5"
+        />
+
+        {/* Glass reflection */}
+        <path
+          d="M103 81Q103 69 115 67"
+          stroke="#FFFFFF"
+          opacity="0.85"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+
+        {/* Empty results symbol */}
+        <path
+          d="M109 82H125"
+          stroke="#578BA1"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 }
@@ -1744,36 +1947,34 @@ export default function FarmerReportListPage() {
     count: number;
     color: string;
   }[] = [
-      {
-        value: "all",
-        label: "Lahat",
-        count: reports.length,
-        color: "#493548",
-      },
-      {
-        value: "submitted",
-        label: "Naisumite",
-        count: submittedCount,
-        color: cardStatusColors.submitted,
-      },
-      {
-        value: "reviewing",
-        label: "Sinusuri",
-        count: reviewingCount,
-        color: cardStatusColors.reviewing,
-      },
-      {
-        value: "resolved",
-        label: "Nalutas",
-        count: resolvedCount,
-        color: cardStatusColors.resolved,
-      },
-    ];
+    {
+      value: "all",
+      label: "Lahat",
+      count: reports.length,
+      color: "#493D50",
+    },
+    {
+      value: "submitted",
+      label: "Naisumite",
+      count: submittedCount,
+      color: cardStatusColors.submitted,
+    },
+    {
+      value: "reviewing",
+      label: "Sinusuri",
+      count: reviewingCount,
+      color: "#896128",
+    },
+    {
+      value: "resolved",
+      label: "Nalutas",
+      count: resolvedCount,
+      color: "#42613A",
+    },
+  ];
 
   const filteredReports = reports
-    .filter(
-      (report) => filter === "all" || getReportStatus(report) === filter,
-    )
+    .filter((report) => filter === "all" || getReportStatus(report) === filter)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   function changeFilter(value: ReportFilter) {
@@ -1842,13 +2043,13 @@ export default function FarmerReportListPage() {
               cursor-pointer items-center
               justify-center gap-2
               rounded-[13px]
-              border border-[#587717]
-              bg-[#65851D]
+              border border-[#3A3040]
+              bg-[#493D50]
               px-4 py-2.5
               text-[13px] font-bold text-white
-              shadow-[0_4px_12px_rgba(69,95,20,0.18)]
+              shadow-[0_4px_12px_rgba(73,61,80,0.18)]
               transition-all duration-200
-              hover:bg-[#587717]
+              hover:bg-[#3A3040]
               active:scale-[0.99]
               sm:min-h-12 sm:px-5 sm:py-3 sm:text-[14px]
             "
@@ -1862,8 +2063,8 @@ export default function FarmerReportListPage() {
           aria-label="Salain ang mga ulat"
           className="
             mt-4 rounded-[13px]
-            border border-[#E1D3C5]
-            bg-[#F7EFE6]
+            border border-[#D8CEC6]
+            bg-[#EDE7E2]
             p-1.5
           "
         >
@@ -1883,7 +2084,7 @@ export default function FarmerReportListPage() {
                     justify-center gap-1
                     rounded-[9px]
                     transition-all duration-200
-                    ${selected ? "shadow-[0_2px_8px_rgba(100,73,51,0.07)]" : ""}
+                    ${selected ? "shadow-[0_2px_8px_rgba(73,61,80,0.07)]" : ""}
                   `}
                   style={{
                     backgroundColor: selected ? "#FFFFFF" : "transparent",

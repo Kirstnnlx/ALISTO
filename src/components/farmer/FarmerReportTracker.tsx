@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -40,17 +41,22 @@ const steps = [
   { label: "Nalutas", key: "resolved" },
 ] as const;
 
-function normalizeStatus(rawStatus?: string | null):
-  | "submitted"
-  | "reviewing"
-  | "needs_info"
-  | "resolved"
-  | "rejected" {
+/* =========================================
+   REPORT STATUS
+========================================= */
+
+function normalizeStatus(
+  rawStatus?: string | null,
+): "submitted" | "reviewing" | "needs_info" | "resolved" | "rejected" {
   const s = (rawStatus ?? "submitted").toLowerCase();
+
   if (s === "rejected") return "rejected";
   if (s === "needs_info") return "needs_info";
+
   if (s === "verified" || s === "resolved") return "resolved";
+
   if (s === "under_review" || s === "reviewing") return "reviewing";
+
   return "submitted";
 }
 
@@ -59,7 +65,9 @@ function getStepNumber(
 ): 1 | 2 | 3 | 0 {
   if (normalized === "rejected") return 0;
   if (normalized === "resolved") return 3;
+
   if (normalized === "reviewing" || normalized === "needs_info") return 2;
+
   return 1;
 }
 
@@ -69,21 +77,32 @@ function getStatusMessage(
   switch (normalized) {
     case "rejected":
       return "Hindi tinanggap o naisara ang ulat na ito.";
+
     case "needs_info":
       return "Isinasagawa na ang on-site inspection sa iyong sakahan.";
+
     case "reviewing":
       return "Sinusuri na ng OCVAS ang iyong ulat.";
+
     case "resolved":
-      return "Nalutas / nakumpleto na ang iyong ulat.";
+      return "Nakumpleto na ang iyong ulat.";
+
     default:
       return "Natanggap na ang iyong ulat.";
   }
 }
 
+/* =========================================
+   DATE FORMATTING
+========================================= */
+
 function formatTrackerDate(date?: string | null) {
   if (!date) return "";
+
   const parsed = new Date(date.includes("T") ? date : `${date}T00:00:00`);
+
   if (Number.isNaN(parsed.getTime())) return date;
+
   return new Intl.DateTimeFormat("fil-PH", {
     day: "numeric",
     month: "short",
@@ -94,8 +113,11 @@ function formatTrackerDate(date?: string | null) {
 
 function formatTrackerTimestamp(date?: string | null) {
   if (!date) return "";
+
   const parsed = new Date(date);
+
   if (Number.isNaN(parsed.getTime())) return date;
+
   return new Intl.DateTimeFormat("fil-PH", {
     day: "numeric",
     month: "short",
@@ -107,29 +129,184 @@ function formatTrackerTimestamp(date?: string | null) {
   }).format(parsed);
 }
 
+/* =========================================
+   COLORED REPORT ILLUSTRATION
+
+   Transparent background
+========================================= */
+
 function ReportIcon() {
+  const id = useId();
+
   return (
-    <svg viewBox="0 0 48 48" className="h-7 w-7" aria-hidden="true" fill="none">
-      <rect x="9" y="7" width="28" height="36" rx="5" fill="#C5A582" />
-      <rect x="13" y="11" width="20" height="28" rx="3" fill="#FFFAF0" />
-      <rect x="17" y="4" width="12" height="10" rx="3" fill="#796078" />
+    <svg
+      viewBox="0 0 64 76"
+      className="h-12 w-11 shrink-0 sm:h-14 sm:w-12"
+      aria-hidden="true"
+      fill="none"
+    >
+      <defs>
+        <linearGradient
+          id={`${id}-board`}
+          x1="6"
+          y1="8"
+          x2="51"
+          y2="70"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#F1C58D" />
+          <stop offset=".45" stopColor="#C99A62" />
+          <stop offset="1" stopColor="#98663C" />
+        </linearGradient>
+
+        <linearGradient
+          id={`${id}-paper`}
+          x1="11"
+          y1="14"
+          x2="46"
+          y2="63"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#F3E8D0" />
+        </linearGradient>
+
+        <linearGradient
+          id={`${id}-clip`}
+          x1="20"
+          y1="3"
+          x2="39"
+          y2="17"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#B7A0B9" />
+          <stop offset="1" stopColor="#66506A" />
+        </linearGradient>
+
+        <linearGradient
+          id={`${id}-leaf`}
+          x1="32"
+          y1="30"
+          x2="63"
+          y2="61"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#C8EE73" />
+          <stop offset=".45" stopColor="#82C344" />
+          <stop offset="1" stopColor="#32843A" />
+        </linearGradient>
+      </defs>
+
+      {/* Clipboard */}
+
+      <rect
+        x="6"
+        y="8"
+        width="45"
+        height="62"
+        rx="6"
+        fill={`url(#${id}-board)`}
+        stroke="#A0774D"
+        strokeWidth="1.2"
+      />
+
       <path
-        d="M17 20H29M17 25H29M17 30H24"
-        stroke="#B9A184"
-        strokeWidth="2"
+        d="M9 17V60Q9 66 15 66"
+        stroke="#F6D7AA"
+        strokeWidth="1.3"
         strokeLinecap="round"
       />
+
+      {/* Paper */}
+
+      <rect
+        x="11"
+        y="14"
+        width="35"
+        height="49"
+        rx="2"
+        fill={`url(#${id}-paper)`}
+        stroke="#D9CCB5"
+      />
+
+      {/* Metal clip */}
+
+      <rect
+        x="20"
+        y="3"
+        width="19"
+        height="14"
+        rx="4"
+        fill={`url(#${id}-clip)`}
+        stroke="#796078"
+      />
+
+      <rect x="24" y="5" width="11" height="3" rx="1" fill="#D6C5D8" />
+
+      {/* Report checklist */}
+
+      {[26, 39, 52].map((y) => (
+        <g key={y}>
+          <circle
+            cx="19"
+            cy={y}
+            r="4.5"
+            fill="#81B94E"
+            stroke="#639A38"
+            strokeWidth=".7"
+          />
+
+          <path
+            d={`M16.5 ${y}l2 2 3 -4`}
+            stroke="white"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          <path
+            d={`M28 ${y}H40`}
+            stroke="#AAA08D"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </g>
+      ))}
+
+      {/* Agricultural detail */}
+
       <path
-        d="M35 42V25"
-        stroke="#608447"
-        strokeWidth="2.5"
+        d="M48 72V39"
+        stroke="#418336"
+        strokeWidth="3"
         strokeLinecap="round"
       />
-      <path d="M35 35C26 35 25 28 25 25C32 25 35 29 35 35Z" fill="#9AB46D" />
-      <path d="M35 30C43 30 45 23 45 20C38 20 35 25 35 30Z" fill="#B4C38B" />
+
+      <path
+        d="M48 61Q31 61 32 46Q48 45 48 61Z"
+        fill={`url(#${id}-leaf)`}
+        stroke="#619C38"
+      />
+
+      <path
+        d="M48 50Q46 34 62 30Q63 46 48 50Z"
+        fill={`url(#${id}-leaf)`}
+        stroke="#368332"
+      />
+
+      <path
+        d="M34 48L48 61M48 50L60 32"
+        stroke="#D7F0A5"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
+
+/* =========================================
+   FARMER REPORT TRACKER
+========================================= */
 
 export default function FarmerReportTracker({
   totalReports = 0,
@@ -140,7 +317,9 @@ export default function FarmerReportTracker({
   const normalizedStatus = latestReport
     ? normalizeStatus(latestReport.status)
     : null;
+
   const currentStep = normalizedStatus ? getStepNumber(normalizedStatus) : 0;
+
   const isRejected = normalizedStatus === "rejected";
   const isNeedsInfo = normalizedStatus === "needs_info";
   const isResolved = normalizedStatus === "resolved";
@@ -154,6 +333,7 @@ export default function FarmerReportTracker({
       : latestReport?.date;
 
   const formattedTimestamp = formatTrackerTimestamp(displayTimestampSource);
+
   const formattedRevisitDate = !isRejected
     ? formatTrackerDate(latestReport?.revisitDate)
     : "";
@@ -163,21 +343,23 @@ export default function FarmerReportTracker({
       aria-labelledby="report-tracker-title"
       className="
         flex min-w-0 flex-col
-        rounded-[18px]
+        rounded-[16px]
         border border-[#D6C8B9]
         bg-white
         p-3.5 sm:p-5
       "
     >
+      {/* HEADING */}
+
       <div className="flex items-center justify-between gap-2">
         <h2
           id="report-tracker-title"
           className="
             font-display
-            text-[17px] font-extrabold
+            text-[20px] font-extrabold
             leading-tight tracking-tight
-            text-[#392C3D]
-            sm:text-[22px]
+            text-alisto-primary
+            sm:text-[23px]
           "
         >
           Aking mga Ulat
@@ -187,7 +369,7 @@ export default function FarmerReportTracker({
           className="
             shrink-0 text-[12px]
             font-semibold tabular-nums
-            text-[#5C4938]
+            text-alisto-earth
             sm:text-[13px]
           "
         >
@@ -195,92 +377,83 @@ export default function FarmerReportTracker({
         </span>
       </div>
 
+      {/* LATEST REPORT */}
+
       {latestReport && normalizedStatus ? (
-        <div
-          className="
-            mt-3 min-w-0
-            rounded-xl
-            border border-[#E5DCD0]
-            bg-[#FAF7F1]
-            p-2.5 sm:p-3
-          "
-        >
+        <div className="mt-3 min-w-0">
+          {/* SCHEDULED VISIT */}
+
           {formattedRevisitDate && (
-            <div className="mb-2.5 flex items-center gap-2 rounded-[9px] border border-[#B7CAA3] bg-[#EEF5E6] px-2.5 py-1.5 text-[#354E2A]">
-              <CalendarClock size={15} strokeWidth={2.3} className="shrink-0" />
-              <span className="text-[11px] font-bold leading-snug sm:text-[12px]">
+            <div
+              className="
+                mb-3 flex items-center gap-2
+                rounded-[8px]
+                border border-[#9CB58A]
+                bg-white
+                px-2.5 py-2
+                text-[#52743B]
+              "
+            >
+              <CalendarClock
+                size={16}
+                strokeWidth={2}
+                className="shrink-0"
+                aria-hidden="true"
+              />
+
+              <span className="text-[11px] font-semibold leading-snug sm:text-[12px]">
                 May Nakatakdang Pagbisita: {formattedRevisitDate}
               </span>
             </div>
           )}
 
+          {/* REPORT LABEL AND REFERENCE */}
+
           <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <p className="text-[12px] font-semibold text-[#5C4938]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-alisto-earth">
               Pinakahuling Ulat
             </p>
 
             {latestReport.referenceNo && (
-              <span
-                className="
-                  rounded-full
-                  border border-[#DFD4C6]
-                  bg-white
-                  px-2 py-0.5
-                  text-[10.5px] font-semibold
-                  tracking-wide text-[#5C4938]
-                  sm:px-2.5 sm:text-[11px]
-                "
-              >
+              <span className="text-[10px] font-medium tracking-wide text-alisto-muted sm:text-[11px]">
                 {latestReport.referenceNo}
               </span>
             )}
           </div>
 
-          <div className="mt-2 flex items-start gap-2.5">
-            <div
-              className="
-                mt-0.5 flex h-9 w-9 shrink-0
-                items-center justify-center
-                rounded-[10px]
-                bg-[#F0E7D7]
-              "
-            >
+          {/* REPORT INFORMATION */}
+
+          <div className="mt-2.5 flex items-start gap-3">
+            <div className="flex shrink-0 items-center justify-center">
               <ReportIcon />
             </div>
 
             <div className="min-w-0 flex-1">
-              <p
-                className="
-                  wrap-break-word text-[14px]
-                  font-bold leading-snug
-                  text-[#392C3D]
-                "
-              >
+              <p className="wrap-break-word text-[14px] font-bold leading-snug text-alisto-primary">
                 {latestReport.title}
               </p>
 
               {latestReport.description && (
-                <p
-                  className="
-                    mt-1 line-clamp-2
-                    wrap-break-word text-[12px]
-                    leading-relaxed text-[#4F4033]
-                  "
-                >
+                <p className="mt-1 line-clamp-2 wrap-break-word text-[12px] leading-relaxed text-alisto-earth">
                   {latestReport.description}
                 </p>
               )}
 
               {formattedTimestamp && (
-                <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#6E5641] sm:text-[12px]">
-                  <Clock size={12} className="shrink-0 text-[#795D44]" />
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-alisto-muted sm:text-[12px]">
+                  <Clock size={12} className="shrink-0" aria-hidden="true" />
+
                   <span>{formattedTimestamp}</span>
                 </p>
               )}
             </div>
           </div>
 
-          <div className="my-2.5 h-px bg-[#E5DCD0]" />
+          {/* DIVIDER */}
+
+          <div className="my-3 h-px bg-[#E9E2DA]" />
+
+          {/* REPORT STATUS MESSAGE */}
 
           <div
             className={`flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-snug sm:text-[13px] ${
@@ -290,17 +463,31 @@ export default function FarmerReportTracker({
                   ? "text-[#8A5A14]"
                   : isResolved
                     ? "text-[#52743B]"
-                    : "text-[#493548]"
+                    : "text-alisto-primary"
             }`}
           >
             {isRejected && (
-              <XCircle size={15} strokeWidth={2.2} className="shrink-0" />
+              <XCircle
+                size={15}
+                strokeWidth={2}
+                className="shrink-0"
+                aria-hidden="true"
+              />
             )}
+
             {isNeedsInfo && (
-              <AlertCircle size={15} strokeWidth={2.2} className="shrink-0" />
+              <AlertCircle
+                size={15}
+                strokeWidth={2}
+                className="shrink-0"
+                aria-hidden="true"
+              />
             )}
+
             <span>{getStatusMessage(normalizedStatus)}</span>
           </div>
+
+          {/* REPORT PROGRESS TRACKER */}
 
           {!isRejected && currentStep > 0 && (
             <div
@@ -309,11 +496,14 @@ export default function FarmerReportTracker({
               aria-label={`Kalagayan ng ulat: ${steps[currentStep - 1].label}`}
             >
               <div className="relative">
+                {/* CONNECTING LINES */}
+
                 <div
                   aria-hidden="true"
                   className="
                     absolute left-[16.6667%]
-                    right-[16.6667%] top-2.75
+                    right-[16.6667%]
+                    top-[13px]
                     flex h-0.5
                   "
                 >
@@ -321,46 +511,46 @@ export default function FarmerReportTracker({
                     <div
                       key={step}
                       className={`h-full flex-1 ${
-                        currentStep > step ? "bg-[#608447]" : "bg-[#D6C8B9]"
+                        currentStep > step ? "bg-[#83A16B]" : "bg-[#DED5CB]"
                       }`}
                     />
                   ))}
                 </div>
 
+                {/* PROGRESS STEPS */}
+
                 <ol className="relative grid grid-cols-3">
                   {steps.map((step, index) => {
                     const stepNumber = index + 1;
+
                     const completed = stepNumber < currentStep || isResolved;
+
                     const active = stepNumber === currentStep && !completed;
 
                     return (
                       <li
                         key={step.key}
                         aria-current={active ? "step" : undefined}
-                        className="
-                          flex min-w-0 flex-col
-                          items-center gap-1.5
-                          text-center
-                        "
+                        className="flex min-w-0 flex-col items-center gap-1.5 text-center"
                       >
                         <span
-                          className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border ${
+                          className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full border ${
                             completed
                               ? "border-[#608447] bg-[#608447] text-white"
                               : active
-                                ? "border-[#493548] bg-[#493548] text-white ring-[3px] ring-[#E5DAE5]"
-                                : "border-[#CFC2B5] bg-white text-[#5C4938]"
+                                ? "border-alisto-primary bg-alisto-primary text-white ring-[3px] ring-[#E5DAE5]"
+                                : "border-[#CFC2B5] bg-white text-alisto-earth"
                           }`}
                         >
                           {completed ? (
                             <Check
-                              size={14}
+                              size={15}
                               strokeWidth={2.5}
                               aria-hidden="true"
                             />
                           ) : (
                             <span
-                              className="text-[11px] font-semibold"
+                              className="text-[12px] font-bold"
                               aria-hidden="true"
                             >
                               {stepNumber}
@@ -373,8 +563,8 @@ export default function FarmerReportTracker({
                             completed
                               ? "font-semibold text-[#52743B]"
                               : active
-                                ? "font-bold text-[#493548]"
-                                : "font-medium text-[#5C4938]"
+                                ? "font-bold text-alisto-primary"
+                                : "font-medium text-alisto-earth"
                           }`}
                         >
                           {step.label}
@@ -396,14 +586,15 @@ export default function FarmerReportTracker({
           )}
         </div>
       ) : (
+        /* EMPTY STATE */
+
         <div
           className="
-            mt-3 flex min-h-19
+            mt-3 flex min-h-[76px]
             items-center gap-3
-            rounded-xl
-            border border-[#E5DCD0]
-            bg-[#FAF7F1]
-            p-3
+            rounded-[10px]
+            border border-dashed border-[#E0D6CB]
+            px-3 py-3
           "
         >
           <DashboardIllustration
@@ -412,40 +603,43 @@ export default function FarmerReportTracker({
           />
 
           <div className="min-w-0">
-            <p className="text-[13px] font-bold text-[#392C3D]">
+            <p className="text-[13px] font-bold text-alisto-primary">
               {totalReports === 0
                 ? "Wala ka pang ulat"
                 : "Tingnan ang iyong mga ulat"}
             </p>
 
-            <p className="mt-0.5 text-[12px] leading-snug text-[#5C4938]">
+            <p className="mt-1 text-[12px] leading-snug text-alisto-earth">
               Dito makikita ang iyong mga ulat.
             </p>
           </div>
         </div>
       )}
 
+      {/* VIEW ALL REPORTS BUTTON */}
+
       <button
         type="button"
         onClick={() => navigate("/farmer/reports")}
         className="
-          group mt-3
-          flex min-h-11 w-full
+          group mt-4
+          flex min-h-[44px] w-full
           cursor-pointer items-center
           justify-center gap-2
-          rounded-xl
+          rounded-[10px]
           border border-[#B8A7B6]
           bg-white
           px-3 py-2
-          text-[13px] font-bold
-          text-[#493548]
+          font-sans text-[13px] font-semibold
+          text-alisto-primary
           transition-all duration-200
-          hover:border-[#493548]
+          hover:border-alisto-primary
           hover:bg-[#F5F0F5]
-          active:scale-[0.98]
+          active:scale-[0.99]
           focus-visible:outline
+          focus-visible:outline-2
           focus-visible:outline-offset-4
-          focus-visible:outline-[#493548]
+          focus-visible:outline-alisto-primary
           sm:text-[14px]
         "
       >
@@ -453,7 +647,7 @@ export default function FarmerReportTracker({
 
         <ArrowRight
           size={16}
-          strokeWidth={2}
+          strokeWidth={1.8}
           aria-hidden="true"
           className="
             shrink-0 transition-transform

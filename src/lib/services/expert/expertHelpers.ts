@@ -1,5 +1,9 @@
 import type { ReportTimelineStatus } from "../office/officeHelpers";
-import type { ExpertAssignedCase, FollowUpStatus } from "./types";
+import type {
+  ExpertAssignedCase,
+  FollowUpStatus,
+  ParsedExpertNotes,
+} from "./types";
 
 export interface ExpertWorkflowStep {
   step: number;
@@ -61,19 +65,6 @@ const STAGE_INDEX: Record<string, number> = {
   rejected: 1,
 };
 
-export interface ParsedExpertNotes {
-  findings: string;
-  recommendedAction: string;
-  followUpNotes: string;
-  followUpStatus: FollowUpStatus;
-  rejectionReason?: string;
-  assignedAt?: string;
-  unassignedNote?: string;
-  findingsLoggedAt?: string;
-  revisitCompletedAt?: string;
-  endorsedAt?: string;
-}
-
 const ACTION_MARKER = "\n\n[Recommended Action]:\n";
 const STATUS_MARKER = "\n\n[10-Day Revisit Status]:\n";
 const FOLLOWUP_MARKER = "\n\n[10-Day Revisit Note]:\n";
@@ -86,7 +77,7 @@ const ENDORSED_AT_PREFIX = "[Expert Endorsed At]:";
 
 export function parseExpertNotes(
   raw: string | null | undefined,
-  revisitDate?: string | null
+  revisitDate?: string | null,
 ): ParsedExpertNotes {
   const defaultStatus: FollowUpStatus = revisitDate
     ? "Scheduled (+10 Days)"
@@ -200,7 +191,9 @@ export function serializeExpertNotes(parts: ParsedExpertNotes): string {
     sections.push(`${FINDINGS_AT_PREFIX} ${parts.findingsLoggedAt.trim()}`);
   }
   if (parts.revisitCompletedAt?.trim()) {
-    sections.push(`${REVISIT_DONE_AT_PREFIX} ${parts.revisitCompletedAt.trim()}`);
+    sections.push(
+      `${REVISIT_DONE_AT_PREFIX} ${parts.revisitCompletedAt.trim()}`,
+    );
   }
   if (parts.endorsedAt?.trim()) {
     sections.push(`${ENDORSED_AT_PREFIX} ${parts.endorsedAt.trim()}`);
@@ -236,7 +229,7 @@ export function getCaseChecklistProgress(item: ExpertAssignedCase) {
 
 export function addDaysToIsoDate(
   baseDateStr?: string | null,
-  days = 10
+  days = 10,
 ): string {
   const base = baseDateStr ? new Date(baseDateStr) : new Date();
   if (Number.isNaN(base.getTime())) {

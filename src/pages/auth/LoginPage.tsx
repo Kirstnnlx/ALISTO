@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+
 import { Link, useNavigate } from "react-router-dom";
+
 import { ArrowRight, CircleAlert } from "lucide-react";
-import { signInWithEmail, signInWithGoogle, signOut } from "../../lib/services/auth";
+
+import {
+  signInWithEmail,
+  signInWithGoogle,
+  signOut,
+} from "../../lib/services/auth";
+
 import { getMyProfile, nextPathAfterLogin } from "../../lib/services/profile";
+
 import { authErrors, isInvalidCredentials } from "../../lib/authErrors";
+
 import { validateLogin } from "../../lib/validation/authValidation";
 
 import {
@@ -16,11 +26,18 @@ import {
 import {
   inputClass,
   labelClass,
-  submitClass,
   errorClass,
 } from "../../components/auth/AuthStyles";
 
-const PROFILE_ERROR = "Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.";
+import "../../components/auth/FarmerLogin.css";
+
+/* =========================================
+   AUTHENTICATION ERROR MESSAGES
+========================================= */
+
+const PROFILE_ERROR =
+  "Naka-log in ngunit hindi makuha ang profile. I-refresh ang pahina.";
+
 const GOOGLE_ERROR = "Hindi makapag-sign in gamit ang Google. Subukan muli.";
 
 interface FormErrors {
@@ -30,70 +47,111 @@ interface FormErrors {
   form?: string;
 }
 
+/* =========================================
+   FARMER LOGIN PAGE
+========================================= */
+
 export default function LoginPage() {
   const navigate = useNavigate();
 
+  /* FORM STATE */
+
   const [email, setEmail] = useState("");
+
   const [password, setPassword] = useState("");
+
   const [loading, setLoading] = useState(false);
+
   const [errors, setErrors] = useState<FormErrors>({});
 
+  /* FORM REFERENCES */
+
   const emailRef = useRef<HTMLInputElement>(null);
+
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  // a wrong pair marks both fields, so each field is invalid if it has its own
-  // error OR the credentials error is set.
+  /* FIELD VALIDATION STATES */
+
   const emailInvalid = Boolean(errors.email || errors.credentials);
+
   const passwordInvalid = Boolean(errors.password || errors.credentials);
+
   const passwordMessage = errors.password ?? errors.credentials;
+
+  /* =========================================
+     EXISTING AUTHENTICATED SESSION
+  ========================================= */
 
   useEffect(() => {
     getMyProfile()
       .then((p) => {
         if (p) {
           if (p.is_active === false) return;
+
           navigate(nextPathAfterLogin(p), { replace: true });
         }
       })
       .catch(() => {
-        // Not logged in or network issue: just show the login form.
+        // Not logged in or network issue:
+        // display the login form.
       });
   }, [navigate]);
 
+  /* =========================================
+     CLEAR FIELD ERRORS
+  ========================================= */
+
   function clearErrors(...keys: (keyof FormErrors)[]) {
     setErrors((prev) => {
-      if (!keys.some((k) => prev[k])) return prev;
+      if (!keys.some((k) => prev[k])) {
+        return prev;
+      }
+
       const next = { ...prev };
+
       keys.forEach((k) => delete next[k]);
+
       return next;
     });
   }
 
   function handleEmailChange(value: string) {
     setEmail(value);
+
     clearErrors("email", "credentials");
   }
 
   function handlePasswordChange(value: string) {
     setPassword(value);
+
     clearErrors("password", "credentials");
   }
 
+  /* =========================================
+     EMAIL AND PASSWORD LOGIN
+  ========================================= */
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+
     if (loading) return;
+
     setErrors({});
 
     const cleanEmail = email.trim();
+
     const invalid = validateLogin(cleanEmail, password);
 
     if (invalid.email || invalid.password) {
       setErrors(invalid);
+
       (invalid.email ? emailRef : passwordRef).current?.focus();
+
       return;
     }
 
     setLoading(true);
+
     let signedIn = false;
 
     try {
@@ -103,34 +161,47 @@ export default function LoginPage() {
         console.error(res.error);
 
         if (isInvalidCredentials(res.error)) {
-          setErrors({ credentials: authErrors(res.error, "login") });
+          setErrors({
+            credentials: authErrors(res.error, "login"),
+          });
+
           passwordRef.current?.focus();
           passwordRef.current?.select();
         } else {
-          setErrors({ form: authErrors(res.error, "login") });
+          setErrors({
+            form: authErrors(res.error, "login"),
+          });
         }
+
         return;
       }
 
       signedIn = true;
+
       const profile = await getMyProfile();
 
       if (!profile) {
-        setErrors({ form: PROFILE_ERROR });
+        setErrors({
+          form: PROFILE_ERROR,
+        });
+
         return;
       }
 
       if (profile.is_active === false) {
         await signOut();
+
         setErrors({
           form: "Hindi aktibo ang account na ito. Makipag-ugnayan sa tagapamahala o Tanggapan ng Pagsasaka.",
         });
+
         return;
       }
 
       navigate(nextPathAfterLogin(profile), { replace: true });
     } catch (err) {
       console.error(err);
+
       setErrors({
         form: signedIn ? PROFILE_ERROR : authErrors(String(err), "login"),
       });
@@ -139,32 +210,49 @@ export default function LoginPage() {
     }
   }
 
+  /* =========================================
+     GOOGLE AUTHENTICATION
+  ========================================= */
+
   async function handleGoogle() {
     if (loading) return;
+
     setErrors({});
     setLoading(true);
 
     let failed = false;
+
     try {
       const r = await signInWithGoogle();
+
       if (r.error) {
         console.error(r.error);
+
         failed = true;
       }
     } catch (err) {
       console.error(err);
+
       failed = true;
     }
 
     if (failed) {
-      setErrors({ form: GOOGLE_ERROR });
+      setErrors({
+        form: GOOGLE_ERROR,
+      });
+
       setLoading(false);
     }
   }
 
+  /* =========================================
+     LOGIN INTERFACE
+  ========================================= */
+
   return (
     <AuthLayout
-      title="Mag-log In"
+      variant="login"
+      title="Mag-log in"
       subtitle="Maligayang pagbabalik sa ALIS'TO."
       onSubmit={handleSubmit}
       footer={
@@ -179,21 +267,37 @@ export default function LoginPage() {
         </>
       }
     >
-      <GoogleButton label="Mag-log in gamit ang Google" onClick={handleGoogle} />
+      {/* =====================================
+          GOOGLE SIGN-IN
+      ===================================== */}
 
-      <Divider text="O GAMITIN ANG IYONG EMAIL" />
+      <div className="farmer-login-google">
+        <GoogleButton
+          label="Mag-log in gamit ang Google"
+          onClick={handleGoogle}
+        />
+      </div>
 
-      <div className="space-y-4">
+      {/* =====================================
+          EMAIL SIGN-IN DIVIDER
+      ===================================== */}
+
+      <div className="farmer-login-divider">
+        <Divider text="O GAMITIN ANG IYONG EMAIL" />
+      </div>
+
+      {/* =====================================
+          EMAIL & PASSWORD FIELDS
+      ===================================== */}
+
+      <div className="space-y-3">
+        {/* EMAIL ADDRESS */}
+
         <div>
           <label htmlFor="email" className={labelClass}>
             Email
           </label>
-          {/*
-            type="text" + inputMode="email" on purpose: type="email" makes the
-            browser run its own validation on submit and show a native bubble,
-            which blocks our onSubmit and our styled error. We validate
-            ourselves; inputMode keeps the email keyboard on phones.
-          */}
+
           <input
             ref={emailRef}
             id="email"
@@ -210,18 +314,23 @@ export default function LoginPage() {
             aria-describedby={errors.email ? "email-error" : undefined}
             className={inputClass}
           />
+
           {errors.email && (
             <p id="email-error" role="alert" className={errorClass}>
-              <CircleAlert size={15} aria-hidden="true" />
+              <CircleAlert size={14} aria-hidden="true" />
+
               {errors.email}
             </p>
           )}
         </div>
 
+        {/* PASSWORD */}
+
         <div>
           <label htmlFor="password" className={labelClass}>
             Password
           </label>
+
           <PasswordInput
             ref={passwordRef}
             id="password"
@@ -232,16 +341,21 @@ export default function LoginPage() {
             aria-invalid={passwordInvalid}
             aria-describedby={passwordMessage ? "password-error" : undefined}
           />
+
           {passwordMessage && (
             <p id="password-error" role="alert" className={errorClass}>
-              <CircleAlert size={15} aria-hidden="true" />
+              <CircleAlert size={14} aria-hidden="true" />
+
               {passwordMessage}
             </p>
           )}
-          <div className="mt-2 text-right">
+
+          {/* FORGOT PASSWORD */}
+
+          <div className="mt-1.5 text-right">
             <Link
               to="/forgot-password"
-              className="text-xs font-semibold text-alisto-primary hover:underline"
+              className="text-[11px] font-semibold text-alisto-primary hover:underline"
             >
               Nakalimutan ang password?
             </Link>
@@ -249,16 +363,28 @@ export default function LoginPage() {
         </div>
       </div>
 
+      {/* =====================================
+          GENERAL AUTHENTICATION ERROR
+      ===================================== */}
+
       {errors.form && (
         <p role="alert" className={errorClass}>
-          <CircleAlert size={15} aria-hidden="true" />
+          <CircleAlert size={14} aria-hidden="true" />
+
           {errors.form}
         </p>
       )}
 
-      <button type="submit" disabled={loading} className={`mt-5 ${submitClass}`}>
-        {loading ? "Nagla-log in..." : "Mag-log In"}
-        {!loading && <ArrowRight size={17} />}
+      {/* =====================================
+          PRIMARY LOGIN BUTTON
+      ===================================== */}
+
+      <button type="submit" disabled={loading} className="farmer-login-submit">
+        {loading ? "Nagla-log in..." : "Mag-log in"}
+
+        {!loading && (
+          <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+        )}
       </button>
     </AuthLayout>
   );

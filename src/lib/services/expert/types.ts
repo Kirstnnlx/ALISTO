@@ -52,6 +52,12 @@ export interface ParsedExpertNotes {
   recommendedAction: string;
   followUpNotes: string;
   followUpStatus: FollowUpStatus;
+  rejectionReason?: string;
+  assignedAt?: string;
+  unassignedNote?: string;
+  findingsLoggedAt?: string;
+  revisitCompletedAt?: string;
+  endorsedAt?: string;
 }
 
 export interface ExpertChecklistStep {
