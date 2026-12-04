@@ -1,15 +1,31 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarClock, Check, Clock } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  Check,
+  Clock,
+  XCircle,
+} from "lucide-react";
 import DashboardIllustration from "./DashboardIllustration";
 
-type ReportStatus = "submitted" | "reviewing" | "resolved";
+export type TrackerReportStatus =
+  | "submitted"
+  | "pending"
+  | "reviewing"
+  | "under_review"
+  | "needs_info"
+  | "verified"
+  | "resolved"
+  | "rejected";
 
 type LatestReport = {
   title: string;
-  status: ReportStatus;
+  status: TrackerReportStatus | string;
   referenceNo?: string;
   description?: string;
   date?: string;
+  updatedAt?: string | null;
   revisitDate?: string | null;
 };
 
@@ -19,22 +35,50 @@ type FarmerReportTrackerProps = {
 };
 
 const steps = [
-  { label: "Naisumite", status: "submitted" },
-  { label: "Sinusuri", status: "reviewing" },
-  { label: "Nalutas", status: "resolved" },
+  { label: "Naisumite", key: "submitted" },
+  { label: "Sinusuri", key: "reviewing" },
+  { label: "Nalutas", key: "resolved" },
 ] as const;
 
-const statusStep: Record<ReportStatus, number> = {
-  submitted: 1,
-  reviewing: 2,
-  resolved: 3,
-};
+function normalizeStatus(rawStatus?: string | null):
+  | "submitted"
+  | "reviewing"
+  | "needs_info"
+  | "resolved"
+  | "rejected" {
+  const s = (rawStatus ?? "submitted").toLowerCase();
+  if (s === "rejected") return "rejected";
+  if (s === "needs_info") return "needs_info";
+  if (s === "verified" || s === "resolved") return "resolved";
+  if (s === "under_review" || s === "reviewing") return "reviewing";
+  return "submitted";
+}
 
-const statusMessages: Record<ReportStatus, string> = {
-  submitted: "Natanggap na ang iyong ulat.",
-  reviewing: "Sinusuri na ang iyong ulat.",
-  resolved: "Nalutas na ang iyong ulat.",
-};
+function getStepNumber(
+  normalized: ReturnType<typeof normalizeStatus>,
+): 1 | 2 | 3 | 0 {
+  if (normalized === "rejected") return 0;
+  if (normalized === "resolved") return 3;
+  if (normalized === "reviewing" || normalized === "needs_info") return 2;
+  return 1;
+}
+
+function getStatusMessage(
+  normalized: ReturnType<typeof normalizeStatus>,
+): string {
+  switch (normalized) {
+    case "rejected":
+      return "Hindi tinanggap o naisara ang ulat na ito.";
+    case "needs_info":
+      return "May hinihinging karagdagang detalye para sa ulat mo.";
+    case "reviewing":
+      return "Sinusuri na ng OCVAS ang iyong ulat.";
+    case "resolved":
+      return "Nalutas / nakumpleto na ang iyong ulat.";
+    default:
+      return "Natanggap na ang iyong ulat.";
+  }
+}
 
 function formatTrackerDate(date?: string | null) {
   if (!date) return "";
@@ -93,9 +137,26 @@ export default function FarmerReportTracker({
 }: FarmerReportTrackerProps) {
   const navigate = useNavigate();
 
-  const currentStep = latestReport ? (statusStep[latestReport.status] ?? 0) : 0;
-  const formattedTimestamp = formatTrackerTimestamp(latestReport?.date);
-  const formattedRevisitDate = formatTrackerDate(latestReport?.revisitDate);
+  const normalizedStatus = latestReport
+    ? normalizeStatus(latestReport.status)
+    : null;
+  const currentStep = normalizedStatus ? getStepNumber(normalizedStatus) : 0;
+  const isRejected = normalizedStatus === "rejected";
+  const isNeedsInfo = normalizedStatus === "needs_info";
+  const isResolved = normalizedStatus === "resolved";
+
+  const displayTimestampSource =
+    latestReport?.updatedAt &&
+    latestReport?.date &&
+    new Date(latestReport.updatedAt).getTime() >
+      new Date(latestReport.date).getTime()
+      ? latestReport.updatedAt
+      : latestReport?.date;
+
+  const formattedTimestamp = formatTrackerTimestamp(displayTimestampSource);
+  const formattedRevisitDate = !isRejected
+    ? formatTrackerDate(latestReport?.revisitDate)
+    : "";
 
   return (
     <section
@@ -134,7 +195,7 @@ export default function FarmerReportTracker({
         </span>
       </div>
 
-      {latestReport ? (
+      {latestReport && normalizedStatus ? (
         <div
           className="
             mt-3 min-w-0
@@ -221,16 +282,27 @@ export default function FarmerReportTracker({
 
           <div className="my-2.5 h-px bg-[#E5DCD0]" />
 
-          <p
-            className={`text-center text-[12px] font-semibold leading-snug sm:text-[13px] ${
-              currentStep === 3 ? "text-[#52743B]" : "text-[#493548]"
+          <div
+            className={`flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-snug sm:text-[13px] ${
+              isRejected
+                ? "text-[#7A382E]"
+                : isNeedsInfo
+                  ? "text-[#8A5A14]"
+                  : isResolved
+                    ? "text-[#52743B]"
+                    : "text-[#493548]"
             }`}
           >
-            {statusMessages[latestReport.status] ??
-              "Wala pang bagong impormasyon."}
-          </p>
+            {isRejected && (
+              <XCircle size={15} strokeWidth={2.2} className="shrink-0" />
+            )}
+            {isNeedsInfo && (
+              <AlertCircle size={15} strokeWidth={2.2} className="shrink-0" />
+            )}
+            <span>{getStatusMessage(normalizedStatus)}</span>
+          </div>
 
-          {currentStep > 0 && (
+          {!isRejected && currentStep > 0 && (
             <div
               className="mt-3"
               role="group"
@@ -258,17 +330,12 @@ export default function FarmerReportTracker({
                 <ol className="relative grid grid-cols-3">
                   {steps.map((step, index) => {
                     const stepNumber = index + 1;
-
-                    const completed =
-                      stepNumber < currentStep ||
-                      currentStep === 3 ||
-                      (currentStep === 1 && stepNumber === 1);
-
+                    const completed = stepNumber < currentStep || isResolved;
                     const active = stepNumber === currentStep && !completed;
 
                     return (
                       <li
-                        key={step.status}
+                        key={step.key}
                         aria-current={active ? "step" : undefined}
                         className="
                           flex min-w-0 flex-col

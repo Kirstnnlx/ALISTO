@@ -5,7 +5,9 @@ import FarmerNavigation from "../../components/farmer/FarmerNavigation";
 import FarmerWelcomeSection from "../../components/farmer/FarmerWelcomeSection";
 import FarmerDashboardCards from "../../components/farmer/FarmerDashboardCards";
 import FarmerReportAction from "../../components/farmer/FarmerReportAction";
-import FarmerReportTracker from "../../components/farmer/FarmerReportTracker";
+import FarmerReportTracker, {
+  type TrackerReportStatus,
+} from "../../components/farmer/FarmerReportTracker";
 import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus";
 import AlistoLogo from "../../components/AlistoLogo";
 import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
@@ -22,23 +24,27 @@ import { supabase } from "../../lib/supabase";
 
 type DashboardState = "loading" | "ready" | "error" | "empty";
 
-type TrackerReportStatus = "submitted" | "reviewing" | "resolved";
-
 type TrackerLatestReport = {
   title: string;
   status: TrackerReportStatus;
   referenceNo?: string;
   description?: string;
   date?: string;
+  updatedAt?: string | null;
+  revisitDate?: string | null;
 };
 
 function mapReportToTracker(report: FarmerReportItem): TrackerLatestReport {
   const raw = report.rawStatus.toLowerCase();
   let status: TrackerReportStatus = "submitted";
 
-  if (raw === "resolved" || raw === "rejected" || report.stage === 5) {
+  if (raw === "rejected") {
+    status = "rejected";
+  } else if (raw === "needs_info") {
+    status = "needs_info";
+  } else if (raw === "resolved" || raw === "verified" || report.stage === 5) {
     status = "resolved";
-  } else if (report.stage >= 2) {
+  } else if (raw === "under_review" || report.stage >= 2) {
     status = "reviewing";
   }
 
@@ -48,7 +54,21 @@ function mapReportToTracker(report: FarmerReportItem): TrackerLatestReport {
     referenceNo: report.referenceNo,
     description: report.description,
     date: report.date,
+    updatedAt: report.updatedAt,
+    revisitDate: raw === "rejected" ? null : report.expertAssessment?.revisitDate,
   };
+}
+
+function getLatestUpdatedReport(
+  reports: FarmerReportItem[],
+): FarmerReportItem | null {
+  if (reports.length === 0) return null;
+
+  return [...reports].sort((a, b) => {
+    const timeA = new Date(a.updatedAt || a.date).getTime();
+    const timeB = new Date(b.updatedAt || b.date).getTime();
+    return timeB - timeA;
+  })[0];
 }
 
 export default function FarmerDashboardPage() {
@@ -134,10 +154,7 @@ export default function FarmerDashboardPage() {
           }),
         );
 
-        const featuredReport =
-          reports.find((r) => r.rawStatus.toLowerCase() !== "rejected") ??
-          reports[0] ??
-          null;
+        const featuredReport = getLatestUpdatedReport(reports);
 
         setLatestReport(
           featuredReport ? mapReportToTracker(featuredReport) : null,
