@@ -1,15 +1,28 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, CircleAlert } from "lucide-react";
+
+import { ArrowRight, CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
+
 import { signInWithEmail, signOut } from "../../lib/services/auth";
+
 import {
   getMyProfile,
   isStaffRole,
   nextPathAfterLogin,
 } from "../../lib/services/profile";
+
 import StaffAuthShell from "../../components/auth/StaffAuthShell";
 import { PasswordInput } from "../../components/auth";
-import { inputClass, labelClass, submitClass, errorClass } from "../../components/auth/AuthStyles";
+
+import {
+  inputClass,
+  labelClass,
+  submitClass,
+  errorClass,
+  successNoticeClass,
+  errorNoticeClass,
+} from "../../components/auth/StaffAuthStyles";
 
 interface FormErrors {
   email?: string;
@@ -17,10 +30,17 @@ interface FormErrors {
   form?: string;
 }
 
+/* =========================================
+   STAFF LOGIN PAGE
+========================================= */
+
 export default function StaffLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const activatedNotice = Boolean((location.state as { activated?: boolean } | null)?.activated);
+
+  const activatedNotice = Boolean(
+    (location.state as { activated?: boolean } | null)?.activated,
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,19 +50,31 @@ export default function StaffLoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
+  /* =========================================
+     EXISTING SESSION CHECK
+  ========================================= */
+
   useEffect(() => {
     getMyProfile()
       .then((profile) => {
         if (profile && isStaffRole(profile.role) && profile.is_active) {
-          navigate(nextPathAfterLogin(profile), { replace: true });
+          navigate(nextPathAfterLogin(profile), {
+            replace: true,
+          });
         }
       })
       .catch(() => {});
   }, [navigate]);
 
+  /* =========================================
+     STAFF AUTHENTICATION
+  ========================================= */
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+
     if (loading) return;
+
     setErrors({});
 
     const cleanEmail = email.trim().toLowerCase();
@@ -51,53 +83,69 @@ export default function StaffLoginPage() {
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       nextErrors.email = "Please enter a valid work email address.";
     }
+
     if (!password) {
       nextErrors.password = "Please enter your password.";
     }
 
     if (nextErrors.email || nextErrors.password) {
       setErrors(nextErrors);
+
       (nextErrors.email ? emailRef : passwordRef).current?.focus();
+
       return;
     }
 
     setLoading(true);
+
     try {
       const res = await signInWithEmail(cleanEmail, password);
+
       if (res.error) {
         setErrors({
           form: "Invalid email or password. Please verify your credentials and try again.",
         });
+
         passwordRef.current?.focus();
+
         return;
       }
 
       const profile = await getMyProfile();
+
       if (!profile) {
         await signOut();
+
         setErrors({
           form: "Your staff profile could not be found. Please contact the system administrator.",
         });
+
         return;
       }
 
       if (!isStaffRole(profile.role)) {
         await signOut();
+
         setErrors({
           form: "This portal is restricted to Office and Expert personnel. Farmers must sign in via the Farmer Portal.",
         });
+
         return;
       }
 
       if (!profile.is_active) {
         await signOut();
+
         setErrors({
           form: "Your staff account is inactive or suspended. Please contact your administrator.",
         });
+
         return;
       }
 
-      navigate(nextPathAfterLogin(profile), { replace: true });
+      navigate(nextPathAfterLogin(profile), {
+        replace: true,
+      });
     } catch {
       setErrors({
         form: "Unable to sign in right now. Please check your connection and try again.",
@@ -107,29 +155,48 @@ export default function StaffLoginPage() {
     }
   }
 
+  /* =========================================
+     LOGIN INTERFACE
+  ========================================= */
+
   return (
     <StaffAuthShell
       title="Staff Sign In"
-      subtitle="Sign in with your assigned Municipal Office or Agricultural Expert credentials."
+      subtitle="Sign in with your assigned Office or Agricultural Expert credentials."
       onSubmit={handleSubmit}
     >
+      {/* =====================================
+          ACCOUNT ACTIVATION SUCCESS NOTICE
+      ===================================== */}
+
       {activatedNotice && (
-        <div
-          role="status"
-          className="mb-5 flex items-start gap-2.5 rounded-xl border border-alisto-leaf/30 bg-alisto-leaf/10 p-3.5 text-xs font-medium text-alisto-primary"
-        >
-          <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-alisto-leaf" />
+        <div role="status" className={`mb-5 ${successNoticeClass}`}>
+          <CheckCircle2
+            size={17}
+            strokeWidth={1.8}
+            className="mt-0.5 shrink-0 text-[#30755D]"
+            aria-hidden="true"
+          />
+
           <span>
-            Your staff account has been activated. Please sign in with your email and new password.
+            Your staff account has been activated. Please sign in with your
+            email and new password.
           </span>
         </div>
       )}
 
+      {/* =====================================
+          LOGIN FORM FIELDS
+      ===================================== */}
+
       <div className="space-y-4">
+        {/* WORK EMAIL */}
+
         <div>
           <label htmlFor="staff-email" className={labelClass}>
             Work Email
           </label>
+
           <input
             ref={emailRef}
             id="staff-email"
@@ -142,55 +209,114 @@ export default function StaffLoginPage() {
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              setErrors((prev) => ({ ...prev, email: undefined, form: undefined }));
+
+              setErrors((prev) => ({
+                ...prev,
+                email: undefined,
+                form: undefined,
+              }));
             }}
             placeholder="name@batangascity.gov.ph"
             aria-invalid={Boolean(errors.email)}
             className={inputClass}
           />
+
           {errors.email && (
             <p role="alert" className={errorClass}>
-              <CircleAlert size={15} aria-hidden="true" />
+              <CircleAlert
+                size={14}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+
               {errors.email}
             </p>
           )}
         </div>
 
+        {/* PASSWORD */}
+
         <div>
           <label htmlFor="staff-password" className={labelClass}>
             Password
           </label>
+
           <PasswordInput
+            variant="staff"
             ref={passwordRef}
             id="staff-password"
             value={password}
             onChange={(val) => {
               setPassword(val);
-              setErrors((prev) => ({ ...prev, password: undefined, form: undefined }));
+
+              setErrors((prev) => ({
+                ...prev,
+                password: undefined,
+                form: undefined,
+              }));
             }}
             placeholder="Enter your password"
             autoComplete="current-password"
             aria-invalid={Boolean(errors.password)}
           />
+
           {errors.password && (
             <p role="alert" className={errorClass}>
-              <CircleAlert size={15} aria-hidden="true" />
+              <CircleAlert
+                size={14}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+
               {errors.password}
             </p>
           )}
         </div>
       </div>
 
+      {/* =====================================
+          AUTHENTICATION ERROR NOTICE
+      ===================================== */}
+
       {errors.form && (
-        <p role="alert" className={`mt-4 ${errorClass}`}>
-          <CircleAlert size={15} aria-hidden="true" />
-          {errors.form}
-        </p>
+        <div role="alert" className={`mt-4 ${errorNoticeClass}`}>
+          <CircleAlert
+            size={17}
+            strokeWidth={1.8}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+
+          <span>{errors.form}</span>
+        </div>
       )}
 
-      <button type="submit" disabled={loading} className={`mt-6 ${submitClass}`}>
-        {loading ? "Signing in..." : "Sign In to Portal"}
-        {!loading && <ArrowRight size={17} />}
+      {/* =====================================
+          SIGN-IN BUTTON
+      ===================================== */}
+
+      <button
+        type="submit"
+        disabled={loading}
+        className={`mt-6 ${submitClass}`}
+        style={{
+          fontSize: "13px",
+          lineHeight: "20px",
+        }}
+      >
+        {loading ? (
+          <>
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+
+            <span>Signing in...</span>
+          </>
+        ) : (
+          <>
+            <span>Sign In to Portal</span>
+
+            <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+          </>
+        )}
       </button>
     </StaffAuthShell>
   );
