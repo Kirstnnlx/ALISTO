@@ -446,7 +446,7 @@ export async function getActiveOcvasBulletins(
     const { data, error } = await supabase
       .from("ocvas_bulletins")
       .select(
-        "id, reference_code, bulletin_type, title, content, target_barangays, status, expires_at, issued_by_name, created_at",
+        "id, reference_code, bulletin_type, title, content, target_barangays, cluster_key, status, expires_at, issued_by_name, created_at, summary_taglish, summary_has_outbreak, summarized_at",
       )
       .eq("status", "active")
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
@@ -483,6 +483,8 @@ export async function getActiveOcvasBulletins(
           title: String(row.title || ""),
           content: String(row.content || ""),
           targetBarangays: targets,
+          clusterKey:
+            typeof row.cluster_key === "string" ? row.cluster_key : null,
           status: String(row.status || "active"),
           expiresAt:
             typeof row.expires_at === "string" ? row.expires_at : null,
@@ -490,6 +492,14 @@ export async function getActiveOcvasBulletins(
           createdAt: String(row.created_at || new Date().toISOString()),
           isBarangayMatch: isCityWide || isBarangayTargeted,
           isCityWide,
+          summaryTaglish:
+            typeof row.summary_taglish === "string" ? row.summary_taglish : null,
+          summaryHasOutbreak:
+            typeof row.summary_has_outbreak === "boolean"
+              ? row.summary_has_outbreak
+              : null,
+          summarizedAt:
+            typeof row.summarized_at === "string" ? row.summarized_at : null,
         };
       })
       .filter((b) => b.isBarangayMatch);

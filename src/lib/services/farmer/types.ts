@@ -75,10 +75,14 @@ export interface OcvasBulletinItem {
   title: string;
   content: string;
   targetBarangays: string[];
+  clusterKey?: string | null;
   status: string;
   expiresAt: string | null;
   issuedByName: string;
   createdAt: string;
   isBarangayMatch: boolean;
   isCityWide: boolean;
+  summaryTaglish?: string | null;
+  summaryHasOutbreak?: boolean | null;
+  summarizedAt?: string | null;
 }
