@@ -20,22 +20,21 @@ export default function FarmerReportAction() {
     <section
       aria-labelledby="report-action-title"
       className="
-        flex min-w-0 flex-col
+        flex h-full min-w-0 flex-col
         rounded-[18px]
         border border-[#3D2C3C]
         bg-[#493548]
-        p-3.5 text-white
+        p-4 text-white
         sm:p-5
       "
     >
       {/* HEADING */}
-
       <div>
         <h2
           id="report-action-title"
           className="
             font-[family-name:var(--font-display)]
-            text-[18px] font-extrabold
+            text-[20px] font-extrabold
             leading-tight tracking-[-0.025em]
             text-white
             sm:text-[22px]
@@ -56,28 +55,26 @@ export default function FarmerReportAction() {
       </div>
 
       {/* SERVICE TILES */}
-
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
+      <div className="mt-3.5 grid flex-1 grid-cols-2 gap-2.5 sm:gap-3">
         {services.map(({ label, illustration }) => (
           <div
             key={label}
             className="
-              flex min-w-0 flex-col
+              flex h-full min-w-0 flex-col
               items-center justify-center
-              gap-1.5
+              gap-2
               rounded-[12px]
               border border-[#70566E]
               bg-[#543E53]
-              px-2 py-2.5
+              px-3 py-3.5
               text-center
-              sm:px-3 sm:py-3
             "
           >
             <DashboardIllustration
               name={illustration}
               className="
                 h-14 w-14 shrink-0
-                sm:h-[68px] sm:w-[68px]
+                sm:h-16 sm:w-16
               "
             />
 
@@ -95,12 +92,11 @@ export default function FarmerReportAction() {
       </div>
 
       {/* MAIN REPORTING BUTTON */}
-
       <button
         type="button"
         onClick={() => navigate("/farmer/report")}
         className="
-          group mt-3
+          group mt-3.5
           flex min-h-[44px] w-full
           cursor-pointer items-center
           justify-center gap-2

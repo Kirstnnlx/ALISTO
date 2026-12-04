@@ -357,10 +357,10 @@ export default function FarmerNavigation() {
                 <div
                   role="menu"
                   aria-label="Listahan ng mga abiso"
-                  className="absolute right-0 top-13 z-50 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-[#E9DCC8] bg-[#FFFCF7] shadow-[0_14px_36px_rgba(73,61,80,0.18)] sm:w-96"
+                  className="fixed inset-x-3 top-20 z-[70] mx-auto flex max-h-[calc(100dvh-12.5rem)] w-auto max-w-sm flex-col overflow-hidden rounded-2xl border border-[#E9DCC8] bg-[#FFFCF7] shadow-[0_14px_36px_rgba(73,61,80,0.22)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-13 sm:mx-0 sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:max-w-none"
                 >
-                  <div className="flex items-center justify-between border-b border-[#EFE4D4] px-4 py-3">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE4D4] px-4 py-3">
+                    <div className="min-w-0">
                       <h2 className="text-sm font-bold text-alisto-primary">
                         Mga Update
                       </h2>
@@ -375,7 +375,7 @@ export default function FarmerNavigation() {
                       type="button"
                       onClick={handleMarkAllRead}
                       disabled={unreadCount === 0 || isMarkingAll}
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#603D59] transition-colors hover:bg-[#FFF1D3] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#603D59] transition-colors hover:bg-[#FFF1D3] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <CheckCheck size={14} aria-hidden="true" />
                       <span>Basahin lahat</span>
@@ -386,7 +386,7 @@ export default function FarmerNavigation() {
                   <div
                     role="tablist"
                     aria-label="I-filter ang mga update"
-                    className="flex items-center gap-1.5 border-b border-[#EFE4D4] bg-[#FAF4E8]/70 px-4 py-2"
+                    className="flex shrink-0 items-center gap-1.5 border-b border-[#EFE4D4] bg-[#FAF4E8]/70 px-4 py-2"
                   >
                     <button
                       type="button"
@@ -428,7 +428,7 @@ export default function FarmerNavigation() {
                     </button>
                   </div>
 
-                  <div className="max-h-96 divide-y divide-[#F4ECE0] overflow-y-auto">
+                  <div className="min-h-0 flex-1 divide-y divide-[#F4ECE0] overflow-y-auto sm:max-h-96">
                     {isLoadingNotifs ? (
                       <div className="px-4 py-8 text-center text-xs text-[#7D746B]">
                         Kinukuha ang mga update...
