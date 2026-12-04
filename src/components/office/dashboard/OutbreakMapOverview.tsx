@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Clock, Layers, MapPin, Sprout } from "lucide-react";
+import { Clock, Layers, MapPin, Sprout, ArrowRight } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import type { OutbreakMapCluster } from "../../../lib/services/office";
 import type { OfficeReportItem } from "../../../lib/services/office/types";
@@ -66,7 +66,7 @@ function parseClusterCoords(cluster: OutbreakMapCluster): [number, number] {
 
 function createOverviewTacticalIcon(
   cluster: OutbreakMapCluster,
-  isSelected: boolean
+  isSelected: boolean,
 ): L.DivIcon {
   const status = cluster.status.toLowerCase();
   const severity = cluster.severity.toLowerCase();
@@ -212,7 +212,7 @@ export default function OutbreakMapOverview({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "outbreak_cluster_insights" },
-        loadSaved
+        loadSaved,
       )
       .subscribe();
 
@@ -229,16 +229,16 @@ export default function OutbreakMapOverview({
     const targetBrgy = activeCluster.barangay.trim().toLowerCase();
 
     const matchedSpatial = spatialClusters.find((sc) =>
-      sc.barangays.some((b) => b.trim().toLowerCase() === targetBrgy)
+      sc.barangays.some((b) => b.trim().toLowerCase() === targetBrgy),
     );
     const savedBrief = matchedSpatial
-      ? savedInsights[matchedSpatial.id] ?? null
+      ? (savedInsights[matchedSpatial.id] ?? null)
       : null;
 
     const brgyReports = reports.filter(
       (r) =>
         r.status.toLowerCase() !== "rejected" &&
-        r.barangay?.trim().toLowerCase() === targetBrgy
+        r.barangay?.trim().toLowerCase() === targetBrgy,
     );
 
     const aiDiagnosis =
@@ -252,7 +252,7 @@ export default function OutbreakMapOverview({
     }).length;
 
     const pendingCount = brgyReports.filter(
-      (r) => r.status.toLowerCase() === "pending"
+      (r) => r.status.toLowerCase() === "pending",
     ).length;
 
     const latestReportIso =
@@ -273,9 +273,7 @@ export default function OutbreakMapOverview({
       savedBrief,
       aiDiagnosis,
       incidentCount:
-        brgyReports.length > 0
-          ? brgyReports.length
-          : activeCluster.reportCount,
+        brgyReports.length > 0 ? brgyReports.length : activeCluster.reportCount,
       verifiedOrCritical,
       pendingCount,
       bufferKm: (bufferMeters / 1000).toFixed(2),
@@ -330,13 +328,13 @@ export default function OutbreakMapOverview({
     const boundsPoints: [number, number][] = [];
 
     const resolveClusterForZone = (
-      sc: SpatialOutbreakCluster
+      sc: SpatialOutbreakCluster,
     ): OutbreakMapCluster | undefined => {
       const zoneBarangays = new Set(
-        sc.barangays.map((b) => b.trim().toLowerCase())
+        sc.barangays.map((b) => b.trim().toLowerCase()),
       );
       const matching = clusters.filter((c) =>
-        zoneBarangays.has(c.barangay.trim().toLowerCase())
+        zoneBarangays.has(c.barangay.trim().toLowerCase()),
       );
       if (matching.length === 0) return clusters[0];
       return (
@@ -355,11 +353,11 @@ export default function OutbreakMapOverview({
 
       const isZoneSelected = Boolean(
         activeCluster &&
-          sc.barangays.some(
-            (b) =>
-              b.trim().toLowerCase() ===
-              activeCluster.barangay.trim().toLowerCase()
-          )
+        sc.barangays.some(
+          (b) =>
+            b.trim().toLowerCase() ===
+            activeCluster.barangay.trim().toLowerCase(),
+        ),
       );
 
       const zoneCircle = L.circle(sc.centroid, {
@@ -381,7 +379,7 @@ export default function OutbreakMapOverview({
           <div style="font-size:11px;font-weight:700;color:#2E221E;">${zoneLabel}</div>
           <div style="font-size:10px;color:#6E5D56;">${barangaySummary} • ${(bufferMeters / 1000).toFixed(1)} km zone (Click to inspect)</div>
         </div>`,
-        { sticky: true }
+        { sticky: true },
       );
 
       zoneCircle.on("click", () => {
@@ -412,7 +410,7 @@ export default function OutbreakMapOverview({
           <div style="font-size:11px;font-weight:700;color:#2E221E;">${formatBarangayLabel(cluster.barangay)}</div>
           <div style="font-size:10px;color:#6E5D56;">${cluster.reportCount} ${cluster.reportCount === 1 ? "report" : "reports"} • ${cluster.severity}</div>
         </div>`,
-        { direction: "top", offset: [0, -10] }
+        { direction: "top", offset: [0, -10] },
       );
 
       marker.on("click", () => {
@@ -431,23 +429,41 @@ export default function OutbreakMapOverview({
         maxZoom: 13,
       });
     }
-  }, [clusters, activeCluster, spatialClusters, savedInsights, onSelectCluster]);
+  }, [
+    clusters,
+    activeCluster,
+    spatialClusters,
+    savedInsights,
+    onSelectCluster,
+  ]);
 
   return (
-    <div className="flex-1 rounded-2xl border border-alisto-surface-border bg-alisto-surface p-5 shadow-xs">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="font-display text-base font-bold text-alisto-primary">
+    <div className="h-fit rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] p-3.5 shadow-[var(--office-shadow-sm)]">
+      {/* SECTION HEADER */}
+
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-base font-bold text-[color:var(--office-text)]">
             Outbreak Map Overview
           </h2>
-          <p className="text-xs text-alisto-muted">
-            Live Batangas City coordinates &amp; 1.5 km spatial clusters • Click any marker or buffer zone to inspect
+
+          <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--office-text-secondary)]">
+            Live Batangas City coordinates &amp; 1.5 km spatial clusters • Click
+            any marker or buffer zone to inspect
           </p>
         </div>
 
+        {/* ACTIVE CLUSTER COUNT */}
+
         {clusters.length > 0 && (
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-alisto-surface-border bg-alisto-bubble-bg px-3 py-1 text-xs font-bold text-alisto-primary">
-            <Layers size={13} className="text-alisto-terracotta-dark" />
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--office-border-strong)] bg-transparent px-2.5 py-1 text-[11px] font-semibold text-[color:var(--office-text)]">
+            <Layers
+              size={14}
+              strokeWidth={1.8}
+              className="text-[color:var(--office-primary)]"
+              aria-hidden="true"
+            />
+
             <span>
               {activeClusterCount} Active Outbreak{" "}
               {activeClusterCount === 1 ? "Cluster" : "Clusters"}
@@ -456,16 +472,25 @@ export default function OutbreakMapOverview({
         )}
       </div>
 
+      {/* EMPTY STATE */}
+
       {clusters.length === 0 && !loading ? (
-        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-alisto-surface-border bg-white text-xs text-alisto-muted">
+        <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] text-xs text-[color:var(--office-text-muted)]">
           No reported barangay clusters yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="relative h-72 overflow-hidden rounded-xl border border-alisto-surface-border bg-[#efeae1] md:col-span-7">
-            <div ref={mapContainerRef} className="z-0 h-full w-full" />
+        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-12">
+          {/* EXISTING INTERACTIVE LEAFLET MAP */}
 
-            <span className="pointer-events-none absolute bottom-2.5 left-2.5 z-400 rounded-md border border-alisto-surface-border/80 bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-alisto-earth backdrop-blur-xs">
+          <div className="relative min-h-72 overflow-hidden rounded-lg border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] md:col-span-7">
+            <div
+              ref={mapContainerRef}
+              className="absolute inset-0 z-0 h-full w-full"
+            />
+
+            {/* MAP SUMMARY */}
+
+            <span className="pointer-events-none absolute bottom-2.5 left-2.5 z-400 rounded-md border border-[var(--office-border)] bg-[var(--office-surface)] px-2 py-1 text-[10px] font-semibold text-[color:var(--office-text-secondary)] shadow-sm">
               {activeClusterCount}{" "}
               {activeClusterCount === 1 ? "Cluster" : "Clusters"} •{" "}
               {clusters.length}{" "}
@@ -473,38 +498,58 @@ export default function OutbreakMapOverview({
             </span>
           </div>
 
+          {/* SELECTED OUTBREAK DETAILS */}
+
           {activeCluster && selectedTelemetry ? (
-            <div className="flex flex-col justify-between rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 md:col-span-5">
+            <div className="flex min-w-0 flex-col justify-between rounded-lg border border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-3 md:col-span-5">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold text-alisto-primary">
+                {/* BARANGAY AND SEVERITY */}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-display text-sm font-bold text-[color:var(--office-text)]">
                     {formatBarangayLabel(activeCluster.barangay)}
                   </span>
+
+                  {/* OUTLINED SEVERITY INDICATOR */}
+
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      activeCluster.severity === "Critical"
-                        ? "bg-alisto-danger/10 text-alisto-danger"
-                        : "bg-alisto-amber/20 text-alisto-earth"
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-transparent px-2.5 py-1 text-[10px] font-bold ${
+                      activeCluster.severity.toLowerCase() === "critical"
+                        ? "border-[var(--office-danger)] text-[color:var(--office-danger)]"
+                        : "border-[var(--office-warning)] text-[color:var(--office-warning)]"
                     }`}
                   >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        activeCluster.severity.toLowerCase() === "critical"
+                          ? "office-critical-dot bg-[var(--office-danger)]"
+                          : "bg-[var(--office-warning)]"
+                      }`}
+                    />
+
                     {activeCluster.severity}
                   </span>
                 </div>
 
-                {/* AI Diagnosis / Saved Gemini Brief Title */}
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-alisto-terracotta-dark">
-                  <span className="truncate">
+                {/* AI DIAGNOSIS / SAVED GEMINI BRIEF */}
+
+                <div className="mt-1.5 text-[11px] font-semibold leading-relaxed text-[color:var(--office-text-secondary)]">
+                  <span className="break-words">
                     {selectedTelemetry.savedBrief?.threatTitle ||
                       selectedTelemetry.aiDiagnosis ||
                       activeCluster.issue}
                   </span>
                 </div>
 
-                {/* Zone Scope Pill when cluster spans multiple barangays */}
+                {/* MULTIPLE BARANGAY ZONE */}
+
                 {selectedTelemetry.matchedSpatial &&
                   selectedTelemetry.matchedSpatial.barangays.length > 1 && (
-                    <div className="mt-1.5 text-[11px] font-medium text-alisto-muted">
-                      Part of {selectedTelemetry.matchedSpatial.barangays.length}-barangay zone (
+                    <div className="mt-1.5 text-[10px] font-medium leading-relaxed text-[color:var(--office-text-muted)]">
+                      Part of{" "}
+                      {selectedTelemetry.matchedSpatial.barangays.length}
+                      -barangay zone (
                       {selectedTelemetry.matchedSpatial.barangays
                         .map(formatBarangayLabel)
                         .join(", ")}
@@ -512,35 +557,51 @@ export default function OutbreakMapOverview({
                     </div>
                   )}
 
-                {/* Quick 3-Column Cluster Metrics */}
-                <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-alisto-surface-border bg-white/85 p-2 text-center">
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-alisto-muted">
+                {/* CLUSTER METRICS */}
+
+                <div className="mt-3 grid grid-cols-3 divide-x divide-[var(--office-border)] rounded-lg border border-[var(--office-border)] bg-[var(--office-surface)] py-2.5 text-center">
+                  {/* INCIDENT COUNT */}
+
+                  <div className="min-w-0 px-1">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-[color:var(--office-text-muted)]">
                       Incidents
                     </div>
-                    <div className="font-display text-sm font-bold text-alisto-primary">
+
+                    <div className="mt-1 font-display text-lg font-extrabold leading-tight tabular-nums text-[color:var(--office-text)]">
                       {selectedTelemetry.incidentCount}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-alisto-muted">
+
+                  {/* BUFFER ZONE */}
+
+                  <div className="min-w-0 px-1">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-[color:var(--office-text-muted)]">
                       Buffer Zone
                     </div>
-                    <div className="font-display text-sm font-bold text-alisto-terracotta-dark">
-                      {selectedTelemetry.bufferKm} km
+
+                    <div className="mt-1 font-display text-base font-extrabold leading-tight tabular-nums text-[color:var(--office-text)]">
+                      {selectedTelemetry.bufferKm}
+
+                      <span className="ml-0.5 text-[10px] font-semibold">
+                        km
+                      </span>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-alisto-muted">
+
+                  {/* CRITICAL OR PENDING COUNT */}
+
+                  <div className="min-w-0 px-1">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-[color:var(--office-text-muted)]">
                       {selectedTelemetry.verifiedOrCritical > 0
                         ? "Critical"
                         : "Pending"}
                     </div>
+
                     <div
-                      className={`font-display text-sm font-bold ${
+                      className={`mt-1 font-display text-lg font-extrabold leading-tight tabular-nums ${
                         selectedTelemetry.verifiedOrCritical > 0
-                          ? "text-alisto-danger"
-                          : "text-amber-700"
+                          ? "text-[color:var(--office-danger)]"
+                          : "text-[color:var(--office-warning)]"
                       }`}
                     >
                       {selectedTelemetry.verifiedOrCritical > 0
@@ -550,61 +611,100 @@ export default function OutbreakMapOverview({
                   </div>
                 </div>
 
-                <dl className="mt-3 space-y-2 border-t border-alisto-surface-border pt-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-1.5 text-alisto-muted">
-                      <Sprout size={13} />
+                {/* ADDITIONAL OUTBREAK INFORMATION */}
+
+                <dl className="mt-3 space-y-2 border-t border-[var(--office-border)] pt-2.5 text-[11px]">
+                  {/* PRIMARY CROP */}
+
+                  <div className="flex items-start justify-between gap-2">
+                    <dt className="flex shrink-0 items-center gap-1.5 text-[color:var(--office-text-secondary)]">
+                      <Sprout
+                        size={14}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className="text-[color:var(--office-primary)]"
+                      />
+
                       <span>Primary Crop</span>
                     </dt>
-                    <dd className="font-semibold text-alisto-text">
+
+                    <dd className="min-w-0 break-words text-right font-semibold text-[color:var(--office-text)]">
                       {activeCluster.crop}
                     </dd>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-1.5 text-alisto-muted">
-                      <MapPin size={13} />
+                  {/* GPS COORDINATES */}
+
+                  <div className="flex items-start justify-between gap-2">
+                    <dt className="flex shrink-0 items-center gap-1.5 text-[color:var(--office-text-secondary)]">
+                      <MapPin
+                        size={14}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className="text-[color:var(--office-primary)]"
+                      />
+
                       <span>GPS</span>
                     </dt>
-                    <dd className="font-mono text-[11px] text-alisto-text">
+
+                    <dd className="min-w-0 break-words text-right font-mono text-[10px] text-[color:var(--office-text)]">
                       {activeCluster.coords}
                     </dd>
                   </div>
 
+                  {/* LAST UPDATED */}
+
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-1.5 text-alisto-muted">
-                      <Clock size={13} />
+                    <dt className="flex shrink-0 items-center gap-1.5 text-[color:var(--office-text-secondary)]">
+                      <Clock
+                        size={14}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className="text-[color:var(--office-primary)]"
+                      />
+
                       <span>Last Updated</span>
                     </dt>
+
                     <dd
                       title={
                         selectedTelemetry.lastUpdatedIso
                           ? new Date(
-                              selectedTelemetry.lastUpdatedIso
+                              selectedTelemetry.lastUpdatedIso,
                             ).toLocaleString()
                           : undefined
                       }
-                      className="inline-flex items-center gap-1 font-semibold text-alisto-primary"
+                      className="text-right font-semibold text-[color:var(--office-text)]"
                     >
-                      <span>
-                        {selectedTelemetry.lastUpdatedLabel ?? "Recently"}
-                      </span>
+                      {selectedTelemetry.lastUpdatedLabel ?? "Recently"}
                     </dd>
                   </div>
                 </dl>
               </div>
 
+              {/* OPEN FULL OUTBREAK MAP */}
+
               <button
                 type="button"
                 onClick={onViewMore}
-                className="mt-3.5 w-full rounded-xl border border-alisto-surface-border bg-white py-2 text-xs font-semibold text-alisto-primary transition hover:border-alisto-primary"
+                className="group mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-[var(--office-primary)] px-2 py-2 text-[11px] font-semibold text-[color:var(--office-on-primary)] transition-colors duration-200 hover:bg-[var(--office-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--office-primary)]"
               >
-                Open Full Outbreak Map
+                <span>Open Full Outbreak Map</span>
+
+                <ArrowRight
+                  size={14}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                  className="transition-transform duration-200 motion-safe:group-hover:translate-x-0.5"
+                />
               </button>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-alisto-surface-border bg-alisto-bubble-bg/60 p-4 text-center text-xs text-alisto-muted md:col-span-5">
-              Select a marker or buffer zone on the map to inspect cluster details.
+            /* NO SELECTED CLUSTER */
+
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] p-3 text-center text-xs text-[color:var(--office-text-muted)] md:col-span-5">
+              Select a marker or buffer zone on the map to inspect cluster
+              details.
             </div>
           )}
         </div>

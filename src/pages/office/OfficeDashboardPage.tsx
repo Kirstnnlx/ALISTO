@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, LayoutDashboard, ChevronRight } from "lucide-react";
 import OfficeShell, {
   type OfficeNavKey,
 } from "../../components/office/layout/OfficeShell";
@@ -68,7 +68,7 @@ export default function OfficeDashboardPage() {
       fetchedReports: OfficeReportItem[],
       fetchedExperts: OfficeExpertProfile[],
       staffProfile: CurrentOfficerProfile | null,
-      fetchedBulletins: OcvasBulletin[]
+      fetchedBulletins: OcvasBulletin[],
     ) => {
       setOfficer(staffProfile);
       setReports(fetchedReports);
@@ -79,10 +79,10 @@ export default function OfficeDashboardPage() {
       setClusters(builtClusters);
       setSelectedCluster((prev) =>
         prev
-          ? builtClusters.find((c) => c.id === prev.id) ??
+          ? (builtClusters.find((c) => c.id === prev.id) ??
             builtClusters[0] ??
-            null
-          : builtClusters[0] ?? null
+            null)
+          : (builtClusters[0] ?? null),
       );
 
       setExperts(
@@ -90,7 +90,7 @@ export default function OfficeDashboardPage() {
           const activeCases = fetchedReports.filter(
             (rep) =>
               rep.assigned_expert_id === exp.id &&
-              !["resolved", "rejected"].includes(rep.status.toLowerCase())
+              !["resolved", "rejected"].includes(rep.status.toLowerCase()),
           ).length;
 
           return {
@@ -98,10 +98,10 @@ export default function OfficeDashboardPage() {
             activeCases,
             dutyStatus: activeCases > 0 ? "In Field" : "Available",
           };
-        })
+        }),
       );
     },
-    []
+    [],
   );
 
   useEffect(() => {
@@ -114,28 +114,23 @@ export default function OfficeDashboardPage() {
       fetchOcvasBulletins(),
     ])
       .then(
-        ([
-          fetchedReports,
-          fetchedExperts,
-          staffProfile,
-          fetchedBulletins,
-        ]) => {
+        ([fetchedReports, fetchedExperts, staffProfile, fetchedBulletins]) => {
           if (ignore) return;
           applyDashboardPayload(
             fetchedReports,
             fetchedExperts,
             staffProfile,
-            fetchedBulletins
+            fetchedBulletins,
           );
           setError(null);
-        }
+        },
       )
       .catch((err: unknown) => {
         if (ignore) return;
         setError(
           err instanceof Error
             ? err.message
-            : "Unable to load OCVAS dashboard data."
+            : "Unable to load OCVAS dashboard data.",
         );
       })
       .finally(() => {
@@ -153,34 +148,30 @@ export default function OfficeDashboardPage() {
       setError(null);
 
       try {
-        const [
-          fetchedReports,
-          fetchedExperts,
-          staffProfile,
-          fetchedBulletins,
-        ] = await Promise.all([
-          getAllOfficeReports(),
-          getActiveExperts(),
-          getCurrentStaffProfile(),
-          fetchOcvasBulletins(),
-        ]);
+        const [fetchedReports, fetchedExperts, staffProfile, fetchedBulletins] =
+          await Promise.all([
+            getAllOfficeReports(),
+            getActiveExperts(),
+            getCurrentStaffProfile(),
+            fetchOcvasBulletins(),
+          ]);
         applyDashboardPayload(
           fetchedReports,
           fetchedExperts,
           staffProfile,
-          fetchedBulletins
+          fetchedBulletins,
         );
       } catch (err) {
         setError(
           err instanceof Error
             ? err.message
-            : "Unable to load OCVAS dashboard data."
+            : "Unable to load OCVAS dashboard data.",
         );
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [applyDashboardPayload]
+    [applyDashboardPayload],
   );
 
   const handleSilentRefresh = useCallback(() => {
@@ -204,17 +195,17 @@ export default function OfficeDashboardPage() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "incident_reports" },
-        scheduleRefresh
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "report_assessments" },
-        scheduleRefresh
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "ocvas_bulletins" },
-        scheduleRefresh
+        scheduleRefresh,
       )
       .subscribe();
 
@@ -233,7 +224,7 @@ export default function OfficeDashboardPage() {
 
   const handleDraftWarningFromCluster = async (
     cluster: SpatialOutbreakCluster,
-    insight?: GeminiClusterInsight
+    insight?: GeminiClusterInsight,
   ) => {
     try {
       const draft = await generateClusterWarningDraft(cluster, insight);
@@ -243,7 +234,7 @@ export default function OfficeDashboardPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to generate Early Warning draft from cluster."
+          : "Unable to generate Early Warning draft from cluster.",
       );
     }
   };
@@ -270,30 +261,56 @@ export default function OfficeDashboardPage() {
       {activeNav === "dashboard" ? (
         <div className="space-y-6">
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-alisto-primary">
-                OCVAS Command &amp; Resource Dashboard
-              </h1>
-              <p className="mt-0.5 text-sm text-alisto-muted">
-                Overview of Batangas City farmer reports, outbreak zones, field
-                experts, and supply dispatches
-              </p>
+          <div className="space-y-2 border-b border-[var(--office-border)] pb-3">
+            {/* BREADCRUMB */}
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--office-text-secondary)]">
+              <LayoutDashboard size={14} strokeWidth={1.8} aria-hidden="true" />
+
+              <span>Workspace</span>
+
+              <ChevronRight size={12} aria-hidden="true" />
+
+              <span className="font-semibold text-[color:var(--office-primary)]">
+                Dashboard
+              </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void loadDashboard(false)}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2.5 text-xs font-semibold text-alisto-primary hover:border-alisto-primary disabled:opacity-50"
-              >
-                <RefreshCw
-                  size={14}
-                  className={loading ? "animate-spin" : ""}
-                />
-                <span>Refresh</span>
-              </button>
+            {/* PAGE TITLE AND ACTIONS */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-[color:var(--office-text)]">
+                  Operations Overview
+                </h1>
+
+                <p className="mt-0.5 text-[12px] leading-normal text-[color:var(--office-text-secondary)]">
+                  Monitor farmer reports, outbreak zones, field experts, and
+                  resource dispatches.
+                </p>
+              </div>
+
+              {/* DASHBOARD ACTIONS */}
+              <div className="flex shrink-0 items-center gap-2.5 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => void loadDashboard(false)}
+                  disabled={loading}
+                  aria-busy={loading}
+                  className="group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--office-border)] bg-[var(--office-surface)] px-3 py-1.5 text-[12px] font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RefreshCw
+                    size={16}
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                    className={`text-[color:var(--office-primary)] ${
+                      loading
+                        ? "animate-spin motion-reduce:animate-none"
+                        : "transition-transform duration-300 motion-safe:group-hover:rotate-45"
+                    }`}
+                  />
+
+                  <span>{loading ? "Refreshing..." : "Refresh"}</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -306,10 +323,10 @@ export default function OfficeDashboardPage() {
             </div>
           )}
 
-          {/* Top + Middle Bento Grid */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="flex flex-col gap-6 xl:col-span-8">
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
               <OfficeStatCards stats={stats} loading={loading} />
+
               <OutbreakMapOverview
                 clusters={clusters}
                 selectedCluster={selectedCluster}
@@ -320,14 +337,16 @@ export default function OfficeDashboardPage() {
               />
             </div>
 
-            <FieldExpertsRoster
-              experts={experts}
-              loading={loading}
-              onAssignCase={() => {
-                setSelectedReportId(null);
-                setActiveNav("reports");
-              }}
-            />
+            <div className="relative min-h-0 min-w-0 xl:col-span-4">
+              <FieldExpertsRoster
+                experts={experts}
+                loading={loading}
+                onAssignCase={() => {
+                  setSelectedReportId(null);
+                  setActiveNav("reports");
+                }}
+              />
+            </div>
           </div>
 
           {/* Bottom Recent Reports Section */}
