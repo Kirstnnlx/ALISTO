@@ -1,4 +1,3 @@
-
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 
@@ -10,6 +9,7 @@ type OnboardingLayoutProps = {
 const TOTAL_STEPS = 4;
 
 const LOGO_PATH = "/images/branding/ALISTO%20logo.png";
+const OCVAS_LOGO_PATH = "/images/office/OCVAS-logo.png";
 
 const STEPS: {
   step: 1 | 2 | 3 | 4;
@@ -69,18 +69,38 @@ export default function OnboardingLayout({
         }}
       />
 
-      {/* Official ALIS'TO branding - same as Login Page */}
-      <header className="relative z-10 flex items-center justify-between gap-4 px-5 py-5 sm:px-8 md:px-12 lg:px-16">
-        <div className="flex min-w-0 flex-col items-start">
-          <img
-            src={LOGO_PATH}
-            alt="ALIS'TO"
-            className="h-11 w-auto max-w-full object-contain object-left sm:h-[52px]"
-          />
+      {/* Official OCVAS + ALIS'TO branding */}
+      <header className="relative z-10 px-5 py-5 sm:px-8 md:px-12 lg:px-16">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-start">
+          <div className="flex min-w-0 flex-col items-start">
+            <div className="flex items-center gap-0">
+              {/* OCVAS Logo */}
+              <div className="relative flex h-[42px] w-[52px] shrink-0 items-center justify-center overflow-hidden sm:h-[52px] sm:w-[64px]">
+                <img
+                  src={OCVAS_LOGO_PATH}
+                  alt="OCVAS Logo"
+                  className="absolute left-1/2 top-1/2 w-[92px] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain sm:w-[112px]"
+                />
+              </div>
 
-          <p className="mt-1 text-[10px] font-medium tracking-[0.02em] text-[#795D44] sm:text-[11px]">
-            Kaagapay ng mga magsasakang Pilipino
-          </p>
+              {/* Divider */}
+              <div
+                aria-hidden="true"
+                className="h-8 w-px shrink-0 bg-[#D8CCC0] sm:h-10"
+              />
+
+              {/* ALIS'TO Logo */}
+              <img
+                src={LOGO_PATH}
+                alt="ALIS'TO"
+                className="-ml-1 h-10 w-auto max-w-full object-contain object-left sm:h-[52px]"
+              />
+            </div>
+
+            <p className="mt-2 text-[10px] font-medium tracking-[0.02em] text-[#795D44] sm:text-[11px]">
+              Kaagapay ng mga magsasakang Pilipino
+            </p>
+          </div>
         </div>
       </header>
 
@@ -158,13 +178,8 @@ export default function OnboardingLayout({
                           : "text-[#92774F]"
                     }`}
                   >
-                    <span className="hidden sm:inline">
-                      {item.label}
-                    </span>
-
-                    <span className="sm:hidden">
-                      {item.shortLabel}
-                    </span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                    <span className="sm:hidden">{item.shortLabel}</span>
                   </span>
                 </div>
               );
@@ -175,9 +190,7 @@ export default function OnboardingLayout({
 
       {/* Main onboarding content */}
       <main className="relative z-10 px-4 py-6 sm:px-6 md:px-12 lg:px-16">
-        <div className="mx-auto max-w-4xl">
-          {children}
-        </div>
+        <div className="mx-auto max-w-4xl">{children}</div>
       </main>
     </div>
   );
