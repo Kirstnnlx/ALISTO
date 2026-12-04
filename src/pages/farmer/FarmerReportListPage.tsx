@@ -114,24 +114,15 @@ function getNextStepGuidance(report: FarmerReportItem): {
   }
 
   // 5. Stage 3: Needs Info or On-Site Inspection Underway
-  if (raw === "needs_info") {
-    return {
-      title: "Kailangan ng Karagdagang Impormasyon",
-      message:
-        "Humihingi ang OCVAS ng karagdagang detalye o malinaw na larawan. Makipag-ugnayan sa iyong barangay technician o eksperto.",
-      tone: "action",
-    };
-  }
-
-  if (report.stage === 3) {
-    return {
-      title: "Isinasagawa ang Pagsusuri sa Sakahan",
-      message: report.expert
-        ? `Nakatakda o kasalukuyang sinusuri ni ${report.expert.name} ang iyong sakahan. Maghintay ng resulta ng inspeksyon.`
-        : "Isinasagawa na ang pisikal na pagsusuri sa iyong sakahan. Maghintay ng susunod na abiso.",
-      tone: "waiting",
-    };
-  }
+  if (raw === "needs_info" || report.stage === 3) {
+  return {
+    title: "Isinasagawa ang Pagsusuri sa Sakahan",
+    message: report.expert
+      ? `Papunta o kasalukuyang nagsasagawa ng on-site inspection si ${report.expert.name} sa iyong sakahan. Maghintay ng resulta ng pagsusuri.`
+      : "Kasalukuyang isinasagawa ang on-site inspection sa iyong sakahan. Maghintay ng susunod na abiso.",
+    tone: "visit",
+  };
+}
 
   // 6. Stage 2: Under Review / Expert Assigned
   if (report.expert || report.stage === 2) {
@@ -473,21 +464,21 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
   const rawAssessment = report.expertAssessment;
   const assessment =
     rawAssessment?.findings &&
-    /\[[A-Za-z0-9\s-]+\]\s*:/.test(rawAssessment.findings)
+      /\[[A-Za-z0-9\s-]+\]\s*:/.test(rawAssessment.findings)
       ? parseExpertNotes(
-          rawAssessment.findings,
-          rawAssessment.revisitDate,
-          rawAssessment.assessedAt,
-        ).expertAssessment
+        rawAssessment.findings,
+        rawAssessment.revisitDate,
+        rawAssessment.assessedAt,
+      ).expertAssessment
       : rawAssessment;
 
   const hasExpertNotes = Boolean(
     assessment &&
-      (assessment.findings ||
-        assessment.recommendedAction ||
-        assessment.revisitDate ||
-        assessment.revisitStatus ||
-        assessment.revisitNote),
+    (assessment.findings ||
+      assessment.recommendedAction ||
+      assessment.revisitDate ||
+      assessment.revisitStatus ||
+      assessment.revisitNote),
   );
   const hasExpertSection = Boolean(report.expert || assessment);
 
@@ -650,9 +641,8 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
           {/* Expert Findings, Recommended Action & Follow-Up */}
           {hasExpertNotes && assessment ? (
             <div
-              className={`divide-y divide-[#F0E7DE] ${
-                report.expert ? "border-t border-[#EFE6DC]" : ""
-              }`}
+              className={`divide-y divide-[#F0E7DE] ${report.expert ? "border-t border-[#EFE6DC]" : ""
+                }`}
             >
               {/* Findings */}
               {assessment.findings && (
@@ -691,56 +681,55 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
               {(assessment.revisitDate ||
                 assessment.revisitStatus ||
                 assessment.revisitNote) && (
-                <div className="bg-[#F6FAF1] px-3.5 py-3 sm:px-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#466337]">
-                      Pagsubaybay sa Sakahan
-                    </span>
-
-                    {assessment.revisitStatus && (
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
-                          assessment.revisitStatus === "Follow-Up Completed"
-                            ? "bg-[#4F7040] text-[#FFF9F0]"
-                            : "border border-[#B7CAA3] bg-white text-[#354E2A]"
-                        }`}
-                      >
-                        {assessment.revisitStatus === "Follow-Up Completed"
-                          ? "Tapos na ang Follow-Up"
-                          : assessment.revisitStatus}
+                  <div className="bg-[#F6FAF1] px-3.5 py-3 sm:px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#466337]">
+                        Pagsubaybay sa Sakahan
                       </span>
+
+                      {assessment.revisitStatus && (
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${assessment.revisitStatus === "Follow-Up Completed"
+                              ? "bg-[#4F7040] text-[#FFF9F0]"
+                              : "border border-[#B7CAA3] bg-white text-[#354E2A]"
+                            }`}
+                        >
+                          {assessment.revisitStatus === "Follow-Up Completed"
+                            ? "Tapos na ang Follow-Up"
+                            : assessment.revisitStatus}
+                        </span>
+                      )}
+                    </div>
+
+                    {assessment.revisitDate && (
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[#2B4220]">
+                        <CalendarClock
+                          size={14}
+                          strokeWidth={2.2}
+                          className="shrink-0 text-[#4F7040]"
+                        />
+                        <span className="text-[13px] font-bold">
+                          {formatReportDate(assessment.revisitDate)}
+                        </span>
+                      </div>
+                    )}
+
+                    {assessment.revisitNote && (
+                      <p className="mt-1 whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.55] text-[#354E2A]">
+                        {assessment.revisitNote}
+                      </p>
+                    )}
+
+                    {assessment.revisitCompletedAt && (
+                      <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#466337]">
+                        <Clock size={11} className="shrink-0" />
+                        <span>
+                          {formatReportTimestamp(assessment.revisitCompletedAt)}
+                        </span>
+                      </p>
                     )}
                   </div>
-
-                  {assessment.revisitDate && (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-[#2B4220]">
-                      <CalendarClock
-                        size={14}
-                        strokeWidth={2.2}
-                        className="shrink-0 text-[#4F7040]"
-                      />
-                      <span className="text-[13px] font-bold">
-                        {formatReportDate(assessment.revisitDate)}
-                      </span>
-                    </div>
-                  )}
-
-                  {assessment.revisitNote && (
-                    <p className="mt-1 whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.55] text-[#354E2A]">
-                      {assessment.revisitNote}
-                    </p>
-                  )}
-
-                  {assessment.revisitCompletedAt && (
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#466337]">
-                      <Clock size={11} className="shrink-0" />
-                      <span>
-                        {formatReportTimestamp(assessment.revisitCompletedAt)}
-                      </span>
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
             </div>
           ) : (
             report.expert && (
@@ -789,9 +778,8 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
               size={14}
               strokeWidth={2.2}
               aria-hidden="true"
-              className={`shrink-0 transition-transform duration-200 ${
-                showSubmittedDetails ? "rotate-180" : ""
-              }`}
+              className={`shrink-0 transition-transform duration-200 ${showSubmittedDetails ? "rotate-180" : ""
+                }`}
             />
           </span>
         </button>
@@ -908,7 +896,6 @@ function ReportDetails({ report }: { report: FarmerReportItem }) {
 
 function ReportTimeline({ report }: { report: FarmerReportItem }) {
   const isRejected = report.rawStatus.toLowerCase() === "rejected";
-  const isNeedsInfo = report.rawStatus.toLowerCase() === "needs_info";
   const stage = report.stage;
   const stages = getProgressStages();
 
@@ -984,7 +971,7 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
               const number = index + 1;
               const reached = number <= stage;
               const current = number === stage && stage < 5;
-              const isNeedsInfoStep = number === 3 && isNeedsInfo;
+              const isInspectionStep = number === 3 && current;
               const stepTimestamp = getStepTimestamp(number, reached);
 
               return (
@@ -1002,11 +989,9 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
                         text-[11px] font-bold
                         ${
                           reached
-                            ? isNeedsInfoStep
-                              ? "border-[#C98A4B] bg-[#C98A4B] text-[#FFF9F0] ring-[3px] ring-[#F7E6CE]"
-                              : current
-                                ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0] ring-[3px] ring-[#DCE8D0]"
-                                : "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
+                            ? current
+                              ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0] ring-[3px] ring-[#DCE8D0]"
+                              : "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
                             : "border-[#C5B3A2] bg-[#F4EDE5] text-[#837468]"
                         }
                       `}
@@ -1042,16 +1027,8 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
                       </p>
 
                       {current && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            isNeedsInfoStep
-                              ? "bg-[#FDF3E3] text-[#916A2B]"
-                              : "bg-[#E5EDDA] text-[#354E2A]"
-                          }`}
-                        >
-                          {isNeedsInfoStep
-                            ? "Kailangan ng Detalye"
-                            : "Kasalukuyan"}
+                        <span className="rounded-full bg-[#E5EDDA] px-2 py-0.5 text-[10px] font-bold text-[#354E2A]">
+                          {isInspectionStep ? "Isinasagawa" : "Kasalukuyan"}
                         </span>
                       )}
                     </div>
@@ -1065,8 +1042,8 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
 
                     {reached ? (
                       <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
-                        {isNeedsInfoStep
-                          ? "Nakaantabay muna ang pagsusuri habang hinihingi ang karagdagang detalye o malinaw na larawan."
+                        {isInspectionStep
+                          ? "Kasalukuyang sinusuri nang personal ng field specialist ang kondisyon ng mga pananim sa bukid."
                           : item.description}
                       </p>
                     ) : (
@@ -1084,7 +1061,6 @@ function ReportTimeline({ report }: { report: FarmerReportItem }) {
     </div>
   );
 }
-
 // REPORT DETAILS POP-UP
 
 function ReportModal({
@@ -1768,31 +1744,31 @@ export default function FarmerReportListPage() {
     count: number;
     color: string;
   }[] = [
-    {
-      value: "all",
-      label: "Lahat",
-      count: reports.length,
-      color: "#493548",
-    },
-    {
-      value: "submitted",
-      label: "Naisumite",
-      count: submittedCount,
-      color: cardStatusColors.submitted,
-    },
-    {
-      value: "reviewing",
-      label: "Sinusuri",
-      count: reviewingCount,
-      color: cardStatusColors.reviewing,
-    },
-    {
-      value: "resolved",
-      label: "Nalutas",
-      count: resolvedCount,
-      color: cardStatusColors.resolved,
-    },
-  ];
+      {
+        value: "all",
+        label: "Lahat",
+        count: reports.length,
+        color: "#493548",
+      },
+      {
+        value: "submitted",
+        label: "Naisumite",
+        count: submittedCount,
+        color: cardStatusColors.submitted,
+      },
+      {
+        value: "reviewing",
+        label: "Sinusuri",
+        count: reviewingCount,
+        color: cardStatusColors.reviewing,
+      },
+      {
+        value: "resolved",
+        label: "Nalutas",
+        count: resolvedCount,
+        color: cardStatusColors.resolved,
+      },
+    ];
 
   const filteredReports = reports
     .filter(

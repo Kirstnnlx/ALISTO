@@ -70,7 +70,7 @@ function getStatusMessage(
     case "rejected":
       return "Hindi tinanggap o naisara ang ulat na ito.";
     case "needs_info":
-      return "May hinihinging karagdagang detalye para sa ulat mo.";
+      return "Isinasagawa na ang on-site inspection sa iyong sakahan.";
     case "reviewing":
       return "Sinusuri na ng OCVAS ang iyong ulat.";
     case "resolved":
