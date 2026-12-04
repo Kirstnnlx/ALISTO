@@ -67,3 +67,18 @@ export type FarmerReportItem = {
   rejectionReason: string | null;
   endorsedResource: FarmerEndorsedResource | null;
 };
+
+export interface OcvasBulletinItem {
+  id: string;
+  referenceCode: string;
+  bulletinType: string;
+  title: string;
+  content: string;
+  targetBarangays: string[];
+  status: string;
+  expiresAt: string | null;
+  issuedByName: string;
+  createdAt: string;
+  isBarangayMatch: boolean;
+  isCityWide: boolean;
+}
