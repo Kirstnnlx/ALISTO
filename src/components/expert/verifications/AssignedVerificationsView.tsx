@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+
+import { AlertTriangle, ClipboardList, MapPin, Inbox } from "lucide-react";
+
 import AssignedCasesList from "./AssignedCasesList";
 import ExpertChecklistTab from "./ExpertChecklistTab";
 import ExpertFarmerReportTab from "./ExpertFarmerReportTab";
+
 import type {
   ExpertAssignedCase,
   ExpertCaseTab,
@@ -15,44 +18,116 @@ interface AssignedVerificationsViewProps {
   initialSelectedCaseId?: string | null;
 }
 
+/* =========================================
+   REPORT STATUS STYLING
+========================================= */
+
+function getStatusClass(status: string): string {
+  switch (status.toLowerCase()) {
+    case "pending":
+    case "needs_info":
+      return "bg-[var(--expert-badge-warning-bg)] text-[color:var(--expert-badge-warning-text)]";
+
+    case "under_review":
+      return "bg-[var(--expert-badge-info-bg)] text-[color:var(--expert-badge-info-text)]";
+
+    case "verified":
+    case "resolved":
+      return "bg-[var(--expert-badge-success-bg)] text-[color:var(--expert-badge-success-text)]";
+
+    case "rejected":
+      return "bg-[var(--expert-badge-danger-bg)] text-[color:var(--expert-badge-danger-text)]";
+
+    default:
+      return "bg-[var(--expert-badge-neutral-bg)] text-[color:var(--expert-badge-neutral-text)]";
+  }
+}
+
+/* =========================================
+   VERIFICATION WORKSPACE TABS
+========================================= */
+
+const WORKSPACE_TABS = [
+  {
+    key: "verification",
+    label: "1. Field Checklist & Findings",
+    icon: ClipboardList,
+  },
+  {
+    key: "farmer",
+    label: "2. Farmer Report & GPS",
+    icon: MapPin,
+  },
+] as const;
+
+/* =========================================
+   ASSIGNED VERIFICATIONS WORKSPACE
+========================================= */
+
 export default function AssignedVerificationsView({
   cases,
   onRefresh,
   initialSelectedCaseId = null,
 }: AssignedVerificationsViewProps) {
+  /* =========================================
+     QUEUE FILTER AND CASE SELECTION
+  ========================================= */
+
   const [queueFilter, setQueueFilter] = useState<ExpertQueueFilter>(() => {
-    if (!initialSelectedCaseId) return "ACTIVE";
+    if (!initialSelectedCaseId) {
+      return "ACTIVE";
+    }
+
     const target = cases.find((c) => c.id === initialSelectedCaseId);
+
     if (
       target &&
       ["resolved", "rejected"].includes(target.status.toLowerCase())
     ) {
       return "ALL";
     }
+
     return "ACTIVE";
   });
+
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(
-    initialSelectedCaseId
+    initialSelectedCaseId,
   );
+
   const [activeTab, setActiveTab] = useState<ExpertCaseTab>("verification");
+
+  /* =========================================
+     BASELINE REPORT VERSION
+  ========================================= */
+
   const [baselineVersion, setBaselineVersion] = useState<{
     caseId: string;
     updatedAt: string | null;
   } | null>(null);
 
   const onRefreshRef = useRef(onRefresh);
+
   useEffect(() => {
     onRefreshRef.current = onRefresh;
   }, [onRefresh]);
 
+  /* =========================================
+     FILTERED REPORT QUEUE
+  ========================================= */
+
   const displayedCases = useMemo(() => {
     if (queueFilter === "ACTIVE") {
       return cases.filter(
-        (c) => !["resolved", "rejected"].includes(c.status.toLowerCase())
+        (c) => !["resolved", "rejected"].includes(c.status.toLowerCase()),
       );
     }
+
     return cases;
   }, [cases, queueFilter]);
+
+  /* =========================================
+     CURRENTLY SELECTED REPORT
+  ========================================= */
 
   const activeCase = useMemo(() => {
     return (
@@ -63,9 +138,13 @@ export default function AssignedVerificationsView({
   }, [displayedCases, selectedCaseId]);
 
   const activeCaseId = activeCase?.id ?? null;
+
   const activeCaseUpdatedAt = activeCase?.updated_at ?? null;
 
-  // Sync baseline version when selected case changes (avoids setState in useEffect)
+  /* =========================================
+     SYNCHRONIZE BASELINE VERSION
+  ========================================= */
+
   if (!activeCaseId && baselineVersion !== null) {
     setBaselineVersion(null);
   } else if (activeCaseId && baselineVersion?.caseId !== activeCaseId) {
@@ -75,11 +154,19 @@ export default function AssignedVerificationsView({
     });
   }
 
-  // Fresh read whenever the active case changes so expert never edits stale state
+  /* =========================================
+     REFRESH SELECTED REPORT
+  ========================================= */
+
   useEffect(() => {
     if (!activeCaseId) return;
+
     void onRefreshRef.current().catch(() => {});
   }, [activeCaseId]);
+
+  /* =========================================
+     REMOTE UPDATE DETECTION
+  ========================================= */
 
   const hasRemoteUpdate =
     Boolean(activeCase) &&
@@ -91,6 +178,7 @@ export default function AssignedVerificationsView({
 
   const handleSyncAndRefresh = async () => {
     await onRefresh();
+
     if (activeCase) {
       setBaselineVersion({
         caseId: activeCase.id,
@@ -99,9 +187,16 @@ export default function AssignedVerificationsView({
     }
   };
 
+  /* =========================================
+     WORKSPACE LAYOUT
+  ========================================= */
+
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_1fr]">
-      {/* Left Master Queue */}
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+      {/* =====================================
+          LEFT — ASSIGNED CASE QUEUE
+      ===================================== */}
+
       <AssignedCasesList
         allCases={cases}
         displayedCases={displayedCases}
@@ -111,84 +206,156 @@ export default function AssignedVerificationsView({
         onSelectCase={setSelectedCaseId}
       />
 
-      {/* Right Detail Workspace */}
+      {/* =====================================
+          RIGHT — DETAIL WORKSPACE
+      ===================================== */}
+
       {!activeCase ? (
-        <div className="rounded-2xl border border-alisto-surface-border bg-white p-10 text-center text-xs text-alisto-muted shadow-2xs">
-          No assigned verifications found.
+        /* EMPTY STATE */
+
+        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] px-6 py-10 text-center shadow-[var(--expert-shadow-sm)]">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[8px] bg-[var(--expert-surface-subtle)]">
+            <Inbox
+              size={22}
+              strokeWidth={1.6}
+              className="text-[color:var(--expert-text-secondary)]"
+              aria-hidden="true"
+            />
+          </div>
+
+          <p className="text-[12px] font-medium text-[color:var(--expert-text-secondary)]">
+            No assigned verifications found.
+          </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-alisto-surface-border bg-white shadow-2xs">
-          {/* Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-alisto-surface-border px-5 py-4">
-            <div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-mono font-bold text-alisto-primary">
+        /* ACTIVE REPORT WORKSPACE */
+
+        <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] shadow-[var(--expert-shadow-sm)]">
+          {/* =================================
+              REPORT IDENTIFICATION HEADER
+          ================================= */}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--expert-border)] px-4 py-4 sm:px-5">
+            <div className="min-w-0 flex-1">
+              {/* REFERENCE AND LOCATION */}
+
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                <span className="font-mono font-bold tracking-tight text-[color:var(--expert-text)]">
                   {activeCase.reference_code}
                 </span>
-                <span className="text-alisto-muted">
+
+                <span className="text-[color:var(--expert-text-secondary)]">
                   • Brgy. {activeCase.barangay}
                 </span>
               </div>
-              <h2 className="mt-1 font-display text-base font-bold capitalize text-alisto-text">
+
+              {/* REPORT TITLE */}
+
+              <h2 className="mt-1.5 font-display text-[18px] font-extrabold capitalize leading-tight tracking-tight text-[color:var(--expert-text)]">
                 {activeCase.crop_type} — Field Verification
               </h2>
             </div>
 
-            <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-bold capitalize text-sky-800">
-              {activeCase.status.replace("_", " ")}
+            {/* REPORT STATUS */}
+
+            <span
+              className={`inline-flex min-h-[24px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border-0 px-3 py-1 text-[11px] font-bold capitalize ${getStatusClass(
+                activeCase.status,
+              )}`}
+            >
+              {activeCase.status.replace(/_/g, " ")}
             </span>
           </div>
+
+          {/* =================================
+              REMOTE UPDATE WARNING
+          ================================= */}
 
           {hasRemoteUpdate && (
             <div
               role="status"
-              className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-900"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--expert-warning-border)] bg-[var(--expert-warning-bg)] px-4 py-3 sm:px-5"
             >
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={14} className="shrink-0 text-amber-700" />
-                <span>
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <AlertTriangle
+                  size={17}
+                  strokeWidth={1.8}
+                  className="mt-0.5 shrink-0 text-[color:var(--expert-warning)]"
+                  aria-hidden="true"
+                />
+
+                <span className="text-[11px] font-medium leading-relaxed text-[color:var(--expert-text)]">
                   Updated by OCVAS while you were reviewing. Your unsaved draft
                   is intact—sync before saving if needed.
                 </span>
               </div>
+
+              {/* ACKNOWLEDGE & SYNC */}
+
               <button
                 type="button"
                 onClick={() => void handleSyncAndRefresh()}
-                className="shrink-0 rounded-lg bg-amber-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-900"
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[6px] border-0 bg-[#986921] px-3 py-1.5 font-semibold text-white transition-colors hover:bg-[#80571B]"
+                style={{
+                  fontSize: "11px",
+                  lineHeight: "16px",
+                }}
               >
                 Acknowledge &amp; Sync
               </button>
             </div>
           )}
 
-          {/* 2-Tab Navigation */}
-          <div className="flex gap-5 overflow-x-auto border-b border-alisto-surface-border bg-alisto-bubble-bg px-5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("verification")}
-              className={`border-b-2 py-3 text-xs font-semibold whitespace-nowrap transition ${
-                activeTab === "verification"
-                  ? "border-alisto-terracotta-dark text-alisto-text"
-                  : "border-transparent text-alisto-muted hover:text-alisto-text"
-              }`}
+          {/* =================================
+              VERIFICATION WORKSPACE TABS
+          ================================= */}
+
+          <div className="border-b border-[var(--expert-border)] bg-[var(--expert-surface-subtle)] px-3 py-2.5 sm:px-4">
+            <div
+              role="group"
+              aria-label="Verification workspace views"
+              className="flex gap-2 overflow-x-auto"
             >
-              1. Field Checklist &amp; Findings
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("farmer")}
-              className={`border-b-2 py-3 text-xs font-semibold whitespace-nowrap transition ${
-                activeTab === "farmer"
-                  ? "border-alisto-terracotta-dark text-alisto-text"
-                  : "border-transparent text-alisto-muted hover:text-alisto-text"
-              }`}
-            >
-              2. Farmer Report &amp; GPS
-            </button>
+              {WORKSPACE_TABS.map((tab) => {
+                const isActive = activeTab === tab.key;
+
+                const Icon = tab.icon;
+
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 py-2 font-semibold transition-colors ${
+                      isActive
+                        ? "border-[var(--expert-tab-active-border)] bg-[var(--expert-tab-active-bg)] text-[color:var(--expert-tab-active-text)]"
+                        : "border-[var(--expert-border)] bg-[var(--expert-surface)] text-[color:var(--expert-text-secondary)] hover:border-[var(--expert-border-strong)] hover:bg-[var(--expert-surface-hover)] hover:text-[color:var(--expert-text)]"
+                    }`}
+                    style={{
+                      fontSize: "12px",
+                      lineHeight: "18px",
+                    }}
+                  >
+                    <Icon
+                      size={15}
+                      strokeWidth={1.8}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
+
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Tab Body */}
-          <div className="p-5">
+          {/* =================================
+              ACTIVE TAB CONTENT
+          ================================= */}
+
+          <div className="min-w-0 bg-[var(--expert-surface)] p-4 sm:p-5">
             {activeTab === "verification" ? (
               <ExpertChecklistTab
                 key={activeCase.id}
