@@ -20,14 +20,11 @@ import { supabase } from "../../lib/supabase";
 
 import {
   submitIncidentReport,
-  type SubmitReportResult,
-} from "../../lib/services/farmerReport";
-
-import {
   saveReportDraft,
   getReportDraft,
   clearReportDraft,
-} from "../../lib/services/reportDraft";
+  type SubmitReportResult,
+} from "../../lib/services/farmer";
 
 type ReportCategory = "pest" | "weather" | "water" | "other";
 
@@ -196,30 +193,37 @@ function ReviewPhotoIcon() {
 // POLAROID PHOTO PREVIEW FOR STEP 3
 
 function ReviewPhoto({ photo, index }: { photo: File; index: number }) {
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string>("");
 
   useEffect(() => {
-    const url = URL.createObjectURL(photo);
+    let cancelled = false;
+    const reader = new FileReader();
 
-    setPreviewUrl(url);
+    reader.onload = () => {
+      if (!cancelled && typeof reader.result === "string") {
+        setPreviewUrl(reader.result);
+      }
+    };
+
+    reader.readAsDataURL(photo);
 
     return () => {
-      URL.revokeObjectURL(url);
+      cancelled = true;
     };
   }, [photo]);
 
   return (
     <div
       className="
-        min-w-0 rounded-[8px]
+        min-w-0 rounded-lg
         border border-[#DDCFC1]
-        bg-white p-[5px]
+        bg-white p-1.25
       "
     >
       <div
         className="
           aspect-square overflow-hidden
-          rounded-[4px] bg-[#F5EEE6]
+          rounded-sm bg-[#F5EEE6]
         "
       >
         {previewUrl && (
@@ -776,7 +780,7 @@ export default function FarmerReportPage() {
   }
 
   return (
-    <div className="relative isolate min-h-screen overflow-x-clip bg-[#FFFDF8] text-[#493D50]">
+    <div className="relative isolate min-h-screen overflow-x-clip bg-[#FFFDF8] text-alisto-primary">
       {/* BACKGROUND */}
 
       <div
@@ -786,7 +790,7 @@ export default function FarmerReportPage() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[850px]"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-212.5"
         style={{
           background:
             "radial-gradient(ellipse 85% 650px at 0% 0%, rgba(255,209,139,0.78) 0%, rgba(255,226,173,0.55) 28%, rgba(255,240,212,0.28) 58%, transparent 100%)",
@@ -795,7 +799,7 @@ export default function FarmerReportPage() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[850px]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-212.5"
         style={{
           background:
             "radial-gradient(ellipse 95% 80% at 100% 100%, rgba(255,209,139,0.68) 0%, rgba(255,228,183,0.46) 28%, rgba(255,241,216,0.24) 55%, transparent 100%)",
@@ -808,23 +812,23 @@ export default function FarmerReportPage() {
         <FarmerNavigation />
       </div>
 
-      <main className="relative z-10 mx-auto w-full max-w-[560px] px-4 pb-32 pt-8 sm:px-6 sm:pt-10 lg:pb-16">
+      <main className="relative z-10 mx-auto w-full max-w-140 px-4 pb-32 pt-8 sm:px-6 sm:pt-10 lg:pb-16">
         {/* PAGE HEADER */}
 
         <header className="mb-7">
           <h1
             className="
-      font-[family-name:var(--font-display)]
+      font-display
       text-[23px] font-extrabold
       leading-tight tracking-tight
-      text-[#493D50]
+      text-alisto-primary
       sm:text-[28px]
     "
           >
             Mag-ulat ng Problema
           </h1>
 
-          <p className="mt-2 max-w-[440px] text-[12px] leading-relaxed text-[#795D44] sm:text-sm">
+          <p className="mt-2 max-w-110 text-[12px] leading-relaxed text-[#795D44] sm:text-sm">
             Ibahagi ang iyong obserbasyon upang makatulong sa agarang pagtugon.
           </p>
 
@@ -895,9 +899,9 @@ export default function FarmerReportPage() {
                     index === 2 ? "" : "flex-1"
                   }`}
                 >
-                  <div className="flex w-[64px] shrink-0 flex-col items-center gap-2 sm:w-[80px]">
+                  <div className="flex w-16 shrink-0 flex-col items-center gap-2 sm:w-20">
                     <span
-                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-[2px] text-base font-extrabold transition-all duration-300 sm:h-12 sm:w-12 ${
+                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 text-base font-extrabold transition-all duration-300 sm:h-12 sm:w-12 ${
                         completed
                           ? "border-[#607F14] bg-[#607F14] text-white shadow-[0_4px_12px_rgba(96,127,20,0.22)]"
                           : active
@@ -915,7 +919,7 @@ export default function FarmerReportPage() {
                     <span
                       className={`text-center text-[11px] transition-colors sm:text-xs ${
                         active
-                          ? "font-extrabold text-[#493D50]"
+                          ? "font-extrabold text-alisto-primary"
                           : completed
                             ? "font-bold text-[#607F14]"
                             : "font-medium text-[#8D857C]"
@@ -926,9 +930,9 @@ export default function FarmerReportPage() {
                   </div>
 
                   {index < 2 && (
-                    <div className="mt-[21px] min-w-0 flex-1 px-1 sm:mt-[23px]">
+                    <div className="mt-5.25 min-w-0 flex-1 px-1 sm:mt-5.75">
                       <div
-                        className={`h-[3px] w-full rounded-full ${
+                        className={`h-0.75 w-full rounded-full ${
                           step > number
                             ? "bg-[#607F14]"
                             : "bg-[repeating-linear-gradient(to_right,#D5D0C9_0px,#D5D0C9_10px,transparent_10px,transparent_18px)]"
@@ -947,7 +951,7 @@ export default function FarmerReportPage() {
         {profileError && (
           <div
             role="alert"
-            className="rounded-[12px] border-2 border-[#C9B9A3] bg-[#FFFDF7] px-5 py-7 text-center shadow-[0_4px_14px_rgba(73,61,80,0.09)]"
+            className="rounded-xl border-2 border-[#C9B9A3] bg-alisto-bubble-bg px-5 py-7 text-center shadow-[0_4px_14px_rgba(73,61,80,0.09)]"
           >
             <p className="text-sm font-extrabold">
               Hindi makuha ang impormasyon
@@ -998,10 +1002,10 @@ export default function FarmerReportPage() {
                           category: current.category === value ? "" : value,
                         }))
                       }
-                      className={`group relative flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-[12px] border-2 px-1.5 py-3 text-center transition-all duration-200 active:scale-[0.97] ${
+                      className={`group relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 px-1.5 py-3 text-center transition-all duration-200 active:scale-[0.97] ${
                         selected
                           ? "border-[#607F14] bg-[#E8EDCE] shadow-[0_5px_16px_rgba(96,127,20,0.20)]"
-                          : "border-[#C9B9A3] bg-[#FFFDF7] shadow-[0_4px_14px_rgba(73,61,80,0.10)] hover:-translate-y-0.5 hover:border-[#607F14] hover:bg-[#F1F5E4]"
+                          : "border-[#C9B9A3] bg-alisto-bubble-bg shadow-[0_4px_14px_rgba(73,61,80,0.10)] hover:-translate-y-0.5 hover:border-[#607F14] hover:bg-[#F1F5E4]"
                       }`}
                     >
                       {selected && (
@@ -1012,7 +1016,7 @@ export default function FarmerReportPage() {
 
                       <Icon />
 
-                      <span className="text-[9px] font-bold leading-[1.3] text-[#493D50] sm:text-[11px]">
+                      <span className="text-[9px] font-bold leading-[1.3] text-alisto-primary sm:text-[11px]">
                         {label}
                       </span>
                     </button>
@@ -1053,10 +1057,10 @@ export default function FarmerReportPage() {
                               current.assistance === value ? "" : value,
                           }))
                         }
-                        className={`group flex w-full items-center gap-3 rounded-[12px] border-2 px-3 py-2.5 text-left transition-all duration-200 active:scale-[0.99] ${
+                        className={`group flex w-full items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition-all duration-200 active:scale-[0.99] ${
                           selected
                             ? "border-[#607F14] bg-[#E8EDCE] shadow-[0_5px_16px_rgba(96,127,20,0.18)]"
-                            : "border-[#C9B9A3] bg-[#FFFDF7] shadow-[0_4px_14px_rgba(73,61,80,0.09)] hover:border-[#607F14] hover:bg-[#F1F5E4]"
+                            : "border-[#C9B9A3] bg-alisto-bubble-bg shadow-[0_4px_14px_rgba(73,61,80,0.09)] hover:border-[#607F14] hover:bg-[#F1F5E4]"
                         }`}
                       >
                         <span
@@ -1115,7 +1119,7 @@ export default function FarmerReportPage() {
                       description: event.target.value,
                     }))
                   }
-                  className="block min-h-[150px] w-full resize-y rounded-[12px] border-2 border-[#C9B9A3] bg-[#FFFDF7] px-4 py-3.5 pb-9 text-[13px] leading-[1.65] text-[#493D50] shadow-[0_4px_14px_rgba(73,61,80,0.09)] outline-none transition-all duration-200 placeholder:text-[12px] placeholder:leading-[1.65] placeholder:text-[#A79A8C] hover:border-[#8DAA51] focus:border-[#607F14] focus:ring-2 focus:ring-[#607F14]/15 sm:text-sm"
+                  className="block min-h-37.5 w-full resize-y rounded-xl border-2 border-[#C9B9A3] bg-alisto-bubble-bg px-4 py-3.5 pb-9 text-[13px] leading-[1.65] text-alisto-primaryimary shadow-[0_4px_14px_rgba(73,61,80,0.09)] outline-none transition-all duration-200 placeholder:text-[12px] placeholder:leading-[1.65] placeholder:text-[#A79A8C] hover:border-[#8DAA51] focus:border-[#607F14] focus:ring-2 focus:ring-[#607F14]/15 sm:text-sm"
                 />
 
                 <span className="pointer-events-none absolute bottom-3 right-3 text-[11px] text-[#92774F]">
@@ -1149,7 +1153,7 @@ export default function FarmerReportPage() {
                     {/* SELECTED CROPS */}
 
                     <div
-                      className={`flex min-h-[50px] flex-wrap items-center gap-2 rounded-[12px] border bg-white px-3 py-2 transition-colors ${
+                      className={`flex min-h-12.5 flex-wrap items-center gap-2 rounded-xlder bg-white px-3 py-2 transition-colors ${
                         cropDropdownOpen
                           ? "border-[#98A47B]"
                           : "border-[#D6C8B9]"
@@ -1158,9 +1162,9 @@ export default function FarmerReportPage() {
                       {form.selectedCrops.map((crop) => (
                         <span
                           key={crop}
-                          className="inline-flex min-h-[32px] max-w-full items-center gap-1 rounded-full border border-[#CCD8BC] bg-[#E9EFDF] py-0.5 pl-3 pr-1 text-[12px] font-semibold text-[#4F6538]"
+                          className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-[#CCD8BC] bg-[#E9EFDF] py-0.5 pl-3 pr-1 text-[12px] font-semibold text-[#4F6538]"
                         >
-                          <span className="min-w-0 break-words capitalize">
+                          <span className="min-w-0 wrap-break-wordword capitalize">
                             {crop}
                           </span>
 
@@ -1189,7 +1193,7 @@ export default function FarmerReportPage() {
                         onClick={() =>
                           setCropDropdownOpen((current) => !current)
                         }
-                        className="flex min-h-[36px] min-w-[110px] flex-1 items-center justify-between gap-2 rounded-md px-1 text-left transition-colors hover:text-[#4F6538] focus-visible:outline-2 focus-visible:outline-[#657D46] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex min-h-9 min-w-27.5 flex-1 items-center justify-between gap-2 rounded-md px-1 text-left transition-colors hover:text-[#4F6538] focus-visible:outline-2 focus-visible:outline-[#657D46] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span
                           className={`leading-tight ${
@@ -1222,12 +1226,12 @@ export default function FarmerReportPage() {
                     {cropDropdownOpen && hasRegisteredCrops && (
                       <div
                         id="registered-crop-options"
-                        className="mt-2 overflow-hidden rounded-[12px] border border-[#D6C8B9] bg-white"
+                        className="mt-2 overflow-hidden rounded-xl border border-[#D6C8B9] bg-white"
                       >
                         <div
                           role="group"
                           aria-label="Mga nakarehistrong pananim"
-                          className="max-h-[220px] space-y-1 overflow-y-auto p-1.5"
+                          className="max-h-55e-y-1 overflow-y-auto p-1.5"
                         >
                           {profile.crops.map((crop) => {
                             const selected = form.selectedCrops.includes(crop);
@@ -1235,10 +1239,10 @@ export default function FarmerReportPage() {
                             return (
                               <label
                                 key={crop}
-                                className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${
+                                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${
                                   selected
                                     ? "bg-[#F0F4EA] font-semibold text-[#4F6538]"
-                                    : "bg-white font-medium text-[#493D50] hover:bg-[#F0F4EA]"
+                                    : "bg-white font-medium text-alisto-primary hover:bg-[#F0F4EA]"
                                 }`}
                               >
                                 <input
@@ -1248,7 +1252,7 @@ export default function FarmerReportPage() {
                                   className="h-5 w-5 shrink-0 cursor-pointer accent-[#657D46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657D46]"
                                 />
 
-                                <span className="min-w-0 break-words capitalize">
+                                <span className="min-w-0 wrap-break-word capitalize">
                                   {crop}
                                 </span>
                               </label>
@@ -1267,7 +1271,7 @@ export default function FarmerReportPage() {
                           <button
                             type="button"
                             onClick={() => setCropDropdownOpen(false)}
-                            className="min-h-[40px] rounded-lg bg-[#657D46] px-4 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#4F6538] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657D46]"
+                            className="min-h-10nded-lg bg-[#657D46] px-4 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#4F6538] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657D46]"
                           >
                             Tapos na
                           </button>
@@ -1302,12 +1306,12 @@ export default function FarmerReportPage() {
                   </p>
 
                   <div
-                    className="flex min-h-[50px] items-center gap-3 rounded-[12px] border-2 border-[#C9B9A3] bg-[#F7F5ED] px-3.5 py-2.5 shadow-[0_3px_10px_rgba(73,61,80,0.08)]"
+                    className="flex min-h-12.5 items-center gap-3 rounded-xl border-2 border-[#C9B9A3] bg-[#F7F5ED] px-3.5 py-2.5 shadow-[0_3px_10px_rgba(73,61,80,0.08)]"
                     aria-label="Rehistradong lokasyon ng sakahan"
                   >
                     <FarmLocationIcon />
 
-                    <span className="min-w-0 flex-1 break-words text-[13px] font-bold text-[#493D50]">
+                    <span className="min-w-0 flex-1 wrap-break-word text-[13px] font-bold text-alisto-primary">
                       {hasRegisteredLocation
                         ? profile.barangay
                         : "Walang nakarehistrong lokasyon"}
@@ -1334,7 +1338,7 @@ export default function FarmerReportPage() {
             <button
               type="button"
               onClick={goToNextStep}
-              className="group relative mt-2 flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-[14px] border border-[#587717] bg-[#65851D] px-5 py-3 text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all duration-200 hover:-translate-y-[2px] hover:bg-[#587717] active:scale-[0.99]"
+              className="group relative mt-2 flex min-h-14 w-full items-center justify-center overflow-hidden rounded-[14px] border border-[#587717] bg-[#65851D] px-5 py-3 text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#587717] active:scale-[0.99]"
             >
               <span className="relative flex w-full items-center justify-center gap-3">
                 <span className="text-center text-[13px] font-bold sm:text-sm">
@@ -1370,12 +1374,12 @@ export default function FarmerReportPage() {
         {/* ====================================== */}
 
         {!profileError && profile && step === 3 && submissionResult && (
-          <section className="rounded-[16px] border-2 border-[#607F14] bg-[#FFFDF7] p-6 text-center shadow-[0_8px_28px_rgba(96,127,20,0.18)] sm:p-8">
+          <section className="rounded-2xl border-2 border-[#607F14] bg-alisto-bubble-bg p-6 text-center shadow-[0_8px_28px_rgba(96,127,20,0.18)] sm:p-8">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#E8EDCE] text-[#607F14] shadow-[0_4px_16px_rgba(96,127,20,0.25)]">
               <Check size={36} strokeWidth={3} />
             </div>
 
-            <h2 className="text-xl font-extrabold text-[#493D50] sm:text-2xl">
+            <h2 className="text-xl font-extrabold text-alisto-primary sm:text-2xl">
               Matagumpay na Naisumite ang Ulat!
             </h2>
 
@@ -1386,7 +1390,7 @@ export default function FarmerReportPage() {
 
             {/* REFERENCE NUMBER */}
 
-            <div className="mx-auto my-6 max-w-[360px] rounded-[12px] border-2 border-dashed border-[#A8BB7B] bg-[#F7F8ED] px-4 py-3.5 text-center">
+            <div className="mx-auto my-6 max-w-90 rounded-xl border-2 border-dashed border-[#A8BB7B] bg-[#F7F8ED] px-4 py-3.5 text-center">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#795D44]">
                 Reference Number
               </p>
@@ -1400,7 +1404,7 @@ export default function FarmerReportPage() {
               <button
                 type="button"
                 onClick={() => navigate("/farmer/dashboard")}
-                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#65851D] text-sm font-bold text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all hover:-translate-y-0.5 hover:bg-[#587717]"
+                className="flex min-h-12.5 w-full items-center justify-center gap-2 rounded-[14px] bg-[#65851D] text-sm font-bold text-white shadow-[0_5px_14px_rgba(69,95,20,0.17)] transition-all hover:-translate-y-0.5 hover:bg-[#587717]"
               >
                 Pumunta sa Dashboard
               </button>
@@ -1423,7 +1427,7 @@ export default function FarmerReportPage() {
 
                   scrollToTop();
                 }}
-                className="w-full py-2.5 text-xs font-bold text-[#795D44] transition-colors hover:text-[#493D50]"
+                className="w-full py-2.5 text-xs font-bold text-[#795D44] transition-colors hover:text-alisto-primary"
               >
                 Magsumite ng Isa Pang Ulat
               </button>
@@ -1442,7 +1446,7 @@ export default function FarmerReportPage() {
             <header>
               <h2
                 className="
-                    font-[family-name:var(--font-display)]
+                    font-display
                     text-[20px] font-extrabold
                     leading-tight tracking-tight
                     text-[#493548]
@@ -1469,7 +1473,7 @@ export default function FarmerReportPage() {
               <div
                 role="alert"
                 className="
-                    rounded-[12px]
+                    rounded-xl
                     border border-[#B75C48]/40
                     bg-[#FFF5F2] p-4
                     text-[12px] font-semibold
@@ -1484,13 +1488,13 @@ export default function FarmerReportPage() {
 
             <div
               className="
-                  relative isolate flex min-h-[76px]
+                  relative isolate flex min-h-19
                   items-center justify-center
-                  overflow-hidden rounded-[12px]
+                  overflow-hidden rounded-xl
                   border border-[#D8BBA9]
                   bg-[#F3DFD4]
                   px-4 py-5
-                  sm:min-h-[85px]
+                  sm:min-h-21.25
                 "
             >
               {/* Sunset agricultural illustration */}
@@ -1638,7 +1642,7 @@ export default function FarmerReportPage() {
               aria-labelledby="report-summary-heading"
               className="
                   overflow-hidden
-                  rounded-[16px]
+                  rounded-2xl
                   border border-[#CDB9A6]
                   bg-white
                 "
@@ -1674,7 +1678,7 @@ export default function FarmerReportPage() {
 
                     <p
                       className="
-                          mt-1 break-words
+                          mt-1 wrap-break-word
                           text-[14px] font-bold
                           leading-snug
                           text-[#493548]
@@ -1693,7 +1697,7 @@ export default function FarmerReportPage() {
                     disabled={isSubmitting}
                     aria-label="Baguhin ang detalye ng ulat"
                     className="
-                        group inline-flex min-h-[40px]
+                        group inline-flex min-h-10
                         shrink-0 cursor-pointer
                         items-center justify-center
                         rounded-md
@@ -1767,7 +1771,7 @@ export default function FarmerReportPage() {
 
                     <p
                       className="
-                          mt-1 break-words
+                          mt-1 wrap-break-word
                           text-[14px] font-bold
                           leading-snug
                           text-[#493548]
@@ -1807,7 +1811,7 @@ export default function FarmerReportPage() {
                         <span
                           key={crop}
                           className="
-                              max-w-full break-words
+                              max-w-full wrap-break-word
                               rounded-full
                               border border-[#CCD8BC]
                               bg-[#E9EFDF]
@@ -1843,7 +1847,7 @@ export default function FarmerReportPage() {
 
                       <p
                         className="
-                            min-w-0 break-words
+                            min-w-0 wrap-break-word
                             text-[13px] font-bold
                             leading-snug
                             text-[#493548]
@@ -1874,7 +1878,7 @@ export default function FarmerReportPage() {
 
                   <div
                     className="
-                        min-h-[78px]
+                        min-h-19.5
                         rounded-[10px]
                         border-[1.5px]
                         border-[#C5AE96]
@@ -1886,7 +1890,7 @@ export default function FarmerReportPage() {
                     <p
                       className="
                           whitespace-pre-wrap
-                          break-words
+                          wrap-break-word
                           text-[13px]
                           leading-[1.7]
                           text-[#493548]
@@ -1922,7 +1926,7 @@ export default function FarmerReportPage() {
                       disabled={isSubmitting}
                       aria-label="Baguhin ang mga inilakip na larawan"
                       className="
-                          group inline-flex min-h-[40px]
+                          group inline-flex min-h-10
                           shrink-0 cursor-pointer
                           items-center justify-center
                           rounded-md
@@ -1999,7 +2003,7 @@ export default function FarmerReportPage() {
                   ) : (
                     <div
                       className="
-                          flex min-h-[40px]
+                          flex min-h-10
                           items-center gap-2.5
                         "
                     >
@@ -2022,7 +2026,7 @@ export default function FarmerReportPage() {
 
               {/* SIGNATURE SUNSET ACCENT */}
 
-              <div aria-hidden="true" className="flex h-[4px] w-full">
+              <div aria-hidden="true" className="flex h-1 w-full">
                 <span className="flex-1 bg-[#D9AD91]" />
 
                 <span className="flex-1 bg-[#B97562]" />
@@ -2039,7 +2043,7 @@ export default function FarmerReportPage() {
               onClick={handleSubmitReport}
               className="
                   group relative flex
-                  min-h-[56px] w-full
+                  min-h-14 w-full
                   cursor-pointer items-center
                   justify-center overflow-hidden
                   rounded-[14px]
@@ -2048,7 +2052,7 @@ export default function FarmerReportPage() {
                   px-5 py-3 text-white
                   shadow-[0_5px_14px_rgba(69,95,20,0.17)]
                   transition-all duration-200
-                  hover:-translate-y-[2px]
+                  hover:-translate-y-0.5
                   hover:bg-[#587717]
                   active:scale-[0.99]
                   disabled:cursor-not-allowed
@@ -2097,7 +2101,7 @@ export default function FarmerReportPage() {
               disabled={isSubmitting}
               onClick={goBack}
               className="
-                  flex min-h-[40px] w-full
+                  flex min-h-10 w-full
                   cursor-pointer items-center
                   justify-center gap-2
                   rounded-lg py-2
