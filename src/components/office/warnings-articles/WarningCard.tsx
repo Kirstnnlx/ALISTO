@@ -9,6 +9,7 @@ import {
   MapPin,
   Users,
 } from "lucide-react";
+
 import type { OcvasBulletin } from "../../../lib/services/office/bulletins";
 
 interface WarningCardProps {
@@ -18,10 +19,17 @@ interface WarningCardProps {
   onArchive: (bulletin: OcvasBulletin) => void;
 }
 
+/* =========================================
+   DATE FORMATTING
+========================================= */
+
 function formatDate(iso: string | null): string {
   if (!iso) return "No expiry";
+
   const parsed = Date.parse(iso);
+
   if (Number.isNaN(parsed)) return "No expiry";
+
   return new Intl.DateTimeFormat("en-PH", {
     month: "short",
     day: "numeric",
@@ -31,6 +39,20 @@ function formatDate(iso: string | null): string {
   }).format(new Date(parsed));
 }
 
+/* =========================================
+   PUBLICATION ACTION STYLING
+========================================= */
+
+const actionClass =
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
+const pillClass =
+  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold leading-none";
+
+/* =========================================
+   WARNING / ARTICLE PUBLICATION
+========================================= */
+
 export default function WarningCard({
   bulletin,
   isBusy = false,
@@ -39,25 +61,32 @@ export default function WarningCard({
 }: WarningCardProps) {
   const isEarlyWarning = bulletin.bulletin_type === "early_warning";
 
+  /* =======================================
+     PUBLICATION STATUS COLORS
+  ======================================= */
+
   const lifecycleBadge = {
     active: {
       label: "Active",
-      className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      className: "bg-[#D5EFDF] text-[#24634B]",
       icon: CheckCircle2,
     },
+
     expiring_soon: {
       label: "Expiring Soon",
-      className: "border-amber-200 bg-amber-50 text-amber-800",
+      className: "bg-[#FBE2B4] text-[#805315]",
       icon: Clock,
     },
+
     expired: {
       label: "Expired",
-      className: "border-stone-300 bg-stone-100 text-stone-700",
+      className: "bg-[#E0E5EA] text-[#52636D]",
       icon: CalendarClock,
     },
+
     archived: {
       label: "Archived",
-      className: "border-stone-200 bg-stone-50 text-stone-500",
+      className: "bg-[#E8E8E8] text-[#626262]",
       icon: Archive,
     },
   }[bulletin.lifecycle];
@@ -65,100 +94,195 @@ export default function WarningCard({
   const StatusIcon = lifecycleBadge.icon;
 
   return (
-    <article
-      className={`rounded-2xl border p-4 transition ${
-        bulletin.lifecycle === "archived" || bulletin.lifecycle === "expired"
-          ? "border-alisto-surface-border/70 bg-white/65 opacity-85"
-          : "border-alisto-surface-border bg-white shadow-xs"
-      }`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-md bg-alisto-bubble-bg px-2 py-0.5 font-mono text-[11px] font-bold text-alisto-primary">
+    <article className="min-w-0 bg-[var(--office-surface)] px-4 py-5 sm:px-5">
+      {/* =====================================
+          PUBLICATION IDENTIFIERS & ACTIONS
+      ===================================== */}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        {/* REFERENCE CODE & BADGES */}
+
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {/* REFERENCE CODE */}
+
+          <span className="mr-1 font-mono text-[11px] font-semibold tracking-tight text-[color:var(--office-text-secondary)]">
             {bulletin.reference_code}
           </span>
 
+          {/* PUBLICATION TYPE */}
+
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+            className={`${pillClass} ${
               isEarlyWarning
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-sky-200 bg-sky-50 text-sky-800"
+                ? "bg-[#F6D5D3] text-[#973D37]"
+                : "bg-[#CDE8D8] text-[#24634B]"
             }`}
           >
             {isEarlyWarning ? (
-              <AlertTriangle size={11} />
+              <AlertTriangle size={11} strokeWidth={2} className="shrink-0" />
             ) : (
-              <FileText size={11} />
+              <FileText size={11} strokeWidth={2} className="shrink-0" />
             )}
+
             {isEarlyWarning ? "Early Warning" : "Reference Article"}
           </span>
 
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${lifecycleBadge.className}`}
-          >
-            <StatusIcon size={11} />
+          {/* PUBLICATION STATUS */}
+
+          <span className={`${pillClass} ${lifecycleBadge.className}`}>
+            <StatusIcon size={11} strokeWidth={2} className="shrink-0" />
+
             {lifecycleBadge.label}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        {/* ===================================
+            EDIT & ARCHIVE ACTIONS
+        =================================== */}
+
+        <div className="flex shrink-0 items-center gap-1">
+          {/* EDIT */}
+
           <button
             type="button"
             disabled={isBusy}
             onClick={() => onEdit(bulletin)}
-            className="inline-flex items-center gap-1 rounded-lg border border-alisto-surface-border bg-white px-2.5 py-1 text-xs font-semibold text-alisto-primary transition hover:border-alisto-primary disabled:opacity-50"
+            className={`${actionClass} text-[color:var(--office-text-secondary)] hover:bg-[var(--office-surface-hover)] hover:text-[color:var(--office-text)]`}
+            style={{ fontSize: "11px" }}
           >
-            <Edit3 size={12} />
+            <Edit3 size={13} strokeWidth={1.8} />
+
             <span>Edit</span>
           </button>
 
           {bulletin.status !== "archived" && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onArchive(bulletin)}
-              className="inline-flex items-center gap-1 rounded-lg border border-alisto-surface-border bg-white px-2.5 py-1 text-xs font-semibold text-alisto-muted transition hover:border-red-300 hover:text-red-700 disabled:opacity-50"
-            >
-              <Archive size={12} />
-              <span>Archive</span>
-            </button>
+            <>
+              <div className="h-3.5 w-px bg-[var(--office-border)]" />
+
+              {/* ARCHIVE */}
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onArchive(bulletin)}
+                className={`${actionClass} text-[color:var(--office-danger)] hover:bg-[var(--office-danger-bg)]`}
+                style={{ fontSize: "11px" }}
+              >
+                <Archive size={13} strokeWidth={1.8} />
+
+                <span>Archive</span>
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      <h3 className="mt-2.5 font-display text-base font-bold text-alisto-primary">
+      {/* =====================================
+          PUBLICATION HEADLINE
+      ===================================== */}
+
+      <h3 className="mt-3 break-words font-display text-[18px] font-extrabold leading-snug tracking-tight text-[color:var(--office-text)]">
         {bulletin.title}
       </h3>
 
-      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-alisto-text">
+      {/* =====================================
+          ISSUING OFFICER & PUBLICATION DATE
+      ===================================== */}
+
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-relaxed text-[color:var(--office-text-secondary)]">
+        <span>
+          Issued by{" "}
+          <strong className="font-semibold text-[color:var(--office-text)]">
+            {bulletin.issued_by_name}
+          </strong>
+        </span>
+
+        <span aria-hidden="true">•</span>
+
+        <span>{formatDate(bulletin.created_at)}</span>
+      </div>
+
+      {/* =====================================
+          COMPLETE PUBLICATION CONTENT
+      ===================================== */}
+
+      <p className="mt-3 whitespace-pre-line break-words text-[12px] leading-[1.85] text-[color:var(--office-text)]">
         {bulletin.content}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-alisto-surface-border/70 pt-2.5 text-[11px] text-alisto-muted">
-        <span className="inline-flex items-center gap-1 font-semibold text-alisto-primary">
-          <MapPin size={12} className="text-alisto-terracotta-dark" />
-          {bulletin.target_barangays.length > 0
-            ? bulletin.target_barangays.join(", ")
-            : "All Batangas City Barangays"}
-        </span>
+      {/* =====================================
+          PUBLICATION COVERAGE & METADATA
+      ===================================== */}
 
-        <span className="inline-flex items-center gap-1 font-semibold text-alisto-earth">
-          <Users size={12} />
-          {bulletin.recipient_count.toLocaleString()} targeted farmer
-          {bulletin.recipient_count === 1 ? "" : "s"}
-        </span>
+      <div
+        className="mt-4 space-y-3 rounded-md p-3.5"
+        style={{
+          backgroundColor:
+            "color-mix(in srgb, var(--office-surface) 85%, var(--office-text) 15%)",
+        }}
+      >
+        {/* TARGET BARANGAYS */}
 
-        {bulletin.expires_at && (
-          <span className="inline-flex items-center gap-1">
-            <CalendarClock size={12} />
-            Expires: {formatDate(bulletin.expires_at)}
+        <div className="flex items-start gap-2.5">
+          <MapPin
+            size={17}
+            strokeWidth={2}
+            className="mt-0.5 shrink-0 text-[color:var(--office-success)]"
+          />
+
+          <div className="min-w-0 flex-1">
+            <span className="block text-[12px] font-bold text-[color:var(--office-text)]">
+              Target Barangays
+            </span>
+
+            <p className="mt-1 break-words text-[12px] font-medium leading-relaxed text-[color:var(--office-text)]">
+              {bulletin.target_barangays.length > 0
+                ? bulletin.target_barangays.join(", ")
+                : "All Batangas City Barangays"}
+            </p>
+          </div>
+        </div>
+
+        {/* RECIPIENT COUNT & EXPIRATION */}
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--office-border-strong)] pt-2.5">
+          {/* TARGETED FARMERS */}
+
+          <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[color:var(--office-text)]">
+            <Users
+              size={16}
+              strokeWidth={1.8}
+              className="shrink-0 text-[color:var(--office-success)]"
+            />
+
+            <span>
+              <strong className="font-bold">
+                {bulletin.recipient_count.toLocaleString()}
+              </strong>{" "}
+              targeted farmer
+              {bulletin.recipient_count === 1 ? "" : "s"}
+            </span>
           </span>
-        )}
 
-        <span className="ml-auto">
-          Issued by <strong>{bulletin.issued_by_name}</strong> •{" "}
-          {formatDate(bulletin.created_at)}
-        </span>
+          {/* EXPIRATION DATE */}
+
+          {bulletin.expires_at && (
+            <span className="inline-flex items-center gap-2 text-[12px] text-[color:var(--office-text)]">
+              <CalendarClock
+                size={16}
+                strokeWidth={1.8}
+                className="shrink-0 text-[color:var(--office-warning)]"
+              />
+
+              <span>
+                Expires:{" "}
+                <strong className="font-semibold">
+                  {formatDate(bulletin.expires_at)}
+                </strong>
+              </span>
+            </span>
+          )}
+        </div>
       </div>
     </article>
   );

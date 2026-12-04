@@ -1,5 +1,17 @@
-import { Layers, Radio, RefreshCw, Search } from "lucide-react";
-import type { MapLayerMode, SurveillanceFilter } from "../../../lib/services/office";
+import {
+  Layers,
+  Radio,
+  RefreshCw,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  LayoutGrid,
+} from "lucide-react";
+
+import type {
+  MapLayerMode,
+  SurveillanceFilter,
+} from "../../../lib/services/office";
 
 interface OutbreakMapControlsProps {
   isLiveConnected: boolean;
@@ -25,6 +37,31 @@ interface OutbreakMapControlsProps {
   refreshing?: boolean;
 }
 
+/* STATUS FILTER COLORS */
+
+const FILTER_COLORS = {
+  all: {
+    accent: "var(--office-text)",
+    activeBackground: "#24343D",
+  },
+  active_outbreak: {
+    accent: "var(--office-danger)",
+    activeBackground: "#AB3939",
+  },
+  in_field: {
+    accent: "var(--office-info)",
+    activeBackground: "#365F7D",
+  },
+  pending: {
+    accent: "var(--office-warning)",
+    activeBackground: "#986921",
+  },
+  resolved: {
+    accent: "var(--office-success)",
+    activeBackground: "#24634B",
+  },
+};
+
 export default function OutbreakMapControls({
   isLiveConnected,
   telemetry,
@@ -43,146 +80,334 @@ export default function OutbreakMapControls({
   onRefreshReports,
   refreshing = false,
 }: OutbreakMapControlsProps) {
+  const filters = [
+    {
+      key: "all",
+      label: "All Active",
+      count: totalValidCount,
+    },
+    {
+      key: "active_outbreak",
+      label: "Outbreaks",
+    },
+    {
+      key: "in_field",
+      label: "Field Inspection",
+    },
+    {
+      key: "pending",
+      label: "Pending Review",
+    },
+    {
+      key: "resolved",
+      label: "Resolved",
+    },
+  ] as const;
+
+  const mapLayers = [
+    {
+      key: "street",
+      label: "Street Map",
+    },
+    {
+      key: "satellite",
+      label: "Satellite",
+    },
+    {
+      key: "topo",
+      label: "Terrain",
+    },
+  ] as const;
+
   return (
     <>
-      {/* Top Executive Header + Right-Aligned Refresh Action */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl font-bold text-alisto-primary">
-              Geospatial Outbreak Surveillance
-            </h1>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                isLiveConnected
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-alisto-surface-border bg-white text-alisto-muted"
-              }`}
-            >
-              <Radio
-                size={12}
-                className={
-                  isLiveConnected ? "animate-pulse text-emerald-600" : ""
-                }
-              />
-              {isLiveConnected ? "Live Telemetry" : "Synced"}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-alisto-muted">
-            Hybrid Haversine spatial clustering &amp; Gemini epidemiological radar across Batangas City • PII masked per RA 10173
-          </p>
+      {/* PAGE HEADER */}
+
+      <div className="space-y-2 border-b border-[var(--office-border)] pb-3">
+        {/* BREADCRUMB */}
+
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--office-text-secondary)]">
+          <LayoutGrid size={14} strokeWidth={1.8} aria-hidden="true" />
+
+          <span>Workspace</span>
+
+          <ChevronRight size={12} aria-hidden="true" />
+
+          <span className="font-semibold text-[color:var(--office-primary)]">
+            Outbreak Map
+          </span>
         </div>
 
-        {onRefreshReports && (
-          <button
-            type="button"
-            onClick={onRefreshReports}
-            disabled={refreshing}
-            title="Refresh map data"
-            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-alisto-surface-border bg-white px-3.5 py-2 text-xs font-semibold text-alisto-primary shadow-xs transition hover:border-alisto-primary disabled:opacity-50 sm:self-auto"
-          >
-            <RefreshCw
-              size={13}
-              className={refreshing ? "animate-spin" : ""}
-            />
-            <span>Refresh</span>
-          </button>
-        )}
+        {/* PAGE TITLE AND REFRESH */}
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-[color:var(--office-text)]">
+                Outbreak Surveillance
+              </h1>
+
+              {/* LIVE CONNECTION INDICATOR */}
+
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                  isLiveConnected
+                    ? "text-[color:var(--office-success)]"
+                    : "text-[color:var(--office-text-muted)]"
+                }`}
+              >
+                <Radio size={13} strokeWidth={2} aria-hidden="true" />
+
+                {isLiveConnected ? "Live Monitoring" : "Not Live"}
+              </span>
+            </div>
+
+            <p className="mt-0.5 text-[12px] leading-normal text-[color:var(--office-text-secondary)]">
+              Monitor agricultural incidents and outbreak zones across Batangas
+              City.
+            </p>
+          </div>
+
+          {/* REFRESH BUTTON */}
+
+          {onRefreshReports && (
+            <button
+              type="button"
+              onClick={onRefreshReports}
+              disabled={refreshing}
+              aria-busy={refreshing}
+              title="Refresh map data"
+              className="group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--office-border)] bg-[var(--office-surface)] px-3 py-1.5 text-[12px] font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                strokeWidth={1.8}
+                aria-hidden="true"
+                className={`text-[color:var(--office-primary)] ${
+                  refreshing
+                    ? "animate-spin motion-reduce:animate-none"
+                    : "transition-transform duration-300 motion-safe:group-hover:rotate-45"
+                }`}
+              />
+
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Interactive Command Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-alisto-surface-border bg-alisto-surface p-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { key: "all", label: `All Active (${totalValidCount})` },
-              { key: "active_outbreak", label: "Pulsing Outbreaks" },
-              { key: "in_field", label: "Field Inspection" },
-              { key: "pending", label: "Pending Review" },
-              { key: "resolved", label: "Resolved" },
-            ] as const
-          ).map((item) => {
+      {/* MAP FILTER CONTAINER */}
+
+      <div className="space-y-3 rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] p-3.5 shadow-[var(--office-shadow-sm)]">
+        {/* STATUS FILTERS */}
+
+        <div
+          role="group"
+          aria-label="Filter outbreak map by status"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {filters.map((item) => {
             const active = filterMode === item.key;
+            const colors = FILTER_COLORS[item.key];
+
             return (
               <button
                 key={item.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onFilterModeChange(item.key)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? "bg-alisto-primary text-white shadow-xs"
-                    : "border border-alisto-surface-border bg-white text-alisto-text hover:border-alisto-primary/40"
-                }`}
+                style={{
+                  backgroundColor: active ? colors.activeBackground : undefined,
+
+                  borderColor: active
+                    ? colors.activeBackground
+                    : "var(--office-border-strong)",
+
+                  borderTopColor: active
+                    ? colors.activeBackground
+                    : colors.accent,
+
+                  color: active ? "#FFFFFF" : "var(--office-text)",
+                }}
+                className={`
+                  inline-flex
+                  h-10
+                  cursor-pointer
+                  items-center
+                  justify-center
+                  gap-2
+                  whitespace-nowrap
+                  rounded-[6px]
+                  border
+                  border-t-[3px]
+                  px-3
+                  text-xs
+                  font-semibold
+                  transition-all
+                  duration-150
+                  focus-visible:outline-2
+                  focus-visible:outline-offset-2
+                  focus-visible:outline-[var(--office-primary)]
+                  ${
+                    active
+                      ? "shadow-2xs hover:brightness-110"
+                      : "bg-[var(--office-surface)] hover:bg-[var(--office-surface-hover)]"
+                  }
+                `}
               >
-                {item.label}
+                <span>{item.label}</span>
+
+                {"count" in item && (
+                  <span
+                    style={{
+                      backgroundColor: active
+                        ? "rgba(255,255,255,0.18)"
+                        : "var(--office-surface-subtle)",
+
+                      borderColor: active
+                        ? "rgba(255,255,255,0.4)"
+                        : "var(--office-border-strong)",
+
+                      color: active ? "#FFFFFF" : "var(--office-text)",
+                    }}
+                    className="inline-flex min-w-5 items-center justify-center rounded-[4px] border px-1.5 py-1 text-[10px] font-bold leading-none tabular-nums"
+                  >
+                    {item.count}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        {/* DIVIDER */}
+
+        <div className="h-px bg-[var(--office-border)]" />
+
+        {/* SEARCH AND MAP CONTROLS */}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* SEARCH */}
+
+          <div className="relative min-w-0 flex-[1_1_240px]">
             <Search
-              size={13}
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-alisto-muted"
+              size={16}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--office-text-muted)]"
             />
+
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.target.value)}
               placeholder="Search barangay, crop, pest..."
-              className="w-44 rounded-xl border border-alisto-surface-border bg-white py-1.5 pr-3 pl-8 text-xs text-alisto-text outline-none focus:border-alisto-primary sm:w-52"
+              aria-label="Search outbreak map"
+              className="h-10 w-full rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] pl-9 pr-3 text-xs font-medium text-[color:var(--office-text)] transition-colors placeholder:text-[color:var(--office-text-muted)] hover:border-[var(--office-primary)] focus:border-[var(--office-primary)] focus:bg-[var(--office-surface)] focus:outline-none"
             />
           </div>
 
-          <select
-            value={cropFilter}
-            onChange={(e) => onCropFilterChange(e.target.value)}
-            aria-label="Filter by crop"
-            className="rounded-xl border border-alisto-surface-border bg-white px-3 py-1.5 text-xs font-semibold text-alisto-text outline-none focus:border-alisto-primary"
-          >
-            <option value="all">All Crops</option>
-            {cropOptions.map((crop) => (
-              <option key={crop} value={crop}>
-                {crop}
-              </option>
-            ))}
-          </select>
+          {/* CROP FILTER */}
+
+          <div className="relative">
+            <select
+              value={cropFilter}
+              onChange={(e) => onCropFilterChange(e.target.value)}
+              aria-label="Filter by crop"
+              className="h-10 min-w-36 cursor-pointer appearance-none rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] pl-3 pr-9 text-xs font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] focus:border-[var(--office-primary)] focus:outline-none"
+            >
+              <option value="all">All Crops</option>
+
+              {cropOptions.map((crop) => (
+                <option key={crop} value={crop}>
+                  {crop}
+                </option>
+              ))}
+            </select>
+
+            <ChevronDown
+              size={15}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--office-text)]"
+            />
+          </div>
+
+          {/* CLUSTER ZONES TOGGLE */}
 
           <button
             type="button"
             onClick={onToggleClusterZones}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              showClusterZones
-                ? "border-alisto-terracotta-dark/40 bg-alisto-bubble-bg text-alisto-primary"
-                : "border-alisto-surface-border bg-white text-alisto-muted"
-            }`}
+            aria-pressed={showClusterZones}
+            title={
+              showClusterZones ? "Hide outbreak zones" : "Show outbreak zones"
+            }
+            className={`
+              inline-flex
+              h-10
+              shrink-0
+              cursor-pointer
+              items-center
+              justify-center
+              gap-2
+              whitespace-nowrap
+              rounded-[6px]
+              border
+              px-3
+              text-xs
+              font-semibold
+              transition-colors
+              ${
+                showClusterZones
+                  ? "border-[#30755D] bg-[#30755D] text-white hover:bg-[#28634F]"
+                  : "border-[var(--office-border-strong)] bg-[var(--office-surface)] text-[color:var(--office-text)] hover:border-[var(--office-primary)]"
+              }
+            `}
           >
-            <Layers size={13} />
+            <Layers size={15} strokeWidth={1.8} />
+
             <span>Zones ({telemetry.clusterCount})</span>
           </button>
 
-          <div className="flex items-center rounded-xl border border-alisto-surface-border bg-white p-0.5">
-            {(
-              [
-                { key: "street", label: "Street Map" },
-                { key: "satellite", label: "Satellite" },
-                { key: "topo", label: "Terrain" },
-              ] as const
-            ).map((mode) => (
-              <button
-                key={mode.key}
-                type="button"
-                onClick={() => onLayerModeChange(mode.key)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  layerMode === mode.key
-                    ? "bg-alisto-primary text-white"
-                    : "text-alisto-muted hover:text-alisto-primary"
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
+          {/* MAP LAYER SELECTOR */}
+
+          <div
+            role="group"
+            aria-label="Map display mode"
+            className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] p-1"
+          >
+            {mapLayers.map((mode) => {
+              const active = layerMode === mode.key;
+
+              return (
+                <button
+                  key={mode.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onLayerModeChange(mode.key)}
+                  className={`
+                    inline-flex
+                    h-full
+                    cursor-pointer
+                    items-center
+                    justify-center
+                    whitespace-nowrap
+                    rounded-[4px]
+                    px-3
+                    text-[11px]
+                    font-semibold
+                    transition-colors
+                    ${
+                      active
+                        ? "bg-[#30755D] text-white shadow-2xs"
+                        : "text-[color:var(--office-text)] hover:bg-[var(--office-surface-hover)]"
+                    }
+                  `}
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
