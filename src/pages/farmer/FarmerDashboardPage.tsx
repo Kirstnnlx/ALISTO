@@ -9,12 +9,16 @@ import FarmerReportTracker from "../../components/farmer/FarmerReportTracker";
 import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus";
 import AlistoLogo from "../../components/AlistoLogo";
 import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
+import FarmerAdvisoriesSection from "../../components/farmer/FarmerAdvisoriesSection";
 
 import { getMyProfile } from "../../lib/services/profile";
 import {
+  getActiveOcvasBulletins,
   getFarmerReports,
   type FarmerReportItem,
+  type OcvasBulletinItem,
 } from "../../lib/services/farmer";
+import { supabase } from "../../lib/supabase";
 
 type DashboardState = "loading" | "ready" | "error" | "empty";
 
@@ -58,9 +62,13 @@ export default function FarmerDashboardPage() {
 
   // REPORT TRACKER SUMMARY
   const [totalReports, setTotalReports] = useState(0);
+  const [hasActiveReport, setHasActiveReport] = useState(false);
   const [latestReport, setLatestReport] = useState<TrackerLatestReport | null>(
     null,
   );
+
+  // OCVAS ADVISORIES
+  const [bulletins, setBulletins] = useState<OcvasBulletinItem[]>([]);
 
   // DASHBOARD STATUS
   const [dashboardState, setDashboardState] =
@@ -72,9 +80,26 @@ export default function FarmerDashboardPage() {
     setRetryCount((count) => count + 1);
   }, []);
 
-  // LOAD FARMER PROFILE AND REPORT SUMMARY
+  // LOAD FARMER PROFILE, REPORT SUMMARY & LIVE OCVAS ADVISORIES
   useEffect(() => {
     let active = true;
+    let farmerBarangay: string | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    async function syncBulletins() {
+      const { data: activeBulletins } =
+        await getActiveOcvasBulletins(farmerBarangay);
+      if (active) {
+        setBulletins(activeBulletins);
+      }
+    }
+
+    function scheduleSync() {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        void syncBulletins();
+      }, 300);
+    }
 
     async function loadDashboard() {
       setDashboardState("loading");
@@ -92,13 +117,22 @@ export default function FarmerDashboardPage() {
           return;
         }
 
+        const fullName = profile.full_name?.trim() || "";
+        farmerBarangay = profile.barangay ?? null;
+
         setName(profile.full_name ?? null);
-        setBarangay(profile.barangay ?? null);
+        setBarangay(farmerBarangay);
         setLatitude(profile.latitude ?? null);
         setLongitude(profile.longitude ?? null);
 
         const reports = reportsResult.data ?? [];
         setTotalReports(reports.length);
+        setHasActiveReport(
+          reports.some((r) => {
+            const status = r.rawStatus.toLowerCase();
+            return status !== "resolved" && status !== "rejected";
+          }),
+        );
 
         const featuredReport =
           reports.find((r) => r.rawStatus.toLowerCase() !== "rejected") ??
@@ -109,7 +143,10 @@ export default function FarmerDashboardPage() {
           featuredReport ? mapReportToTracker(featuredReport) : null,
         );
 
-        setDashboardState(profile.full_name?.trim() ? "ready" : "empty");
+        await syncBulletins();
+        if (!active) return;
+
+        setDashboardState(fullName ? "ready" : "empty");
       } catch (error) {
         if (!active) return;
 
@@ -120,12 +157,30 @@ export default function FarmerDashboardPage() {
 
     void loadDashboard();
 
+    const bulletinChannel = supabase
+      .channel("farmer-dashboard-bulletins-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "ocvas_bulletins" },
+        scheduleSync,
+      )
+      .subscribe();
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        scheduleSync();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
       active = false;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      void supabase.removeChannel(bulletinChannel);
     };
   }, [navigate, retryCount]);
-
-  // OFFICIAL FULL-SCREEN ALIS'TO LOADING
 
   if (dashboardState === "loading") {
     return (
@@ -149,8 +204,14 @@ export default function FarmerDashboardPage() {
         </main>
       ) : (
         <main>
-          {/* SECTION 1: WELCOME HERO */}
-          <FarmerWelcomeSection name={name} barangay={barangay} />
+          {/* SECTION 1: WELCOME HERO & BUBBLE NI MAYA */}
+          <FarmerWelcomeSection
+            name={name}
+            barangay={barangay}
+            bulletins={bulletins}
+            totalReports={totalReports}
+            hasActiveReport={hasActiveReport}
+          />
 
           {/* SECTION 2: PRIMARY SERVICES */}
           <section
@@ -162,7 +223,6 @@ export default function FarmerDashboardPage() {
             "
           >
             <div className="mx-auto max-w-280">
-              {/* Section heading */}
               <div className="mb-5 sm:mb-7">
                 <div className="mb-2 flex items-center gap-2.5">
                   <span
@@ -197,7 +257,6 @@ export default function FarmerDashboardPage() {
                 </h2>
               </div>
 
-              {/* Responsive primary service cards */}
               <div
                 className="
                   grid grid-cols-1
@@ -216,13 +275,19 @@ export default function FarmerDashboardPage() {
             </div>
           </section>
 
-          {/* SECTION 3: WEATHER AND LOCATION */}
+          {/* SECTION 3: OCVAS ADVISORY CARDS & POPUP READER */}
+          <FarmerAdvisoriesSection
+            bulletins={bulletins}
+            barangay={barangay}
+          />
+
+          {/* SECTION 4: WEATHER AND LOCATION */}
           <section
             aria-labelledby="farmer-farm-title"
             className="
               bg-[#FFFAF0]
-              px-4 pb-6 pt-5
-              sm:px-8 sm:pb-10 sm:pt-8
+              px-4 pb-8 pt-5
+              sm:px-8 sm:pb-12 sm:pt-8
             "
           >
             <div className="mx-auto max-w-280">
@@ -278,7 +343,6 @@ export default function FarmerDashboardPage() {
               lg:pb-12
             "
           >
-            {/* Background image */}
             <div
               aria-hidden="true"
               className="
@@ -291,7 +355,6 @@ export default function FarmerDashboardPage() {
               }}
             />
 
-            {/* Ivory fade */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
@@ -301,7 +364,6 @@ export default function FarmerDashboardPage() {
               }}
             />
 
-            {/* Footer content */}
             <div className="relative z-10 mx-auto flex max-w-280 flex-col items-center text-center">
               <AlistoLogo width={160} className="w-37.5 sm:w-43.75" />
 
@@ -332,7 +394,7 @@ export default function FarmerDashboardPage() {
                 </span>
               </div>
 
-              <div className="mt-6 h-px w-full max-w-105[#A66F66]/30" />
+              <div className="mt-6 h-px w-full max-w-105 bg-[#A66F66]/30" />
 
               <p className="mt-5 text-[11px] text-alisto-primary">
                 © {new Date().getFullYear()} ALIS'TO. Lahat ng karapatan ay
