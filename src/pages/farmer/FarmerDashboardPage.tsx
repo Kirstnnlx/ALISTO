@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { ShieldCheck } from "lucide-react";
 
 import FarmerNavigation from "../../components/farmer/FarmerNavigation";
 import FarmerWelcomeSection from "../../components/farmer/FarmerWelcomeSection";
@@ -55,7 +56,8 @@ function mapReportToTracker(report: FarmerReportItem): TrackerLatestReport {
     description: report.description,
     date: report.date,
     updatedAt: report.updatedAt,
-    revisitDate: raw === "rejected" ? null : report.expertAssessment?.revisitDate,
+    revisitDate:
+      raw === "rejected" ? null : report.expertAssessment?.revisitDate,
   };
 }
 
@@ -293,10 +295,7 @@ export default function FarmerDashboardPage() {
           </section>
 
           {/* SECTION 3: OCVAS ADVISORY CARDS & POPUP READER */}
-          <FarmerAdvisoriesSection
-            bulletins={bulletins}
-            barangay={barangay}
-          />
+          <FarmerAdvisoriesSection bulletins={bulletins} barangay={barangay} />
 
           {/* SECTION 4: WEATHER AND LOCATION */}
           <section
@@ -350,16 +349,16 @@ export default function FarmerDashboardPage() {
             </div>
           </section>
 
-          {/* FOOTER */}
           <footer
             className="
               relative isolate overflow-hidden
               bg-[#FFFAF0]
-              px-5 pb-28 pt-14
-              sm:px-8 sm:pb-16 sm:pt-16
-              lg:pb-12
+              px-5 pb-24 pt-9
+              sm:px-8 sm:pb-12 sm:pt-12
+              lg:pb-10
             "
           >
+            {/* Agricultural background */}
             <div
               aria-hidden="true"
               className="
@@ -368,57 +367,99 @@ export default function FarmerDashboardPage() {
               "
               style={{
                 backgroundImage: "url('/images/backgrounds/footer-bg.jpg')",
-                filter: "saturate(0.55) brightness(0.85)",
+                filter: "saturate(0.65) brightness(0.90)",
               }}
             />
 
+            {/* Soft background overlay */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
               style={{
                 background:
-                  "linear-gradient(to bottom, #FFFAF0 0%, rgba(255,250,240,0.94) 15%, rgba(255,250,240,0.72) 42%, rgba(255,250,240,0.48) 75%, rgba(255,250,240,0.38) 100%)",
+                  "linear-gradient(to bottom, #FFFAF0 0%, rgba(255,250,240,0.92) 20%, rgba(255,250,240,0.72) 55%, rgba(255,250,240,0.55) 100%)",
               }}
             />
 
-            <div className="relative z-10 mx-auto flex max-w-280 flex-col items-center text-center">
-              <AlistoLogo width={160} className="w-37.5 sm:w-43.75" />
+            {/* Footer content */}
+            <div
+              className="
+                relative z-10 mx-auto flex
+                max-w-280 flex-col items-center text-center
+              "
+            >
+              {/* OCVAS and ALIS'TO logos */}
+              <div className="flex items-center justify-center gap-3">
+                {/* OCVAS logo */}
+                <div className="relative flex h-12 w-[56px] shrink-0 items-center justify-center overflow-hidden sm:h-14 sm:w-[65px]">
+                  <img
+                    src="/images/office/OCVAS-logo.png"
+                    alt="OCVAS"
+                    className="absolute left-1/2 top-1/2 w-[92px] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain sm:w-[106px]"
+                  />
+                </div>
 
-              <p className="mt-3 text-[13px] leading-5 text-alisto-primary sm:text-sm">
+                {/* Vertical divider */}
+                <div
+                  aria-hidden="true"
+                  className="h-9 w-px shrink-0 bg-[#B5A591]"
+                />
+
+                {/* ALIS'TO logo */}
+                <AlistoLogo width={160} className="w-[145px] sm:w-[175px]" />
+              </div>
+
+              {/* Tagline */}
+              <p
+                className="
+                  mt-3 text-[13px] leading-relaxed
+                  text-alisto-primary sm:text-sm
+                "
+              >
                 Katuwang sa pangangalaga ng iyong sakahan.
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-                <span
-                  title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
-                >
-                  Tungkol sa ALIS'TO
-                </span>
+              {/* Shared privacy policy */}
+              <Link
+                to="/privacy"
+                className="
+                  mt-4 inline-flex items-center justify-center
+                  gap-1.5 rounded-md px-2 py-2
+                  text-[12px] font-semibold
+                  text-[#493D50]
+                  underline underline-offset-4
+                  transition-colors duration-200
+                  hover:text-[#8A4F46]
+                  focus-visible:outline-2
+                  focus-visible:outline-offset-2
+                  focus-visible:outline-[#493D50]
+                  sm:text-[13px]
+                "
+              >
+                <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
+                Patakaran sa Privacy
+              </Link>
 
-                <span
-                  title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
-                >
-                  Makipag-ugnayan
-                </span>
+              {/* Divider */}
+              <div
+                className="
+                  mt-4 h-px w-full max-w-105
+                  bg-[#A66F66]/35
+                "
+              />
 
-                <span
-                  title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
-                >
-                  Patakaran sa Privacy
-                </span>
-              </div>
-
-              <div className="mt-6 h-px w-full max-w-105 bg-[#A66F66]/30" />
-
-              <p className="mt-5 text-[11px] text-alisto-primary">
+              {/* Copyright */}
+              <p
+                className="
+                  mt-4 text-[11px] leading-relaxed
+                  text-[#665B49]
+                "
+              >
                 © {new Date().getFullYear()} ALIS'TO. Lahat ng karapatan ay
                 nakalaan.
               </p>
 
-              <p className="mt-1.5 text-[11px] text-alisto-primary">
+              <p className="mt-1 text-[11px] text-[#665B49]">
                 Para sa mga magsasaka ng Lungsod ng Batangas.
               </p>
             </div>

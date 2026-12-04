@@ -32,6 +32,8 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 import FarmerProfilePage from "./pages/farmer/FarmerProfilePage";
 
+import PrivacyNoticePage from "./pages/PrivacyNoticePage";
+
 export default function App() {
   return (
     <Routes>
@@ -42,6 +44,7 @@ export default function App() {
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/privacy" element={<PrivacyNoticePage />} />
 
       {/* Public Staff Auth Routes */}
       <Route path="/staff/login" element={<StaffLoginPage />} />
