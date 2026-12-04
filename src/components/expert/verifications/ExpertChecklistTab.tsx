@@ -1,8 +1,20 @@
 import { useState, useMemo } from "react";
-import { Loader2, CalendarClock, CheckCircle2 } from "lucide-react";
+
+import {
+  Loader2,
+  CalendarClock,
+  CheckCircle2,
+  Check,
+  Lock,
+  CircleAlert,
+} from "lucide-react";
+
 import { supabase } from "../../../lib/supabase";
+
 import type { ReportTimelineStatus } from "../../../lib/services/office";
+
 import { formatAuditDateTime } from "../../../lib/services/office/officeHelpers";
+
 import {
   EXPERT_FIELD_STEPS,
   addDaysToIsoDate,
@@ -19,52 +31,121 @@ interface ExpertChecklistTabProps {
   onRefresh: () => Promise<void>;
 }
 
+/* =========================================
+   SHARED FORM STYLING
+========================================= */
+
+const sectionClass =
+  "space-y-3 rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface-subtle)] p-4";
+
+const labelClass =
+  "mb-1.5 block text-[12px] font-semibold text-[color:var(--expert-text)]";
+
+const secondaryLabelClass =
+  "mb-1.5 block text-[11px] font-semibold text-[color:var(--expert-text-secondary)]";
+
+const fieldClass =
+  "w-full rounded-[8px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] px-3 py-2.5 text-[12px] leading-relaxed text-[color:var(--expert-text)] placeholder:text-[color:var(--expert-text-muted)] transition-colors focus:border-[var(--expert-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--expert-primary)]";
+
+const secondaryButtonClass =
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] px-3 py-2 font-semibold text-[color:var(--expert-text)] transition-colors hover:border-[var(--expert-primary)] hover:bg-[var(--expert-surface-hover)]";
+
+const fieldStyle = {
+  fontSize: "12px",
+  lineHeight: "19px",
+};
+
+const FOLLOW_UP_OPTIONS = [
+  {
+    value: "Not Required",
+    label: "No Revisit",
+  },
+  {
+    value: "Scheduled (+10 Days)",
+    label: "Scheduled (+10d)",
+  },
+  {
+    value: "Follow-Up Completed",
+    label: "Completed",
+  },
+] as const;
+
+/* =========================================
+   EXPERT CHECKLIST TAB
+========================================= */
+
 export default function ExpertChecklistTab({
   report,
   onRefresh,
 }: ExpertChecklistTabProps) {
   const initialStage = Math.max(2, getCaseStageIndex(report.status));
+
   const parsedNotes = parseExpertNotes(
     report.expert_notes,
-    report.revisit_date
+    report.revisit_date,
   );
 
+  /* =========================================
+     VERIFICATION FORM STATE
+  ========================================= */
+
   const [selectedStep, setSelectedStep] = useState<number>(initialStage);
+
   const [findings, setFindings] = useState<string>(parsedNotes.findings);
+
   const [recommendedAction, setRecommendedAction] = useState<string>(
-    parsedNotes.recommendedAction
+    parsedNotes.recommendedAction,
   );
+
   const [followUpScheduled, setFollowUpScheduled] = useState<boolean>(
     Boolean(report.revisit_date) ||
-      parsedNotes.followUpStatus !== "Not Required"
+      parsedNotes.followUpStatus !== "Not Required",
   );
+
   const [revisitDate, setRevisitDate] = useState<string>(
-    report.revisit_date || addDaysToIsoDate(new Date().toISOString(), 10)
+    report.revisit_date || addDaysToIsoDate(new Date().toISOString(), 10),
   );
+
   const [followUpStatus, setFollowUpStatus] = useState<FollowUpStatus>(
-    parsedNotes.followUpStatus
+    parsedNotes.followUpStatus,
   );
+
   const [followUpNotes, setFollowUpNotes] = useState<string>(
-    parsedNotes.followUpNotes
+    parsedNotes.followUpNotes,
   );
+
   const [endorseForResources, setEndorseForResources] = useState<boolean>(
-    ["verified", "resolved"].includes(report.status.toLowerCase())
+    ["verified", "resolved"].includes(report.status.toLowerCase()),
   );
+
   const [saving, setSaving] = useState(false);
+
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
 
+  /* =========================================
+     FORMATTED AUDIT TIMESTAMPS
+  ========================================= */
+
   const formattedSubmittedAt = formatAuditDateTime(report.created_at);
+
   const formattedAssignedAt = formatAuditDateTime(parsedNotes.assignedAt);
+
   const formattedFindingsAt = formatAuditDateTime(parsedNotes.findingsLoggedAt);
+
   const formattedEndorsedAt = formatAuditDateTime(parsedNotes.endorsedAt);
+
+  /* =========================================
+     UNSAVED CHANGES
+  ========================================= */
 
   const hasUnsavedChanges = useMemo(() => {
     const initialEndorse = ["verified", "resolved"].includes(
-      report.status.toLowerCase()
+      report.status.toLowerCase(),
     );
+
     return (
       selectedStep !== initialStage ||
       findings !== parsedNotes.findings ||
@@ -88,28 +169,45 @@ export default function ExpertChecklistTab({
     report.status,
   ]);
 
+  /* =========================================
+     CHECKLIST PROGRESS
+  ========================================= */
+
   const progressPct = Math.round(
-    (selectedStep / EXPERT_FIELD_STEPS.length) * 100
+    (selectedStep / EXPERT_FIELD_STEPS.length) * 100,
   );
+
+  /* =========================================
+     AUTOMATIC 10-DAY REVISIT DATE
+  ========================================= */
 
   const handleAutoSet10Days = () => {
     const nextDate = addDaysToIsoDate(new Date().toISOString(), 10);
+
     setFollowUpScheduled(true);
     setRevisitDate(nextDate);
     setFollowUpStatus("Scheduled (+10 Days)");
   };
 
+  /* =========================================
+     SYNC VERIFICATION TO OCVAS
+  ========================================= */
+
   const handleSyncToOcvas = async () => {
     setSaving(true);
     setFeedback(null);
+
     try {
-      // Fresh-Read Guard: ensure OCVAS hasn't unassigned, reassigned, or closed this report
+      // Fresh-read guard: ensure OCVAS hasn't
+      // unassigned, reassigned, or closed the report.
+
       const [{ data: liveReport }, { data: liveAssess }] = await Promise.all([
         supabase
           .from("incident_reports")
           .select("status, updated_at")
           .eq("id", report.id)
           .maybeSingle(),
+
         supabase
           .from("report_assessments")
           .select("assigned_expert_id, updated_at, expert_notes")
@@ -118,10 +216,12 @@ export default function ExpertChecklistTab({
       ]);
 
       const liveStatus = liveReport?.status?.toLowerCase() ?? "";
+
       if (["rejected", "resolved"].includes(liveStatus)) {
         await onRefresh();
+
         throw new Error(
-          `OCVAS Office has already marked this report as ${liveStatus.toUpperCase()}. Queue refreshed.`
+          `OCVAS Office has already marked this report as ${liveStatus.toUpperCase()}. Queue refreshed.`,
         );
       }
 
@@ -130,15 +230,17 @@ export default function ExpertChecklistTab({
         liveAssess.assigned_expert_id !== report.assigned_expert_id
       ) {
         await onRefresh();
+
         throw new Error(
-          "OCVAS Office reassigned or unassigned this report while you were editing. Queue refreshed."
+          "OCVAS Office reassigned or unassigned this report while you were editing. Queue refreshed.",
         );
       }
 
       const now = new Date().toISOString();
+
       const chosenStep =
         EXPERT_FIELD_STEPS.find(
-          (s) => s.step === Math.max(2, Math.min(selectedStep, 4))
+          (s) => s.step === Math.max(2, Math.min(selectedStep, 4)),
         ) ?? EXPERT_FIELD_STEPS[1];
 
       const effectiveFollowUpStatus: FollowUpStatus = followUpScheduled
@@ -147,27 +249,35 @@ export default function ExpertChecklistTab({
           : followUpStatus
         : "Not Required";
 
-      // Preserve any latest OCVAS metadata tags from liveAssess
+      // Preserve the latest OCVAS metadata tags.
+
       const liveParsed = parseExpertNotes(
         liveAssess?.expert_notes ?? report.expert_notes,
-        report.revisit_date
+        report.revisit_date,
       );
 
       const combinedNotes = serializeExpertNotes({
         findings,
         recommendedAction,
         followUpStatus: effectiveFollowUpStatus,
+
         followUpNotes: followUpScheduled ? followUpNotes : "",
+
         rejectionReason: liveParsed.rejectionReason,
+
         assignedAt: liveParsed.assignedAt || parsedNotes.assignedAt,
+
         unassignedNote: liveParsed.unassignedNote || parsedNotes.unassignedNote,
+
         findingsLoggedAt: findings.trim()
           ? parsedNotes.findingsLoggedAt || now
           : undefined,
+
         revisitCompletedAt:
           effectiveFollowUpStatus === "Follow-Up Completed"
             ? parsedNotes.revisitCompletedAt || now
             : undefined,
+
         endorsedAt:
           endorseForResources || chosenStep.statusKey === "verified"
             ? parsedNotes.endorsedAt || now
@@ -176,13 +286,18 @@ export default function ExpertChecklistTab({
 
       await saveExpertFieldVerification(report.id, {
         status: chosenStep.statusKey as ReportTimelineStatus,
+
         expertNotes: combinedNotes,
+
         revisitDate: followUpScheduled ? revisitDate : null,
+
         endorseForResources,
+
         expectedUpdatedAt: report.updated_at,
       });
 
       await onRefresh();
+
       setFeedback({
         type: "success",
         message: `Synced verification & follow-up details for ${report.reference_code} to OCVAS.`,
@@ -190,6 +305,7 @@ export default function ExpertChecklistTab({
     } catch (err) {
       setFeedback({
         type: "error",
+
         message:
           err instanceof Error
             ? err.message
@@ -200,60 +316,119 @@ export default function ExpertChecklistTab({
     }
   };
 
+  /* =========================================
+     CHECKLIST WORKSPACE
+  ========================================= */
+
   return (
     <div className="space-y-4">
+      {/* =====================================
+          SUCCESS / ERROR FEEDBACK
+      ===================================== */}
+
       {feedback && (
         <div
           role="alert"
-          className={`rounded-xl border p-3 text-xs font-medium ${
+          className={`flex items-start gap-2.5 rounded-[8px] border p-3 text-[12px] font-medium leading-relaxed ${
             feedback.type === "success"
-              ? "border-alisto-leaf/30 bg-alisto-leaf/10 text-alisto-leaf"
-              : "border-alisto-danger/30 bg-alisto-danger/10 text-alisto-danger"
+              ? "border-[var(--expert-success-border)] bg-[var(--expert-success-bg)] text-[color:var(--expert-success)]"
+              : "border-[var(--expert-danger-border)] bg-[var(--expert-danger-bg)] text-[color:var(--expert-danger)]"
           }`}
         >
-          {feedback.message}
+          {feedback.type === "success" ? (
+            <CheckCircle2
+              size={17}
+              strokeWidth={1.8}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+          ) : (
+            <CircleAlert
+              size={17}
+              strokeWidth={1.8}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+          )}
+
+          <span>{feedback.message}</span>
         </div>
       )}
 
-      {/* 5-Step Field Verification Checklist */}
-      <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div>
-            <strong className="text-alisto-primary">
+      {/* =====================================
+          5-STEP FIELD VERIFICATION CHECKLIST
+      ===================================== */}
+
+      <div className={sectionClass}>
+        {/* CHECKLIST HEADER */}
+
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="font-display text-[13px] font-bold text-[color:var(--expert-text)]">
               5-Step Field Verification Checklist
-            </strong>
+            </h3>
+
             {(formattedAssignedAt || formattedSubmittedAt) && (
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-alisto-muted">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[color:var(--expert-text-secondary)]">
                 {formattedSubmittedAt && (
                   <span>Submitted: {formattedSubmittedAt}</span>
                 )}
+
                 {formattedAssignedAt && (
-                  <span className="inline-flex items-center gap-1 font-medium text-alisto-primary">
-                    <CalendarClock size={11} />
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <CalendarClock
+                      size={12}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+
                     <span>Assigned: {formattedAssignedAt}</span>
                   </span>
                 )}
               </div>
             )}
           </div>
-          <strong className="text-alisto-green">
+
+          {/* PROGRESS LABEL */}
+
+          <strong className="shrink-0 text-[12px] font-bold tabular-nums text-[color:var(--expert-success)]">
             {selectedStep}/{EXPERT_FIELD_STEPS.length} ({progressPct}%)
           </strong>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full border border-alisto-surface-border bg-white">
+        {/* PROGRESS BAR */}
+
+        <div
+          role="progressbar"
+          aria-label="Field verification progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+          className="h-2 w-full overflow-hidden rounded-full bg-[var(--expert-border)]"
+        >
           <div
-            className="h-full bg-alisto-leaf transition-all"
-            style={{ width: `${progressPct}%` }}
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${progressPct}%`,
+              backgroundColor: "var(--expert-primary)",
+            }}
           />
         </div>
+
+        {/* ===================================
+            CHECKLIST STEPS
+        =================================== */}
 
         <div className="space-y-2">
           {EXPERT_FIELD_STEPS.map((stepItem) => {
             const checked = stepItem.step <= selectedStep;
+
             const isOfficeOnly = stepItem.owner === "office";
 
+            const isCurrentStep = stepItem.step === selectedStep;
+
             let stepDateBadge = "";
+
             if (checked) {
               if (stepItem.step === 1 && formattedSubmittedAt) {
                 stepDateBadge = formattedSubmittedAt;
@@ -271,146 +446,231 @@ export default function ExpertChecklistTab({
                 key={stepItem.statusKey}
                 type="button"
                 disabled={isOfficeOnly}
+                aria-pressed={checked}
                 onClick={() => {
                   if (isOfficeOnly) return;
+
                   if (selectedStep === stepItem.step) {
                     setSelectedStep(Math.max(2, stepItem.step - 1));
                   } else {
                     setSelectedStep(stepItem.step);
                   }
                 }}
-                className={`flex w-full items-start gap-2.5 rounded-xl border border-alisto-surface-border bg-white px-3 py-2.5 text-left transition ${
+                className={`flex w-full items-start gap-2.5 rounded-[8px] border px-3 py-3 text-left transition-colors ${
+                  isCurrentStep
+                    ? "border-[var(--expert-card-selected-border)] bg-[var(--expert-card-selected-bg)] ring-1 ring-[var(--expert-card-selected-border)]"
+                    : checked
+                      ? "border-[var(--expert-success-border)] bg-[var(--expert-success-bg)]"
+                      : "border-[var(--expert-border-strong)] bg-[var(--expert-surface)]"
+                } ${
                   isOfficeOnly
-                    ? "cursor-not-allowed opacity-75"
-                    : "hover:border-alisto-primary/40"
+                    ? "cursor-not-allowed"
+                    : "cursor-pointer hover:border-[var(--expert-primary)]"
                 }`}
+                style={{
+                  fontSize: "12px",
+                  lineHeight: "18px",
+                }}
               >
+                {/* STEP CHECKBOX INDICATOR */}
+
                 <span
-                  className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded text-[11px] font-extrabold ${
-                    checked
-                      ? "bg-alisto-leaf text-white"
-                      : "border border-alisto-surface-border bg-white"
-                  }`}
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border"
+                  style={{
+                    backgroundColor: checked
+                      ? "#30755D"
+                      : "var(--expert-surface)",
+
+                    borderColor: checked
+                      ? "#30755D"
+                      : "var(--expert-border-strong)",
+
+                    color: checked ? "#FFFFFF" : "var(--expert-text-secondary)",
+                  }}
                 >
-                  {checked ? "✓" : ""}
+                  {checked && <Check size={12} strokeWidth={2.8} />}
                 </span>
-                <div className="min-w-0 flex-1 text-xs leading-snug">
+
+                {/* STEP INFORMATION */}
+
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    {/* STEP TITLE */}
+
                     <span
-                      className={`font-semibold ${
-                        checked
-                          ? "text-alisto-text line-through opacity-75"
-                          : "text-alisto-text"
+                      className={`text-[12px] font-semibold leading-snug ${
+                        isCurrentStep
+                          ? "text-[color:var(--expert-success)]"
+                          : "text-[color:var(--expert-text)]"
                       }`}
                     >
                       {stepItem.title}
                     </span>
+
+                    {/* STEP AUDIT TIMESTAMP */}
+
                     {stepDateBadge && (
-                      <span className="rounded-full border border-alisto-surface-border bg-alisto-bubble-bg px-2 py-0.5 text-[10.5px] font-medium text-alisto-muted">
+                      <span
+                        className="inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-[10px] font-medium leading-[16px]"
+                        style={{
+                          backgroundColor: "var(--expert-badge-neutral-bg)",
+
+                          color: "var(--expert-badge-neutral-text)",
+                        }}
+                      >
                         {stepDateBadge}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-alisto-muted">
+
+                  {/* STEP DESCRIPTION */}
+
+                  <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--expert-text-secondary)]">
                     {stepItem.description}
                   </p>
                 </div>
+
+                {/* OFFICE-CONTROLLED STEP */}
+
+                {isOfficeOnly && (
+                  <span
+                    title="Managed by OCVAS Office"
+                    className="mt-0.5 shrink-0 text-[color:var(--expert-text-muted)]"
+                  >
+                    <Lock
+                      size={12}
+                      strokeWidth={1.8}
+                      aria-label="Managed by OCVAS Office"
+                    />
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* On-Site Verification Findings */}
+      {/* =====================================
+          ON-SITE VERIFICATION FINDINGS
+      ===================================== */}
+
       <div>
-        <label
-          htmlFor="exp-findings"
-          className="mb-1.5 block text-xs font-semibold text-alisto-text"
-        >
+        <label htmlFor="exp-findings" className={labelClass}>
           On-Site Verification Findings
         </label>
+
         <textarea
           id="exp-findings"
           rows={3}
           value={findings}
           onChange={(e) => setFindings(e.target.value)}
           placeholder="Document confirmed pest/disease diagnosis, affected crop area, and verified field severity..."
-          className="w-full rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg px-3 py-2.5 text-xs text-alisto-text focus:border-alisto-terracotta focus:bg-white focus:outline-none"
+          className={`${fieldClass} min-h-[90px] resize-y`}
+          style={fieldStyle}
         />
       </div>
 
-      {/* Recommended Preventive / Field Action */}
+      {/* =====================================
+          RECOMMENDED PREVENTIVE / FIELD ACTION
+      ===================================== */}
+
       <div>
-        <label
-          htmlFor="exp-action"
-          className="mb-1.5 block text-xs font-semibold text-alisto-text"
-        >
+        <label htmlFor="exp-action" className={labelClass}>
           Recommended Preventive / Field Action
         </label>
+
         <textarea
           id="exp-action"
           rows={2}
           value={recommendedAction}
           onChange={(e) => setRecommendedAction(e.target.value)}
           placeholder="Specify sanitation steps, cultural controls, or chemical/biological treatment guidance..."
-          className="w-full rounded-xl border border-alisto-surface-border bg-alisto-bubble-bg px-3 py-2.5 text-xs text-alisto-text focus:border-alisto-terracotta focus:bg-white focus:outline-none"
+          className={`${fieldClass} min-h-[72px] resize-y`}
+          style={fieldStyle}
         />
       </div>
 
-      {/* 10-Day Follow-Up Revisit Schedule */}
-      <div className="space-y-3 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-4 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="font-bold text-alisto-text">
+      {/* =====================================
+          10-DAY FOLLOW-UP REVISIT
+      ===================================== */}
+
+      <div className={sectionClass}>
+        {/* REVISIT SECTION HEADER */}
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-[13px] font-bold text-[color:var(--expert-text)]">
               10-Day Follow-Up Revisit
-            </div>
-            <p className="text-[11px] text-alisto-muted">
+            </h3>
+
+            <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--expert-text-secondary)]">
               {followUpStatus === "Not Required" &&
                 "No return visit needed for this farm report."}
+
               {followUpStatus === "Scheduled (+10 Days)" &&
                 "Added to your Field Schedule for post-treatment inspection."}
+
               {followUpStatus === "Follow-Up Completed" &&
                 "Revisit done — logged as completed on your Field Schedule."}
             </p>
           </div>
 
+          {/* =================================
+              FOLLOW-UP STATUS OPTIONS
+          ================================= */}
+
           <div
             role="group"
             aria-label="10-day revisit status"
-            className="inline-flex rounded-xl border border-alisto-surface-border bg-white p-1"
+            className="flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-[var(--expert-border)] bg-[var(--expert-surface)] p-1"
           >
-            {(
-              [
-                { value: "Not Required", label: "No Revisit" },
-                { value: "Scheduled (+10 Days)", label: "Scheduled (+10d)" },
-                { value: "Follow-Up Completed", label: "Completed" },
-              ] as const
-            ).map((option) => {
+            {FOLLOW_UP_OPTIONS.map((option) => {
               const active = followUpStatus === option.value;
+
+              const isCompleted = option.value === "Follow-Up Completed";
+
               return (
                 <button
                   key={option.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setFollowUpStatus(option.value);
+
                     if (option.value === "Not Required") {
                       setFollowUpScheduled(false);
                     } else {
                       setFollowUpScheduled(true);
+
                       if (!revisitDate) {
                         setRevisitDate(
-                          addDaysToIsoDate(new Date().toISOString(), 10)
+                          addDaysToIsoDate(new Date().toISOString(), 10),
                         );
                       }
                     }
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    active
-                      ? option.value === "Follow-Up Completed"
-                        ? "bg-alisto-leaf text-white"
-                        : "bg-alisto-primary text-alisto-cream"
-                      : "text-alisto-muted hover:text-alisto-text"
-                  }`}
+                  className="inline-flex min-h-[29px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-2.5 py-1.5 font-semibold transition-colors"
+                  style={{
+                    fontSize: "11px",
+                    lineHeight: "16px",
+
+                    backgroundColor: active
+                      ? isCompleted
+                        ? "#30755D"
+                        : "var(--expert-tab-active-bg)"
+                      : "var(--expert-tab-inactive-bg)",
+
+                    color: active
+                      ? "#FFFFFF"
+                      : "var(--expert-tab-inactive-text)",
+
+                    borderColor: active
+                      ? isCompleted
+                        ? "#30755D"
+                        : "var(--expert-tab-active-border)"
+                      : "var(--expert-tab-inactive-border)",
+                  }}
                 >
                   {option.label}
                 </button>
@@ -419,48 +679,70 @@ export default function ExpertChecklistTab({
           </div>
         </div>
 
+        {/* ===================================
+            REVISIT DETAILS
+        =================================== */}
+
         {followUpStatus !== "Not Required" && (
-          <div className="space-y-3 border-t border-alisto-surface-border/70 pt-3">
+          <div className="space-y-3 border-t border-[var(--expert-border)] pt-3">
+            {/* REVISIT DATE */}
+
             <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-45 flex-1">
+              <div className="min-w-[180px] flex-1">
                 <label
                   htmlFor="exp-revisit-date"
-                  className="mb-1 block text-[11px] font-semibold text-alisto-muted"
+                  className={secondaryLabelClass}
                 >
                   {followUpStatus === "Follow-Up Completed"
                     ? "Date Revisit Was Conducted"
                     : "Target Revisit Date"}
                 </label>
+
                 <input
                   id="exp-revisit-date"
                   type="date"
                   value={revisitDate}
                   onChange={(e) => setRevisitDate(e.target.value)}
-                  className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text"
+                  className={fieldClass}
+                  style={fieldStyle}
                 />
               </div>
+
+              {/* RESET TO +10 DAYS */}
 
               {followUpStatus === "Scheduled (+10 Days)" && (
                 <button
                   type="button"
                   onClick={handleAutoSet10Days}
-                  className="inline-flex h-8.5 items-center gap-1 rounded-xl border border-alisto-surface-border bg-white px-3 text-[11px] font-semibold text-alisto-primary hover:bg-alisto-pill-bg"
+                  className={`${secondaryButtonClass} min-h-[40px]`}
+                  style={{
+                    fontSize: "11px",
+                    lineHeight: "17px",
+                  }}
                 >
-                  <CalendarClock size={12} />
+                  <CalendarClock
+                    size={14}
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+
                   <span>Reset to +10 Days</span>
                 </button>
               )}
             </div>
 
+            {/* REVISIT NOTES */}
+
             <div>
               <label
                 htmlFor="exp-followup-notes"
-                className="mb-1 block text-[11px] font-semibold text-alisto-muted"
+                className={secondaryLabelClass}
               >
                 {followUpStatus === "Follow-Up Completed"
                   ? "Revisit Findings & Crop Recovery Notes"
                   : "What to Check on Revisit (Optional)"}
               </label>
+
               <textarea
                 id="exp-followup-notes"
                 rows={2}
@@ -471,22 +753,36 @@ export default function ExpertChecklistTab({
                     ? "Document crop recovery, pest reduction, and whether treatment succeeded..."
                     : "e.g., Check new leaf growth and confirm pest population dropped..."
                 }
-                className="w-full rounded-xl border border-alisto-surface-border bg-white px-3 py-2 text-xs text-alisto-text focus:border-alisto-primary focus:outline-none"
+                className={`${fieldClass} resize-y`}
+                style={fieldStyle}
               />
             </div>
           </div>
         )}
       </div>
 
-      {/* Resource Endorsement Checkbox */}
-      <div className="rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-3.5 text-xs">
-        <label className="flex cursor-pointer items-center gap-2.5 font-bold text-alisto-text">
+      {/* =====================================
+          RESOURCE ENDORSEMENT
+      ===================================== */}
+
+      <div
+        className={`rounded-[10px] border p-3.5 transition-colors ${
+          endorseForResources
+            ? "border-[var(--expert-card-selected-border)] bg-[var(--expert-card-selected-bg)]"
+            : "border-[var(--expert-border-strong)] bg-[var(--expert-surface-subtle)]"
+        }`}
+      >
+        <label className="flex cursor-pointer items-start gap-2.5 text-[12px] font-semibold leading-relaxed text-[color:var(--expert-text)]">
           <input
             type="checkbox"
             checked={endorseForResources}
             onChange={(e) => setEndorseForResources(e.target.checked)}
-            className="h-4 w-4 accent-alisto-leaf"
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
+            style={{
+              accentColor: "#30755D",
+            }}
           />
+
           <span>
             Endorse farmer for OCVAS government resource allocation (
             {report.requested_action})
@@ -494,23 +790,53 @@ export default function ExpertChecklistTab({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
+      {/* =====================================
+          WORKSPACE ACTION FOOTER
+      ===================================== */}
+
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--expert-border)] pt-4">
+        {/* UNSAVED CHANGES INDICATOR */}
+
         {hasUnsavedChanges && (
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold"
+            style={{
+              backgroundColor: "var(--expert-badge-warning-bg)",
+
+              color: "var(--expert-badge-warning-text)",
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-current"
+            />
             Unsaved changes
           </span>
         )}
+
+        {/* SYNC VERIFICATION BUTTON */}
+
         <button
           type="button"
           disabled={saving}
           onClick={handleSyncToOcvas}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-alisto-primary px-4 py-2.5 text-xs font-semibold text-alisto-cream hover:bg-alisto-plum disabled:opacity-50"
+          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-transparent bg-[#30755D] px-4 py-2.5 font-semibold text-white transition-colors hover:bg-[#28634F] disabled:cursor-not-allowed disabled:opacity-50"
+          style={{
+            fontSize: "12px",
+            lineHeight: "18px",
+          }}
         >
           {saving ? (
-            <Loader2 size={13} className="animate-spin" />
+            <Loader2
+              size={15}
+              strokeWidth={2}
+              className="animate-spin"
+              aria-hidden="true"
+            />
           ) : (
-            <CheckCircle2 size={13} />
+            <CheckCircle2 size={15} strokeWidth={1.8} aria-hidden="true" />
           )}
+
           <span>Sync Verification to OCVAS</span>
         </button>
       </div>
