@@ -40,7 +40,6 @@ const navigationItems: NavigationItem[] = [
     label: "Profile",
     path: "/farmer/profile",
     icon: UserRound,
-    available: true,
   },
 ];
 
@@ -76,7 +75,7 @@ export default function FarmerNavigation() {
           TOP NAVIGATION
           ===================================== */}
       <header className="relative z-50 w-full pl-3 pr-5 pt-5 sm:px-10 lg:px-16">
-        <div className="mx-auto flex max-w-[1450px] items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-362.5ems-center justify-between gap-3">
           {/* OFFICIAL ALIS'TO LOGO */}
           <NavLink
             to="/farmer/dashboard"
@@ -85,7 +84,7 @@ export default function FarmerNavigation() {
           >
             <AlistoLogo
               width={125}
-              className="w-[125px] sm:w-[155px] lg:w-[175px]"
+              className="w-31.25 sm:w-38.75g:w-[175px]"
             />
           </NavLink>
 
@@ -103,10 +102,10 @@ export default function FarmerNavigation() {
                   to={item.path}
                   end
                   className={({ isActive }) =>
-                    `flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#603D59] ${
+                    `flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-300 ease-out focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#603D59] ${
                       isActive
                         ? "bg-[#603D59] text-white shadow-[0_5px_15px_rgba(73,61,80,0.22)]"
-                        : "text-[#493D50] hover:-translate-y-0.5 hover:bg-[#FFF1D3]"
+                        : "text-alisto-primaryimary hover:-translate-y-0.5 hover:bg-[#FFF1D3]"
                     }`
                   }
                 >
@@ -126,7 +125,7 @@ export default function FarmerNavigation() {
               disabled
               aria-label="Mga abiso"
               title="Malapit nang maging available ang mga abiso"
-              className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-[#493D50] opacity-80 backdrop-blur-sm"
+              className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-alisto-primary opacity-80 backdrop-blur-sm"
             >
               <Bell size={21} strokeWidth={1.8} />
             </button>
@@ -138,7 +137,7 @@ export default function FarmerNavigation() {
               disabled={isLoggingOut}
               aria-label={isLoggingOut ? "Nagla-logout..." : "Mag-logout"}
               title="Mag-logout"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-[#493D50] backdrop-blur-sm transition-all duration-200 hover:bg-[#FFF1D3] hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#603D59] disabled:cursor-wait disabled:opacity-60"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E9DCC8] bg-[#FFFCF7]/75 text-alisto-primary backdrop-blur-sm transition-all duration-200 hover:bg-[#FFF1D3] hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#603D59] disabled:cursor-wait disabled:opacity-60"
             >
               <LogOut size={19} strokeWidth={1.8} />
             </button>
@@ -153,7 +152,7 @@ export default function FarmerNavigation() {
         aria-label="Nabigasyon sa mobile"
         className="fixed bottom-3 left-3 right-3 z-50 lg:hidden"
       >
-        <div className="relative mx-auto max-w-[440px]">
+        <div className="relative mx-auto max-w-110">
           {/* FLOATING CREAM BAR */}
           <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#E9DCC8] bg-[#FFFCF7]/95 shadow-[0_8px_28px_rgba(73,61,80,0.17)] backdrop-blur-xl" />
 
@@ -161,7 +160,7 @@ export default function FarmerNavigation() {
           {activeIndex >= 0 && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-[12px] z-10 flex h-[48px] w-[48px] items-center justify-center transition-[left] duration-300 ease-in-out motion-reduce:transition-none"
+              className="pointer-events-none absolute -top-3 z-10 flex h-12 w-12 items-center justify-center transition-[left] duration-300 ease-in-out motion-reduce:transition-none"
               style={{
                 left: `calc((100% - 16px) * ${
                   (activeIndex + 0.5) / navigationItems.length
@@ -169,7 +168,7 @@ export default function FarmerNavigation() {
                 transform: "translateX(-50%)",
               }}
             >
-              <div className="flex h-[48px] w-[48px] items-center justify-center rounded-full border-[3px] border-[#E7A83D] bg-[#493D50] text-[#FFF8EC] shadow-[0_4px_10px_rgba(73,61,80,0.20)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-[#E7A83D] bg-alisto-primary text-[#FFF8EC] shadow-[0_4px_10px_rgba(73,61,80,0.20)]">
                 {(() => {
                   const ActiveIcon = navigationItems[activeIndex].icon;
 
@@ -191,11 +190,11 @@ export default function FarmerNavigation() {
                   to={item.path}
                   end
                   aria-label={item.label}
-                  className="group relative flex h-[65px] min-w-0 flex-col items-center justify-end pb-3 transition-transform duration-200 active:scale-95 focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#603D59]"
+                  className="group relative flex h-16.25 min-w-0 flex-col items-center justify-end pb-3 transition-transform duration-200 active:scale-95 focus-visible:rounded-lg focus-visible:outline focus-visible:outline-[#603D59]"
                 >
                   {/* INACTIVE ICON */}
                   <span
-                    className={`absolute top-[12px] flex h-[26px] w-[26px] items-center justify-center transition-all duration-200 ${
+                    className={`absolute top-3 flex h-6.5 w-6.5 items-center justify-center transition-all duration-200 ${
                       isActive
                         ? "scale-75 opacity-0"
                         : "scale-100 text-[#8D857C] opacity-100 group-hover:-translate-y-0.5 group-hover:text-[#603D59]"
@@ -208,7 +207,7 @@ export default function FarmerNavigation() {
                   <span
                     className={`whitespace-nowrap text-center text-[9px] leading-tight transition-colors duration-300 ${
                       isActive
-                        ? "font-bold text-[#493D50]"
+                        ? "font-bold text-alisto-primary"
                         : "font-medium text-[#8D857C] group-hover:font-semibold group-hover:text-[#603D59]"
                     }`}
                   >

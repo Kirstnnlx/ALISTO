@@ -10,11 +10,42 @@ import FarmerDashboardStatus from "../../components/farmer/FarmerDashboardStatus
 import AlistoLogo from "../../components/AlistoLogo";
 import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
 
-import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
-
 import { getMyProfile } from "../../lib/services/profile";
+import {
+  getFarmerReports,
+  type FarmerReportItem,
+} from "../../lib/services/farmer";
 
 type DashboardState = "loading" | "ready" | "error" | "empty";
+
+type TrackerReportStatus = "submitted" | "reviewing" | "resolved";
+
+type TrackerLatestReport = {
+  title: string;
+  status: TrackerReportStatus;
+  referenceNo?: string;
+  description?: string;
+  date?: string;
+};
+
+function mapReportToTracker(report: FarmerReportItem): TrackerLatestReport {
+  const raw = report.rawStatus.toLowerCase();
+  let status: TrackerReportStatus = "submitted";
+
+  if (raw === "resolved" || raw === "rejected" || report.stage === 5) {
+    status = "resolved";
+  } else if (report.stage >= 2) {
+    status = "reviewing";
+  }
+
+  return {
+    title: report.title,
+    status,
+    referenceNo: report.referenceNo,
+    description: report.description,
+    date: report.date,
+  };
+}
 
 export default function FarmerDashboardPage() {
   const navigate = useNavigate();
@@ -24,6 +55,12 @@ export default function FarmerDashboardPage() {
   const [barangay, setBarangay] = useState<string | null>(null);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+
+  // REPORT TRACKER SUMMARY
+  const [totalReports, setTotalReports] = useState(0);
+  const [latestReport, setLatestReport] = useState<TrackerLatestReport | null>(
+    null,
+  );
 
   // DASHBOARD STATUS
   const [dashboardState, setDashboardState] =
@@ -35,15 +72,18 @@ export default function FarmerDashboardPage() {
     setRetryCount((count) => count + 1);
   }, []);
 
-  // LOAD FARMER PROFILE
+  // LOAD FARMER PROFILE AND REPORT SUMMARY
   useEffect(() => {
     let active = true;
 
-    async function loadProfile() {
+    async function loadDashboard() {
       setDashboardState("loading");
 
       try {
-        const profile = await getMyProfile();
+        const [profile, reportsResult] = await Promise.all([
+          getMyProfile(),
+          getFarmerReports(),
+        ]);
 
         if (!active) return;
 
@@ -57,6 +97,18 @@ export default function FarmerDashboardPage() {
         setLatitude(profile.latitude ?? null);
         setLongitude(profile.longitude ?? null);
 
+        const reports = reportsResult.data ?? [];
+        setTotalReports(reports.length);
+
+        const featuredReport =
+          reports.find((r) => r.rawStatus.toLowerCase() !== "rejected") ??
+          reports[0] ??
+          null;
+
+        setLatestReport(
+          featuredReport ? mapReportToTracker(featuredReport) : null,
+        );
+
         setDashboardState(profile.full_name?.trim() ? "ready" : "empty");
       } catch (error) {
         if (!active) return;
@@ -66,7 +118,7 @@ export default function FarmerDashboardPage() {
       }
     }
 
-    void loadProfile();
+    void loadDashboard();
 
     return () => {
       active = false;
@@ -109,13 +161,13 @@ export default function FarmerDashboardPage() {
               sm:px-8 sm:pb-14 sm:pt-12
             "
           >
-            <div className="mx-auto max-w-[1120px]">
+            <div className="mx-auto max-w-280">
               {/* Section heading */}
               <div className="mb-5 sm:mb-7">
                 <div className="mb-2 flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="h-[2px] w-6 shrink-0 bg-[#C18C69]"
+                    className="h-0.5 w-6 shrink-0 bg-[#C18C69]"
                   />
 
                   <span
@@ -133,11 +185,11 @@ export default function FarmerDashboardPage() {
                 <h2
                   id="farmer-services-title"
                   className="
-                    font-[family-name:var(--font-display)]
+                    font-display
                     text-[clamp(26px,6.5vw,38px)]
                     font-extrabold
                     leading-[1.15]
-                    tracking-[-0.025em]
+                    tracking-tight
                     text-[#392C3D]
                   "
                 >
@@ -156,7 +208,10 @@ export default function FarmerDashboardPage() {
               >
                 <FarmerReportAction />
 
-                <FarmerReportTracker />
+                <FarmerReportTracker
+                  totalReports={totalReports}
+                  latestReport={latestReport}
+                />
               </div>
             </div>
           </section>
@@ -170,12 +225,12 @@ export default function FarmerDashboardPage() {
               sm:px-8 sm:pb-10 sm:pt-8
             "
           >
-            <div className="mx-auto max-w-[1120px]">
+            <div className="mx-auto max-w-280">
               <div className="mb-5 sm:mb-7">
                 <div className="mb-2 flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="h-[2px] w-6 shrink-0 bg-[#C18C69]"
+                    className="h-0.5 w-6 shrink-0 bg-[#C18C69]"
                   />
 
                   <span
@@ -193,11 +248,11 @@ export default function FarmerDashboardPage() {
                 <h2
                   id="farmer-farm-title"
                   className="
-                    font-[family-name:var(--font-display)]
+                    font-display
                     text-[clamp(24px,6vw,34px)]
                     font-extrabold
                     leading-[1.15]
-                    tracking-[-0.025em]
+                    tracking-tight
                     text-[#392C3D]
                   "
                 >
@@ -247,44 +302,44 @@ export default function FarmerDashboardPage() {
             />
 
             {/* Footer content */}
-            <div className="relative z-10 mx-auto flex max-w-[1120px] flex-col items-center text-center">
-              <AlistoLogo width={160} className="w-[150px] sm:w-[175px]" />
+            <div className="relative z-10 mx-auto flex max-w-280 flex-col items-center text-center">
+              <AlistoLogo width={160} className="w-37.5 sm:w-43.75" />
 
-              <p className="mt-3 text-[13px] leading-5 text-[#493D50] sm:text-sm">
+              <p className="mt-3 text-[13px] leading-5 text-alisto-primary sm:text-sm">
                 Katuwang sa pangangalaga ng iyong sakahan.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
                 <span
                   title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
                 >
                   Tungkol sa ALIS'TO
                 </span>
 
                 <span
                   title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
                 >
                   Makipag-ugnayan
                 </span>
 
                 <span
                   title="Malapit na"
-                  className="cursor-default text-[12px] font-medium text-[#493D50] sm:text-[13px]"
+                  className="cursor-default text-[12px] font-medium text-alisto-primary sm:text-[13px]"
                 >
                   Patakaran sa Privacy
                 </span>
               </div>
 
-              <div className="mt-6 h-px w-full max-w-[420px] bg-[#A66F66]/30" />
+              <div className="mt-6 h-px w-full max-w-105[#A66F66]/30" />
 
-              <p className="mt-5 text-[11px] text-[#493D50]">
+              <p className="mt-5 text-[11px] text-alisto-primary">
                 © {new Date().getFullYear()} ALIS'TO. Lahat ng karapatan ay
                 nakalaan.
               </p>
 
-              <p className="mt-1.5 text-[11px] text-[#493D50]">
+              <p className="mt-1.5 text-[11px] text-alisto-primary">
                 Para sa mga magsasaka ng Lungsod ng Batangas.
               </p>
             </div>

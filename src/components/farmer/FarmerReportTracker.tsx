@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Clock } from "lucide-react";
 import DashboardIllustration from "./DashboardIllustration";
 
 type ReportStatus = "submitted" | "reviewing" | "resolved";
@@ -7,6 +7,10 @@ type ReportStatus = "submitted" | "reviewing" | "resolved";
 type LatestReport = {
   title: string;
   status: ReportStatus;
+  referenceNo?: string;
+  description?: string;
+  date?: string;
+  revisitDate?: string | null;
 };
 
 type FarmerReportTrackerProps = {
@@ -31,6 +35,33 @@ const statusMessages: Record<ReportStatus, string> = {
   reviewing: "Sinusuri na ang iyong ulat.",
   resolved: "Nalutas na ang iyong ulat.",
 };
+
+function formatTrackerDate(date?: string | null) {
+  if (!date) return "";
+  const parsed = new Date(date.includes("T") ? date : `${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("fil-PH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(parsed);
+}
+
+function formatTrackerTimestamp(date?: string | null) {
+  if (!date) return "";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("fil-PH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Manila",
+  }).format(parsed);
+}
 
 function ReportIcon() {
   return (
@@ -63,6 +94,8 @@ export default function FarmerReportTracker({
   const navigate = useNavigate();
 
   const currentStep = latestReport ? (statusStep[latestReport.status] ?? 0) : 0;
+  const formattedTimestamp = formatTrackerTimestamp(latestReport?.date);
+  const formattedRevisitDate = formatTrackerDate(latestReport?.revisitDate);
 
   return (
     <section
@@ -75,14 +108,13 @@ export default function FarmerReportTracker({
         p-3.5 sm:p-5
       "
     >
-      {/* Heading and report count */}
       <div className="flex items-center justify-between gap-2">
         <h2
           id="report-tracker-title"
           className="
-            font-[family-name:var(--font-display)]
-            text-[18px] font-extrabold
-            leading-tight tracking-[-0.025em]
+            font-display
+            text-[17px] font-extrabold
+            leading-tight tracking-tight
             text-[#392C3D]
             sm:text-[22px]
           "
@@ -93,8 +125,8 @@ export default function FarmerReportTracker({
         <span
           className="
             shrink-0 text-[12px]
-            font-medium tabular-nums
-            text-[#756353]
+            font-semibold tabular-nums
+            text-[#5C4938]
             sm:text-[13px]
           "
         >
@@ -106,22 +138,47 @@ export default function FarmerReportTracker({
         <div
           className="
             mt-3 min-w-0
-            rounded-[12px]
+            rounded-xl
             border border-[#E5DCD0]
             bg-[#FAF7F1]
-            p-3
+            p-2.5 sm:p-3
           "
         >
-          {/* Latest report label */}
-          <p className="text-[12px] font-medium text-[#756353]">
-            Pinakahuling Ulat
-          </p>
+          {formattedRevisitDate && (
+            <div className="mb-2.5 flex items-center gap-2 rounded-[9px] border border-[#B7CAA3] bg-[#EEF5E6] px-2.5 py-1.5 text-[#354E2A]">
+              <CalendarClock size={15} strokeWidth={2.3} className="shrink-0" />
+              <span className="text-[11px] font-bold leading-snug sm:text-[12px]">
+                May Nakatakdang Pagbisita: {formattedRevisitDate}
+              </span>
+            </div>
+          )}
 
-          {/* Latest report details */}
-          <div className="mt-2 flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <p className="text-[12px] font-semibold text-[#5C4938]">
+              Pinakahuling Ulat
+            </p>
+
+            {latestReport.referenceNo && (
+              <span
+                className="
+                  rounded-full
+                  border border-[#DFD4C6]
+                  bg-white
+                  px-2 py-0.5
+                  text-[10.5px] font-semibold
+                  tracking-wide text-[#5C4938]
+                  sm:px-2.5 sm:text-[11px]
+                "
+              >
+                {latestReport.referenceNo}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2 flex items-start gap-2.5">
             <div
               className="
-                flex h-9 w-9 shrink-0
+                mt-0.5 flex h-9 w-9 shrink-0
                 items-center justify-center
                 rounded-[10px]
                 bg-[#F0E7D7]
@@ -133,20 +190,37 @@ export default function FarmerReportTracker({
             <div className="min-w-0 flex-1">
               <p
                 className="
-                  break-words text-[14px]
+                  wrap-break-word text-[14px]
                   font-bold leading-snug
                   text-[#392C3D]
                 "
               >
                 {latestReport.title}
               </p>
+
+              {latestReport.description && (
+                <p
+                  className="
+                    mt-1 line-clamp-2
+                    wrap-break-word text-[12px]
+                    leading-relaxed text-[#4F4033]
+                  "
+                >
+                  {latestReport.description}
+                </p>
+              )}
+
+              {formattedTimestamp && (
+                <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#6E5641] sm:text-[12px]">
+                  <Clock size={12} className="shrink-0 text-[#795D44]" />
+                  <span>{formattedTimestamp}</span>
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Subtle divider */}
           <div className="my-2.5 h-px bg-[#E5DCD0]" />
 
-          {/* Current report status */}
           <p
             className={`text-center text-[12px] font-semibold leading-snug sm:text-[13px] ${
               currentStep === 3 ? "text-[#52743B]" : "text-[#493548]"
@@ -156,7 +230,6 @@ export default function FarmerReportTracker({
               "Wala pang bagong impormasyon."}
           </p>
 
-          {/* Three-step progress tracker */}
           {currentStep > 0 && (
             <div
               className="mt-3"
@@ -164,13 +237,12 @@ export default function FarmerReportTracker({
               aria-label={`Kalagayan ng ulat: ${steps[currentStep - 1].label}`}
             >
               <div className="relative">
-                {/* Connecting lines */}
                 <div
                   aria-hidden="true"
                   className="
                     absolute left-[16.6667%]
-                    right-[16.6667%] top-[11px]
-                    flex h-[2px]
+                    right-[16.6667%] top-2.75
+                    flex h-0.5
                   "
                 >
                   {[1, 2].map((step) => (
@@ -183,7 +255,6 @@ export default function FarmerReportTracker({
                   ))}
                 </div>
 
-                {/* Progress circles and labels */}
                 <ol className="relative grid grid-cols-3">
                   {steps.map((step, index) => {
                     const stepNumber = index + 1;
@@ -211,7 +282,7 @@ export default function FarmerReportTracker({
                               ? "border-[#608447] bg-[#608447] text-white"
                               : active
                                 ? "border-[#493548] bg-[#493548] text-white ring-[3px] ring-[#E5DAE5]"
-                                : "border-[#CFC2B5] bg-white text-[#756353]"
+                                : "border-[#CFC2B5] bg-white text-[#5C4938]"
                           }`}
                         >
                           {completed ? (
@@ -231,12 +302,12 @@ export default function FarmerReportTracker({
                         </span>
 
                         <span
-                          className={`text-[12px] leading-tight ${
+                          className={`text-[11px] leading-tight sm:text-[12px] ${
                             completed
                               ? "font-semibold text-[#52743B]"
                               : active
                                 ? "font-bold text-[#493548]"
-                                : "font-medium text-[#756353]"
+                                : "font-medium text-[#5C4938]"
                           }`}
                         >
                           {step.label}
@@ -258,12 +329,11 @@ export default function FarmerReportTracker({
           )}
         </div>
       ) : (
-        /* Original empty state with smaller sizing */
         <div
           className="
-            mt-3 flex min-h-[76px]
+            mt-3 flex min-h-19
             items-center gap-3
-            rounded-[12px]
+            rounded-xl
             border border-[#E5DCD0]
             bg-[#FAF7F1]
             p-3
@@ -281,36 +351,35 @@ export default function FarmerReportTracker({
                 : "Tingnan ang iyong mga ulat"}
             </p>
 
-            <p className="mt-0.5 text-[12px] leading-snug text-[#756353]">
+            <p className="mt-0.5 text-[12px] leading-snug text-[#5C4938]">
               Dito makikita ang iyong mga ulat.
             </p>
           </div>
         </div>
       )}
 
-      {/* Reports navigation button */}
       <button
         type="button"
         onClick={() => navigate("/farmer/reports")}
         className="
           group mt-3
-          flex min-h-[44px] w-full
+          flex min-h-11 w-full
           cursor-pointer items-center
           justify-center gap-2
-          rounded-[12px]
+          rounded-xl
           border border-[#B8A7B6]
           bg-white
           px-3 py-2
-          text-[14px] font-bold
+          text-[13px] font-bold
           text-[#493548]
           transition-all duration-200
           hover:border-[#493548]
           hover:bg-[#F5F0F5]
           active:scale-[0.98]
           focus-visible:outline
-          focus-visible:outline-2
           focus-visible:outline-offset-4
           focus-visible:outline-[#493548]
+          sm:text-[14px]
         "
       >
         <span>Tingnan ang mga Ulat</span>

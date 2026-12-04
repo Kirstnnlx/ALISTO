@@ -1,134 +1,196 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 
+import AlistoLoadingScreen from "../../components/common/AlistoLoadingScreen";
 import FarmerNavigation from "../../components/farmer/FarmerNavigation";
 import ReportIllustration from "../../components/farmer/ReportIllustration";
+import {
+  getFarmerReports,
+  parseExpertNotes,
+  type FarmerReportItem,
+} from "../../lib/services/farmer";
+import { supabase } from "../../lib/supabase";
 
 // TYPES
 
-type ReportStatus = "submitted" | "reviewing" | "resolved";
+type ReportStatus = "submitted" | "reviewing" | "resolved" | "rejected";
+type ReportFilter = "all" | "submitted" | "reviewing" | "resolved";
 
-type ReportFilter = "all" | ReportStatus;
+function getReportStatus(report: FarmerReportItem): ReportStatus {
+  const raw = report.rawStatus.toLowerCase();
+  if (raw === "rejected") {
+    return "rejected";
+  }
+  if (raw === "resolved" || report.stage === 5) {
+    return "resolved";
+  }
+  if (report.stage >= 2) {
+    return "reviewing";
+  }
+  return "submitted";
+}
 
-type AssignedExpert = {
-  name: string;
-  specialization?: string;
-  affiliation?: string;
-};
+function hasActiveRevisit(report: FarmerReportItem): boolean {
+  const revisitDate = report.expertAssessment?.revisitDate;
+  if (!revisitDate) return false;
+  if (report.rawStatus.toLowerCase() === "rejected") return false;
+  return report.expertAssessment?.revisitStatus !== "Follow-Up Completed";
+}
 
-type FarmerReport = {
-  id: string;
-  referenceNo: string;
+function getNextStepGuidance(report: FarmerReportItem): {
   title: string;
-  crops: string[];
-  date: string;
-  stage: 0 | 1 | 2 | 3 | 4 | 5;
+  message: string;
+  tone: "visit" | "aid" | "action" | "waiting";
+} | null {
+  const raw = report.rawStatus.toLowerCase();
+  const assessment = report.expertAssessment;
 
-  description: string;
-  assistance: string;
-  location: string;
-  photoUrls: string[];
-  expert: AssignedExpert | null;
-};
+  // Hide "Susunod na Hakbang" completely when rejected (Progreso ng Ulat shows the rejection reason)
+  if (raw === "rejected") {
+    return null;
+  }
 
-// SAMPLE DATA FOR UI DEVELOPMENT ONLY
+  // 1. Active scheduled farm revisit
+  if (hasActiveRevisit(report) && assessment?.revisitDate) {
+    return {
+      title: "May Nakatakdang Pagbisita sa Sakahan",
+      message: `Ihanda ang iyong sakahan para sa follow-up na pagbisita ng eksperto sa ${formatReportDate(assessment.revisitDate)}.`,
+      tone: "visit",
+    };
+  }
 
-const sampleReports: FarmerReport[] = [
-  {
-    id: "1",
-    referenceNo: "AL-2026-0013",
-    title: "Peste / Sakit sa Pananim",
-    crops: ["Palay", "Mangga"],
-    date: "2026-12-02",
-    stage: 2,
+  // 2. Approved OCVAS resource (shown alongside the Inaprubahang Tulong card)
+  if (report.endorsedResource?.approvedResource) {
+    const method = report.endorsedResource.fulfillmentMethod;
+    const releaseDate = report.endorsedResource.releaseDate
+      ? formatReportDate(report.endorsedResource.releaseDate)
+      : "";
 
-    description:
-      "May mga butas at naninilaw na bahagi sa dahon ng aking mga pananim. Napansin ko rin na unti-unti silang nalalanta.",
+    if (raw === "resolved" || report.stage === 5) {
+      return {
+        title: "Naipamahagi na ang Tulong",
+        message: `Naitala nang naibigay ang ${report.endorsedResource.approvedResource}${method ? ` (${method})` : ""}. Sundin ang tagubilin ng eksperto sa paggamit nito.`,
+        tone: "aid",
+      };
+    }
 
-    assistance: "Magpasuri ng Problema",
-    location: "Alangilan",
-    photoUrls: [],
+    return {
+      title: "Kunin o Hintayin ang Inaprubahang Tulong",
+      message: `Nakahanda na ang ${report.endorsedResource.approvedResource}${method ? ` sa pamamagitan ng ${method}` : ""}${releaseDate ? ` sa ${releaseDate}` : ""}.`,
+      tone: "aid",
+    };
+  }
 
-    expert: {
-      name: "Juan Dela Cruz",
-      specialization: "Dalubhasa sa Sakit ng Pananim",
-      affiliation: "Tanggapan ng Pagsasaka",
+  // 3. Stage 5: Resolved (without resource endorsement)
+  if (raw === "resolved" || report.stage === 5) {
+    return {
+      title: "Nalutas na ang Ulat",
+      message:
+        "Natapos na ang pag-asikaso sa iyong ulat. Maaari kang magpasa ng bagong ulat kung bumalik ang problema sa pananim.",
+      tone: "aid",
+    };
+  }
+
+  // 4. Stage 4: Verified / Findings Validated
+  if (raw === "verified" || report.stage === 4) {
+    return {
+      title: "Napatunayan na ang Pagsusuri",
+      message: assessment?.recommendedAction
+        ? "Sundin ang rekomendadong aksyon ng eksperto sa ibaba habang inihahanda ng OCVAS ang susunod na hakbang."
+        : "Nakumpirma na ang pagsusuri sa iyong pananim at inihahanda na ng OCVAS ang kaukulang tulong.",
+      tone: "aid",
+    };
+  }
+
+  // 5. Stage 3: Needs Info or On-Site Inspection Underway
+  if (raw === "needs_info") {
+    return {
+      title: "Kailangan ng Karagdagang Impormasyon",
+      message:
+        "Humihingi ang OCVAS ng karagdagang detalye o malinaw na larawan. Makipag-ugnayan sa iyong barangay technician o eksperto.",
+      tone: "action",
+    };
+  }
+
+  if (report.stage === 3) {
+    return {
+      title: "Isinasagawa ang Pagsusuri sa Sakahan",
+      message: report.expert
+        ? `Nakatakda o kasalukuyang sinusuri ni ${report.expert.name} ang iyong sakahan. Maghintay ng resulta ng inspeksyon.`
+        : "Isinasagawa na ang pisikal na pagsusuri sa iyong sakahan. Maghintay ng susunod na abiso.",
+      tone: "waiting",
+    };
+  }
+
+  // 6. Stage 2: Under Review / Expert Assigned
+  if (report.expert || report.stage === 2) {
+    return {
+      title: "Itinalaga na sa Eksperto",
+      message: report.expert
+        ? `Pinag-aaralan na ni ${report.expert.name} ang iyong ulat at ihahanda ang pagbisita sa iyong sakahan.`
+        : "Naipasa na sa isang eksperto ang iyong ulat para sa pagsusuri.",
+      tone: "waiting",
+    };
+  }
+
+  // 7. Stage 1: Pending / Submitted
+  return {
+    title: "Naghihintay ng Pagsusuri ng OCVAS",
+    message:
+      "Natanggap na ang iyong ulat sa pila ng OCVAS at itatalaga ito sa isang eksperto sa lalong madaling panahon.",
+    tone: "waiting",
+  };
+}
+
+// REPORT PROGRESS STAGES (Mirrors the 5-Step OCVAS & Field Expert Checker)
+
+function getProgressStages() {
+  return [
+    {
+      title: "1. Natanggap at Nasuri ang Ulat",
+      description:
+        "Naitala na ang ulat sa pila ng OCVAS at hinihintay ang paunang kumpirmasyon.",
     },
-  },
-
-  {
-    id: "2",
-    referenceNo: "AL-2026-0012",
-    title: "Problema sa Tubig / Patubig",
-    crops: ["Mangga"],
-    date: "2026-12-01",
-    stage: 1,
-
-    description:
-      "Mahina ang daloy ng tubig papunta sa aking sakahan. Nahihirapan akong diligan ang mga pananim.",
-
-    assistance: "Humingi ng Tulong",
-    location: "Alangilan",
-    photoUrls: [],
-    expert: null,
-  },
-
-  {
-    id: "3",
-    referenceNo: "AL-2026-0010",
-    title: "Pinsala dahil sa Panahon",
-    crops: ["Mais"],
-    date: "2026-11-28",
-    stage: 5,
-
-    description:
-      "Nasira ang ilang pananim na mais dahil sa malakas na ulan at hangin.",
-
-    assistance: "Magpasuri ng Problema",
-    location: "Alangilan",
-    photoUrls: [],
-
-    expert: {
-      name: "Maria Santos",
-      specialization: "Dalubhasa sa Pananim",
-      affiliation: "Tanggapan ng Pagsasaka",
+    {
+      title: "2. Itinalaga sa Eksperto",
+      description:
+        "Naipasa na sa eksperto para sa pagsusuri at pagtatakda ng pagbisita sa sakahan.",
     },
-  },
-];
-
-// REPORT PROGRESS STAGES
-
-const progressStages = [
-  {
-    title: "Natanggap na ang iyong ulat",
-    description: "Natanggap na ng Tanggapan ng Pagsasaka ang iyong ulat.",
-  },
-  {
-    title: "Sinusuri na ng eksperto",
-    description:
-      "Pinag-aaralan na ng eksperto ang iyong iniulat na problema sa pananim.",
-  },
-  {
-    title: "Papunta na ang eksperto",
-    description:
-      "Papunta na ang eksperto sa inyong lugar upang personal na suriin ang iyong pananim.",
-  },
-  {
-    title: "Kasalukuyang inaasikaso",
-    description:
-      "Isinasagawa na ang pagsusuri at kinakailangang tulong sa iyong pananim.",
-  },
-  {
-    title: "Nalutas na ang problema",
-    description: "Natapos na ang pag-asikaso sa iyong iniulat na problema.",
-  },
-];
+    {
+      title: "3. Pagsusuri sa Sakahan (On-Site Inspection)",
+      description:
+        "Pinupuntahan at pisikal na sinusuri na ng eksperto ang apektadong pananim.",
+    },
+    {
+      title: "4. Napatunayan at Inendorso ang Resulta",
+      description:
+        "Nakumpirma na ang pagsusuri at handa na para sa paglabas ng tulong ng OCVAS.",
+    },
+    {
+      title: "5. Naibigay ang Tulong at Nalutas ang Ulat",
+      description:
+        "Naipamahagi na ang aprubadong tulong sa magsasaka at naisara na ang ulat.",
+    },
+  ];
+}
 
 // STATUS COLORS
 
-const statusStyles = {
+const statusStyles: Record<
+  ReportStatus,
+  { label: string; background: string; color: string }
+> = {
   submitted: {
     label: "Naisumite",
     background: "#F7E6DF",
@@ -144,22 +206,54 @@ const statusStyles = {
     background: "#EAF0E2",
     color: "#567345",
   },
+  rejected: {
+    label: "Sarado / Hindi Tinanggap",
+    background: "#F2ECE7",
+    color: "#795D44",
+  },
 };
 
-function getReportStatus(stage: FarmerReport["stage"]): ReportStatus {
-  if (stage === 5) return "resolved";
-  if (stage >= 2) return "reviewing";
-
-  return "submitted";
+function getStatusBadgeLabel(report: FarmerReportItem): string {
+  if (report.rawStatus.toLowerCase() === "rejected") {
+    return "Sarado / Hindi Tinanggap";
+  }
+  return statusStyles[getReportStatus(report)].label;
 }
 
-function formatReportDate(date: string) {
+function getStatusHeaderColor(report: FarmerReportItem): string {
+  if (report.rawStatus.toLowerCase() === "rejected") {
+    return "#795D44";
+  }
+  return cardStatusColors[getReportStatus(report)];
+}
+
+// DATE-ONLY FORMATTER (e.g., "Dis 13, 2026")
+function formatReportDate(date?: string | null) {
+  if (!date) return "";
+  const parsed = new Date(date.includes("T") ? date : `${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
   return new Intl.DateTimeFormat("fil-PH", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "Asia/Manila",
-  }).format(new Date(date));
+  }).format(parsed);
+}
+
+// DATE + TIME TIMESTAMP FORMATTER (e.g., "Dis 3, 2026, 9:34 PM")
+function formatReportTimestamp(date?: string | null) {
+  if (!date) return "";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("fil-PH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Manila",
+  }).format(parsed);
 }
 
 // ILLUSTRATED PAGE HEADER
@@ -168,14 +262,14 @@ function ReportsHeader() {
   return (
     <section
       className="
-        relative isolate flex min-h-[125px]
+        relative isolate flex min-h-29
         items-center overflow-hidden
-        rounded-[16px]
+        rounded-2xl
         border border-[#DCC4B3]
         bg-[#F3DFD4]
-        px-5 py-6
-        sm:min-h-[155px]
-        sm:px-7
+        px-4 py-5
+        sm:min-h-38.75
+        sm:px-7 sm:py-6
       "
     >
       {/* SUNSET BACKGROUND */}
@@ -197,32 +291,20 @@ function ReportsHeader() {
         className="
           pointer-events-none absolute
           bottom-0 right-0 -z-10
-          h-full w-[46%]
+          h-full w-[44%] sm:w-[46%]
         "
         aria-hidden="true"
       >
-        {/* Sun */}
-
         <circle cx="140" cy="35" r="28" fill="#FBE2B4" />
-
-        {/* Mountains */}
-
         <path d="M0 150Q48 67 95 112Q144 56 190 88V150Z" fill="#C8AA93" />
-
         <path d="M18 150Q80 98 128 125Q164 95 190 107V150Z" fill="#A0A487" />
-
-        {/* Fields */}
-
         <path d="M36 150Q120 117 190 130V150Z" fill="#82906B" />
-
         <path
           d="M91 150L128 125M119 150L148 128M148 150L169 130"
           stroke="#C4CCA7"
           strokeWidth="1.8"
           fill="none"
         />
-
-        {/* Stacked report papers */}
 
         <g transform="translate(59 29)">
           <rect
@@ -237,14 +319,8 @@ function ReportsHeader() {
 
           <g transform="rotate(9 40 50)">
             <rect x="8" y="5" width="70" height="103" rx="7" fill="#B28B70" />
-
             <rect x="14" y="11" width="58" height="91" rx="3" fill="#FFF9EB" />
-
-            {/* Clipboard clip */}
-
             <rect x="29" y="0" width="29" height="18" rx="5" fill="#675267" />
-
-            {/* Checklist */}
 
             {[34, 54, 74].map((y) => (
               <g key={y}>
@@ -256,7 +332,6 @@ function ReportsHeader() {
                   rx="2"
                   fill="#DFE8CF"
                 />
-
                 <path
                   d={`M24 ${y - 1}l3 3l5 -7`}
                   stroke="#65814C"
@@ -265,7 +340,6 @@ function ReportsHeader() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-
                 <path
                   d={`M40 ${y - 1}H64`}
                   stroke="#C7B29F"
@@ -277,11 +351,8 @@ function ReportsHeader() {
           </g>
         </g>
 
-        {/* Small plants */}
-
         <g stroke="#70875B" strokeWidth="2" fill="none" strokeLinecap="round">
           <path d="M174 150V109M174 126L164 117M174 137L184 128" />
-
           <path d="M37 150V127M37 138L28 131" />
         </g>
 
@@ -293,7 +364,6 @@ function ReportsHeader() {
             ry="7"
             transform="rotate(-40 164 117)"
           />
-
           <ellipse
             cx="184"
             cy="128"
@@ -306,11 +376,11 @@ function ReportsHeader() {
 
       {/* HEADER TEXT */}
 
-      <div className="relative max-w-[62%]">
+      <div className="relative max-w-[60%] sm:max-w-[62%]">
         <h1
           className="
-            font-[family-name:var(--font-display)]
-            text-[23px] font-extrabold
+            font-display
+            text-[21px] font-extrabold
             leading-tight tracking-tight
             text-[#493548]
             sm:text-[30px]
@@ -321,9 +391,9 @@ function ReportsHeader() {
 
         <p
           className="
-            mt-2 text-[11px]
-            leading-relaxed text-[#795D44]
-            sm:text-[13px]
+            mt-1.5 text-[12px]
+            leading-relaxed text-[#5C4938]
+            sm:mt-2 sm:text-[13px]
           "
         >
           Bawat ulat, may progreso.
@@ -340,7 +410,9 @@ const assistanceIllustrations: Record<
   "Humingi ng Tulong": "help",
   "Magpasuri ng Problema": "inspection",
   "Magbigay ng Impormasyon": "information",
+  "Humingi ng Impormasyon": "information",
   "Hindi Sigurado": "unsure",
+  "Hindi Tiyak": "unsure",
 };
 
 function ReportPhotoIcon() {
@@ -351,8 +423,6 @@ function ReportPhotoIcon() {
       aria-hidden="true"
       fill="none"
     >
-      {/* BACK PHOTO */}
-
       <rect
         x="24"
         y="8"
@@ -364,9 +434,6 @@ function ReportPhotoIcon() {
         strokeWidth="1.8"
         transform="rotate(10 48 38)"
       />
-
-      {/* FRONT POLAROID */}
-
       <rect
         x="9"
         y="9"
@@ -377,34 +444,16 @@ function ReportPhotoIcon() {
         stroke="#B8A48F"
         strokeWidth="1.8"
       />
-
-      {/* BLUE SKY */}
-
       <rect x="14" y="14" width="45" height="46" rx="2" fill="#A8DCF2" />
-
-      {/* SUN */}
-
       <circle cx="26" cy="26" r="7" fill="#FFD15A" />
-
-      {/* MOUNTAINS */}
-
       <path d="M14 48L29 33L43 46L50 36L59 46V60H14Z" fill="#91C46B" />
-
-      {/* GREEN FIELDS */}
-
       <path d="M14 54L28 43L40 51L50 44L59 51V60H14Z" fill="#4C984B" />
-
-      {/* PHOTO HIGHLIGHT */}
-
       <path
         d="M17 17H39"
         stroke="#E8F8FF"
         strokeWidth="2"
         strokeLinecap="round"
       />
-
-      {/* POLAROID LABEL */}
-
       <path
         d="M25 67H48"
         stroke="#C7B39E"
@@ -417,389 +466,439 @@ function ReportPhotoIcon() {
 
 // EXPANDED REPORT DETAILS AND ASSIGNED EXPERT
 
-function ReportDetails({ report }: { report: FarmerReport }) {
-  const [showDetails, setShowDetails] = useState(true);
+function ReportDetails({ report }: { report: FarmerReportItem }) {
+  const [showSubmittedDetails, setShowSubmittedDetails] = useState(false);
+
+  // Re-run parser if `findings` still contains bracketed tags (safety net)
+  const rawAssessment = report.expertAssessment;
+  const assessment =
+    rawAssessment?.findings &&
+    /\[[A-Za-z0-9\s-]+\]\s*:/.test(rawAssessment.findings)
+      ? parseExpertNotes(
+          rawAssessment.findings,
+          rawAssessment.revisitDate,
+          rawAssessment.assessedAt,
+        ).expertAssessment
+      : rawAssessment;
+
+  const hasExpertNotes = Boolean(
+    assessment &&
+      (assessment.findings ||
+        assessment.recommendedAction ||
+        assessment.revisitDate ||
+        assessment.revisitStatus ||
+        assessment.revisitNote),
+  );
+  const hasExpertSection = Boolean(report.expert || assessment);
+
+  const findingsTimestamp =
+    assessment?.findingsAt ?? assessment?.assessedAt ?? null;
+
+  const nextStep = getNextStepGuidance(report);
+
+  const nextStepStyles: Record<
+    "visit" | "aid" | "action" | "waiting",
+    { wrapper: string; label: string; title: string; body: string }
+  > = {
+    visit: {
+      wrapper: "border-[#B7CAA3] bg-[#F2F7EC]",
+      label: "text-[#4F7040]",
+      title: "text-[#2B4220]",
+      body: "text-[#354E2A]",
+    },
+    aid: {
+      wrapper: "border-[#B7CAA3] bg-[#F2F7EC]",
+      label: "text-[#4F7040]",
+      title: "text-[#2B4220]",
+      body: "text-[#354E2A]",
+    },
+    action: {
+      wrapper: "border-[#DFC29B] bg-[#FDF7EE]",
+      label: "text-[#916A2B]",
+      title: "text-[#4A3210]",
+      body: "text-[#5C4118]",
+    },
+    waiting: {
+      wrapper: "border-[#DFD2C5] bg-white",
+      label: "text-[#795D44]",
+      title: "text-[#392838]",
+      body: "text-[#5C4938]",
+    },
+  };
+
+  const activeStepStyle = nextStep ? nextStepStyles[nextStep.tone] : null;
 
   return (
     <div
       className="
-        space-y-5
+        space-y-3.5
         border-t border-[#EEE3D8]
         bg-[#FCF8F3]
-        px-4 pb-4 pt-5
+        px-3.5 pb-4 pt-3.5
         sm:px-5
       "
     >
-      {/* ====================================== */}
-      {/* ORIGINAL REPORT DETAILS                */}
-      {/* ====================================== */}
+      {/* ========================================== */}
+      {/* 1. SUSUNOD NA HAKBANG (Hidden if Rejected) */}
+      {/* ========================================== */}
 
-      <section className="space-y-3">
-        {/* Section heading */}
-
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="
-              h-[17px] w-[3px]
-              shrink-0 rounded-full
-              bg-[#995344]
-            "
-          />
-
-          <h3
-            className="
-              text-[13px] font-extrabold
-              text-[#493548]
-              sm:text-[14px]
-            "
-          >
-            Detalye ng Ulat
-          </h3>
-        </div>
-
-        {/* Report information container */}
-
-        <div
-          className="
-            rounded-[10px]
-            border border-[#DFD0C0]
-            bg-white
-            p-3.5 sm:p-4
-          "
+      {nextStep && activeStepStyle && (
+        <section
+          aria-label="Susunod na Hakbang"
+          className={`rounded-[12px] border px-3.5 py-3 sm:px-4 ${activeStepStyle.wrapper}`}
         >
-          {/* Original farmer description */}
-
           <p
-            className="
-              whitespace-pre-wrap break-words
-              text-[12px] leading-[1.75]
-              text-[#493548]
-              sm:text-[13px]
-            "
+            className={`text-[10.5px] font-bold uppercase tracking-[0.06em] ${activeStepStyle.label}`}
           >
-            {report.description || "Walang inilagay na detalye."}
+            Susunod na Hakbang
           </p>
 
-          {/* Additional report information */}
-
-          {showDetails && (
-            <div className="mt-4 space-y-4">
-              {/* Subtle separator */}
-
-              <div className="h-px w-full bg-[#EEE5DC]" />
-
-              {/* Assistance and location */}
-
-              <div className="grid grid-cols-2 gap-4">
-                {/* ASSISTANCE */}
-
-                <div className="min-w-0">
-                  <p
-                    className="
-                        mb-2 text-[10px]
-                        font-medium text-[#795D44]
-                        sm:text-[11px]
-                    "
-                  >
-                    Kailangan
-                  </p>
-
-                  <div className="flex items-center gap-2">
-                    <ReportIllustration
-                      name={
-                        assistanceIllustrations[report.assistance] ??
-                        "information"
-                      }
-                      className="h-8 w-8 shrink-0"
-                    />
-
-                    <p
-                      className="
-                        min-w-0 break-words
-                        text-[12px] font-semibold
-                        leading-snug text-[#493548]
-                        sm:text-[13px]
-                        "
-                    >
-                      {report.assistance || "Walang nakasaad"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* LOCATION */}
-
-                <div className="min-w-0">
-                  <p
-                    className="
-                        mb-2 text-[10px]
-                        font-medium text-[#795D44]
-                        sm:text-[11px]
-                    "
-                  >
-                    Lokasyon
-                  </p>
-
-                  <div className="flex items-center gap-2">
-                    <ReportIllustration
-                      name="location"
-                      className="h-8 w-8 shrink-0"
-                    />
-
-                    <p
-                      className="
-                        min-w-0 break-words
-                        text-[12px] font-semibold
-                        leading-snug text-[#493548]
-                        sm:text-[13px]
-                        "
-                    >
-                      {report.location || "Walang nakasaad"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Submitted photographs */}
-
-              <div className="space-y-2">
-                <h4
-                  className="
-                    text-[11px] font-semibold
-                    text-[#795D44]
-                    sm:text-[12px]
-                  "
-                >
-                  Mga Inilakip na Larawan
-                </h4>
-
-                {report.photoUrls.length > 0 ? (
-                  <div
-                    className="
-                      grid max-w-[300px]
-                      grid-cols-3 gap-2
-                    "
-                  >
-                    {report.photoUrls.map((photoUrl, index) => (
-                      <a
-                        key={`${photoUrl}-${index}`}
-                        href={photoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Tingnan ang larawan ${index + 1}`}
-                        className="
-                            group block
-                            overflow-hidden
-                            rounded-[8px]
-                            border border-[#D7C7B7]
-                            bg-white p-1
-                            transition-all duration-200
-                            hover:border-[#C38E73]
-                            hover:shadow-sm
-                            focus-visible:outline-2
-                            focus-visible:outline-[#C38E73]
-                          "
-                      >
-                        <div
-                          className="
-                              aspect-square
-                              overflow-hidden
-                              rounded-[5px]
-                              bg-[#F5EEE6]
-                            "
-                        >
-                          <img
-                            src={photoUrl}
-                            alt={`Inilakip na larawan ${index + 1}`}
-                            loading="lazy"
-                            className="
-                                block h-full w-full
-                                object-cover
-                                transition-transform
-                                duration-300
-                                group-hover:scale-105
-                              "
-                          />
-                        </div>
-                      </a>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <ReportPhotoIcon />
-
-                    <p
-                      className="
-                        text-[11px]
-                        leading-relaxed
-                        text-[#795D44]
-                        "
-                    >
-                      Walang inilakip na larawan.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Expand or collapse additional details */}
-
-          <button
-            type="button"
-            aria-expanded={showDetails}
-            onClick={() => setShowDetails((current) => !current)}
-            className="
-              mt-3 flex min-h-[36px]
-              w-full cursor-pointer
-              items-center justify-center
-              gap-1.5
-              rounded-md
-              text-[#995344]
-              transition-colors
-              hover:text-[#493548]
-              focus-visible:outline-2
-              focus-visible:outline-[#995344]
-            "
-            style={{
-              padding: 0,
-              border: "none",
-              backgroundColor: "transparent",
-              boxShadow: "none",
-            }}
+          <p
+            className={`mt-1 text-[13.5px] font-bold leading-snug ${activeStepStyle.title}`}
           >
-            <span
-              style={{
-                fontSize: "11px",
-                fontWeight: 600,
-                lineHeight: "16px",
-              }}
-            >
-              {showDetails
-                ? "Itago ang ibang detalye"
-                : "Tingnan ang buong detalye"}
+            {nextStep.title}
+          </p>
+
+          <p
+            className={`mt-0.5 text-[12.5px] leading-relaxed ${activeStepStyle.body}`}
+          >
+            {nextStep.message}
+          </p>
+        </section>
+      )}
+
+      {/* ====================================== */}
+      {/* 2. APPROVED OCVAS RESOURCE CARD        */}
+      {/* ====================================== */}
+
+      {report.endorsedResource && (
+        <section
+          aria-label="Inaprubahang Tulong"
+          className="rounded-[12px] border border-[#B7CAA3] bg-[#F2F7EC] px-3.5 py-3 sm:px-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#4F7040]">
+              Inaprubahang Tulong (OCVAS)
             </span>
 
-            <ChevronDown
-              size={13}
-              strokeWidth={2}
-              aria-hidden="true"
-              className={`
-                shrink-0
-                transition-transform duration-200
-                ${showDetails ? "rotate-180" : ""}
-              `}
-            />
-          </button>
-        </div>
-      </section>
+            {report.endorsedResource.releaseDate && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#354E2A]">
+                {formatReportDate(report.endorsedResource.releaseDate)}
+              </span>
+            )}
+          </div>
+
+          <p className="mt-1 wrap-break-word text-[14px] font-bold leading-snug text-[#2B4220] sm:text-[15px]">
+            {report.endorsedResource.approvedResource}
+          </p>
+
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#354E2A]">
+            {report.endorsedResource.fulfillmentMethod && (
+              <span>
+                Paraan:{" "}
+                <strong className="font-semibold">
+                  {report.endorsedResource.fulfillmentMethod}
+                </strong>
+              </span>
+            )}
+            {report.endorsedResource.endorsedAt && (
+              <span className="inline-flex items-center gap-1 text-[#466337]">
+                <Clock size={11} className="shrink-0" />
+                <span>
+                  {formatReportTimestamp(report.endorsedResource.endorsedAt)}
+                </span>
+              </span>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* ====================================== */}
-      {/* ASSIGNED EXPERT                        */}
+      {/* 3. UNIFIED EXPERT & ASSESSMENT CARD    */}
       {/* ====================================== */}
 
-      <section
-        className="
-          overflow-hidden
-          rounded-[11px]
-          border border-[#DCC9B9]
-          bg-white
-        "
-      >
-        {/* Expert section header */}
+      {hasExpertSection && (
+        <section className="overflow-hidden rounded-[12px] border border-[#DFD2C5] bg-white">
+          {/* Assigned Expert Header (Only when assigned) */}
+          {report.expert && (
+            <div className="px-3.5 py-3 sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#795D44]">
+                  Nakatalagang Eksperto
+                </span>
 
-        <div
-          className="
-            bg-[#493548]
-            px-3.5 py-2
-            sm:px-4
-        "
-        >
-          <h3
-            className="
-            text-[11px] font-semibold
-            text-[#FFF9F0]
-            sm:text-[12px]
-        "
-          >
-            Nakatalagang Eksperto
-          </h3>
-        </div>
+                {assessment?.assignedAt && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#795D44]">
+                    <Clock size={11} className="shrink-0" />
+                    <span>{formatReportTimestamp(assessment.assignedAt)}</span>
+                  </span>
+                )}
+              </div>
 
-        {/* Assigned expert information */}
-
-        <div className="px-3.5 py-3 sm:px-4">
-          {report.expert ? (
-            <div>
-              {/* Expert name */}
-
-              <p
-                className="
-                  break-words
-                  text-[15px] font-extrabold
-                  leading-snug
-                  text-[#493548]
-                  sm:text-[16px]
-                "
-              >
+              <p className="mt-1 wrap-break-word text-[14px] font-bold leading-snug text-[#392838] sm:text-[15px]">
                 {report.expert.name}
               </p>
 
-              {/* Specialization */}
-
               {report.expert.specialization && (
-                <p
-                  className="
-                    mt-1 text-[12px]
-                    leading-relaxed
-                    text-[#795D44]
-                  "
-                >
-                  {report.expert.specialization}
+                <p className="mt-0.5 text-[12px] text-[#5C4938]">
+                  {report.expert.specialization} • {report.expert.affiliation}
                 </p>
               )}
+            </div>
+          )}
 
-              {/* Official affiliation */}
+          {/* Expert Findings, Recommended Action & Follow-Up */}
+          {hasExpertNotes && assessment ? (
+            <div
+              className={`divide-y divide-[#F0E7DE] ${
+                report.expert ? "border-t border-[#EFE6DC]" : ""
+              }`}
+            >
+              {/* Findings */}
+              {assessment.findings && (
+                <div className="px-3.5 py-3 sm:px-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#795D44]">
+                      Pagsusuri ng Eksperto
+                    </span>
+                    {findingsTimestamp && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#795D44]">
+                        <Clock size={11} className="shrink-0" />
+                        <span>{formatReportTimestamp(findingsTimestamp)}</span>
+                      </span>
+                    )}
+                  </div>
 
-              {report.expert.affiliation && (
-                <p
-                  className="
-                    mt-1 text-[10px]
-                    leading-relaxed
-                    text-[#795D44]
-                    sm:text-[11px]
-                    "
-                >
-                  {report.expert.affiliation}
-                </p>
+                  <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-[13px] leading-[1.6] text-[#392838]">
+                    {assessment.findings}
+                  </p>
+                </div>
+              )}
+
+              {/* Recommended Action */}
+              {assessment.recommendedAction && (
+                <div className="bg-[#FDF9F3] px-3.5 py-3 sm:px-4">
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#916A2B]">
+                    Rekomendadong Aksyon
+                  </span>
+                  <p className="mt-1.5 whitespace-pre-wrap wrap-break-word border-l-[2.5px] border-[#C98A4B] pl-2.5 text-[13px] font-semibold leading-[1.6] text-[#392838]">
+                    {assessment.recommendedAction}
+                  </p>
+                </div>
+              )}
+
+              {/* Follow-Up / Revisit */}
+              {(assessment.revisitDate ||
+                assessment.revisitStatus ||
+                assessment.revisitNote) && (
+                <div className="bg-[#F6FAF1] px-3.5 py-3 sm:px-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#466337]">
+                      Pagsubaybay sa Sakahan
+                    </span>
+
+                    {assessment.revisitStatus && (
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          assessment.revisitStatus === "Follow-Up Completed"
+                            ? "bg-[#4F7040] text-[#FFF9F0]"
+                            : "border border-[#B7CAA3] bg-white text-[#354E2A]"
+                        }`}
+                      >
+                        {assessment.revisitStatus === "Follow-Up Completed"
+                          ? "Tapos na ang Follow-Up"
+                          : assessment.revisitStatus}
+                      </span>
+                    )}
+                  </div>
+
+                  {assessment.revisitDate && (
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[#2B4220]">
+                      <CalendarClock
+                        size={14}
+                        strokeWidth={2.2}
+                        className="shrink-0 text-[#4F7040]"
+                      />
+                      <span className="text-[13px] font-bold">
+                        {formatReportDate(assessment.revisitDate)}
+                      </span>
+                    </div>
+                  )}
+
+                  {assessment.revisitNote && (
+                    <p className="mt-1 whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.55] text-[#354E2A]">
+                      {assessment.revisitNote}
+                    </p>
+                  )}
+
+                  {assessment.revisitCompletedAt && (
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#466337]">
+                      <Clock size={11} className="shrink-0" />
+                      <span>
+                        {formatReportTimestamp(assessment.revisitCompletedAt)}
+                      </span>
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           ) : (
-            /* No assigned expert yet */
-
-            <div>
-              <p
-                className="
-                  text-[13px] font-bold
-                  text-[#795D44]
-                "
-              >
-                Wala pang nakatalaga
-              </p>
-
-              <p
-                className="
-                  mt-1 text-[11px]
-                  leading-relaxed
-                  text-[#92735F]
-                  sm:text-[12px]
-                "
-              >
-                Naghihintay ng pagtatalaga mula sa Tanggapan ng Pagsasaka.
-              </p>
-            </div>
+            report.expert && (
+              <div className="border-t border-[#EFE6DC] bg-[#FAF7F2] px-3.5 py-2.5 sm:px-4">
+                <p className="text-[12px] text-[#6E5641]">
+                  Wala pang inilagay na tala o rekomendasyon ang eksperto.
+                </p>
+              </div>
+            )
           )}
-        </div>
+        </section>
+      )}
+
+      {/* ====================================== */}
+      {/* 4. FARMER'S ORIGINAL SUBMITTED REPORT  */}
+      {/* ====================================== */}
+
+      <section className="overflow-hidden rounded-[12px] border border-[#DFD2C5] bg-white">
+        <button
+          type="button"
+          aria-expanded={showSubmittedDetails}
+          onClick={() => setShowSubmittedDetails((current) => !current)}
+          className="
+            flex min-h-10.5 w-full cursor-pointer
+            items-center justify-between gap-2
+            px-3.5 py-2.5 text-left
+            transition-colors
+            hover:bg-[#FAF5EE]
+            focus-visible:outline-2
+            focus-visible:outline-[#995344]
+            sm:px-4
+          "
+          style={{
+            border: "none",
+            backgroundColor: "transparent",
+            boxShadow: "none",
+          }}
+        >
+          <span className="truncate text-[12.5px] font-bold text-[#493548]">
+            Iyong Ipinasang Detalye
+          </span>
+
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#995344]">
+            <span>{showSubmittedDetails ? "Itago" : "Tingnan"}</span>
+            <ChevronDown
+              size={14}
+              strokeWidth={2.2}
+              aria-hidden="true"
+              className={`shrink-0 transition-transform duration-200 ${
+                showSubmittedDetails ? "rotate-180" : ""
+              }`}
+            />
+          </span>
+        </button>
+
+        {showSubmittedDetails && (
+          <div className="space-y-3.5 border-t border-[#EEE5DC] px-3.5 pb-3.5 pt-3 sm:px-4">
+            <p className="whitespace-pre-wrap wrap-break-word text-[12.5px] leading-[1.65] text-[#493548]">
+              {report.description || "Walang inilagay na detalye."}
+            </p>
+
+            <div className="h-px w-full bg-[#EEE5DC]" />
+
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+              <div className="min-w-0">
+                <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#6E5641]">
+                  Kailangan
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <ReportIllustration
+                    name={
+                      assistanceIllustrations[report.assistance] ??
+                      "information"
+                    }
+                    className="h-6 w-6 shrink-0"
+                  />
+
+                  <p className="min-w-0 wrap-break-word text-[12px] font-semibold leading-snug text-[#493548]">
+                    {report.assistance || "Walang nakasaad"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#6E5641]">
+                  Lokasyon
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <ReportIllustration
+                    name="location"
+                    className="h-6 w-6 shrink-0"
+                  />
+
+                  <p className="min-w-0 wrap-break-word text-[12px] font-semibold leading-snug text-[#493548]">
+                    {report.location || "Walang nakasaad"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-[10.5px] font-semibold uppercase tracking-wide text-[#6E5641]">
+                Mga Inilakip na Larawan
+              </h4>
+
+              {report.photoUrls.length > 0 ? (
+                <div className="grid max-w-75 grid-cols-3 gap-2">
+                  {report.photoUrls.map((photoUrl, index) => (
+                    <a
+                      key={`${photoUrl}-${index}`}
+                      href={photoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Tingnan ang larawan ${index + 1}`}
+                      className="
+                        group block
+                        overflow-hidden
+                        rounded-lg
+                        border border-[#D7C7B7]
+                        bg-white p-1
+                        transition-all duration-200
+                        hover:border-[#C38E73]
+                        hover:shadow-sm
+                        focus-visible:outline-2
+                        focus-visible:outline-[#C38E73]
+                      "
+                    >
+                      <div className="aspect-square overflow-hidden rounded-[5px] bg-[#F5EEE6]">
+                        <img
+                          src={photoUrl}
+                          alt={`Inilakip na larawan ${index + 1}`}
+                          loading="lazy"
+                          className="
+                            block h-full w-full
+                            object-cover
+                            transition-transform
+                            duration-300
+                            group-hover:scale-105
+                          "
+                        />
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <ReportPhotoIcon />
+
+                  <p className="text-[12px] leading-relaxed text-[#6E5641]">
+                    Walang inilakip na larawan.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -807,126 +906,181 @@ function ReportDetails({ report }: { report: FarmerReport }) {
 
 // REPORT PROGRESS TIMELINE
 
-function ReportTimeline({ stage }: { stage: FarmerReport["stage"] }) {
+function ReportTimeline({ report }: { report: FarmerReportItem }) {
+  const isRejected = report.rawStatus.toLowerCase() === "rejected";
+  const isNeedsInfo = report.rawStatus.toLowerCase() === "needs_info";
+  const stage = report.stage;
+  const stages = getProgressStages();
+
+  const submittedTimestamp = formatReportTimestamp(report.date);
+  const assignedTimestamp = formatReportTimestamp(
+    report.expertAssessment?.assignedAt,
+  );
+  const findingsTimestamp = formatReportTimestamp(
+    report.expertAssessment?.findingsAt ?? report.expertAssessment?.assessedAt,
+  );
+  const updatedTimestamp = formatReportTimestamp(report.updatedAt);
+
+  function getStepTimestamp(
+    stepNumber: number,
+    reached: boolean,
+  ): string | null {
+    if (!reached) return null;
+    if (stepNumber === 1 && submittedTimestamp) return submittedTimestamp;
+    if (stepNumber === 2 && assignedTimestamp) return assignedTimestamp;
+    if (stepNumber === 4 && findingsTimestamp) return findingsTimestamp;
+    if (stepNumber === 5 && stage === 5 && updatedTimestamp) {
+      return updatedTimestamp;
+    }
+    return null;
+  }
+
   return (
     <div
       className="
         border-t border-[#EEE3D8]
         bg-[#FCF8F3]
-        px-4 pb-4 pt-4
+        px-3.5 pb-5 pt-4
         sm:px-5
       "
     >
-      {/* Timeline heading */}
-
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[13px] font-bold text-[#493548]">
+        <h3 className="text-[13px] font-extrabold text-[#493548]">
           Progreso ng Ulat
         </h3>
 
-        <span className="text-[11px] font-medium text-[#795D44]">
-          {stage}/5
-        </span>
+        {!isRejected && (
+          <span className="text-[12px] font-bold tabular-nums text-[#4F7040]">
+            {stage}/5 ({Math.round((stage / 5) * 100)}%)
+          </span>
+        )}
       </div>
 
-      {/* Progress segments */}
-
-      <div className="mb-5 flex gap-1">
-        {progressStages.map((item, index) => (
-          <span
-            key={item.title}
-            className={`h-[4px] flex-1 rounded-full ${
-              index < stage ? "bg-[#4F7040]" : "bg-[#DFD4C7]"
-            }`}
-          />
-        ))}
-      </div>
-
-      {stage === 0 && (
-        <p className="mb-4 text-[12px] text-[#795D44]">
-          Naisumite na ang iyong ulat at naghihintay ng pagtanggap ng tanggapan.
-        </p>
-      )}
-
-      {/* Five-step timeline */}
-
-      <ol className="space-y-0">
-        {progressStages.map((item, index) => {
-          const number = index + 1;
-
-          const completed = number < stage || stage === 5;
-
-          const current = number === stage && stage !== 5;
-
-          const reached = number <= stage;
-
-          return (
-            <li
-              key={item.title}
-              aria-current={current ? "step" : undefined}
-              className="flex items-stretch gap-3"
-            >
-              {/* Number or check indicator */}
-
-              <div className="flex w-7 shrink-0 flex-col items-center">
-                <div
-                  className={`
-                    flex h-7 w-7 shrink-0
-                    items-center justify-center
-                    rounded-full border
-                    text-[11px] font-bold
-                    ${
-                      completed
-                        ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
-                        : current
-                          ? "border-2 border-[#4F7040] bg-[#E5EDDA] text-[#4F7040]"
-                          : "border-[#C5B3A2] bg-[#F4EDE5] text-[#97897E]"
-                    }
-                  `}
-                >
-                  {completed ? <Check size={14} strokeWidth={2.5} /> : number}
-                </div>
-
-                {/* Connecting line */}
-
-                {index < progressStages.length - 1 && (
-                  <span
-                    className={`min-h-[25px] w-[2px] flex-1 ${
-                      number < stage ? "bg-[#4F7040]" : "bg-[#D8CBBE]"
-                    }`}
-                  />
-                )}
-              </div>
-
-              {/* Step information */}
-
-              <div
-                className={`min-w-0 flex-1 pt-1 ${
-                  index === progressStages.length - 1 ? "pb-1" : "pb-5"
+      {isRejected ? (
+        <div className="rounded-[10px] border border-[#DFC4BC] bg-[#FBF2EF] p-3.5">
+          <p className="text-[13px] font-bold text-[#995344]">
+            Hindi naipagpatuloy ang ulat na ito
+          </p>
+          <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
+            {report.rejectionReason ||
+              "Isinara ng Tanggapan ng Pagsasaka (OCVAS) ang ulat na ito matapos ang paunang pagsusuri."}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="mb-5 flex gap-1">
+            {stages.map((item, index) => (
+              <span
+                key={item.title}
+                className={`h-1.5 flex-1 rounded-full ${
+                  index < stage ? "bg-[#4F7040]" : "bg-[#DFD4C7]"
                 }`}
-              >
-                <p
-                  className={`text-[12px] font-bold leading-snug ${
-                    reached ? "text-[#493548]" : "text-[#97897E]"
-                  }`}
-                >
-                  {item.title}
-                </p>
+              />
+            ))}
+          </div>
 
-                {reached ? (
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#795D44]">
-                    {item.description}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-[10px] text-[#97897E]">
-                    Hindi pa nasisimulan
-                  </p>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+          <ol className="space-y-0">
+            {stages.map((item, index) => {
+              const number = index + 1;
+              const reached = number <= stage;
+              const current = number === stage && stage < 5;
+              const isNeedsInfoStep = number === 3 && isNeedsInfo;
+              const stepTimestamp = getStepTimestamp(number, reached);
+
+              return (
+                <li
+                  key={item.title}
+                  aria-current={current ? "step" : undefined}
+                  className="flex items-stretch gap-2.5 sm:gap-3"
+                >
+                  <div className="flex w-7 shrink-0 flex-col items-center">
+                    <div
+                      className={`
+                        flex h-7 w-7 shrink-0
+                        items-center justify-center
+                        rounded-full border
+                        text-[11px] font-bold
+                        ${
+                          reached
+                            ? isNeedsInfoStep
+                              ? "border-[#C98A4B] bg-[#C98A4B] text-[#FFF9F0] ring-[3px] ring-[#F7E6CE]"
+                              : current
+                                ? "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0] ring-[3px] ring-[#DCE8D0]"
+                                : "border-[#4F7040] bg-[#4F7040] text-[#FFF9F0]"
+                            : "border-[#C5B3A2] bg-[#F4EDE5] text-[#837468]"
+                        }
+                      `}
+                    >
+                      {reached ? (
+                        <Check size={14} strokeWidth={2.5} />
+                      ) : (
+                        number
+                      )}
+                    </div>
+
+                    {index < stages.length - 1 && (
+                      <span
+                        className={`min-h-6.25 w-0.5 flex-1 ${
+                          number < stage ? "bg-[#4F7040]" : "bg-[#D8CBBE]"
+                        }`}
+                      />
+                    )}
+                  </div>
+
+                  <div
+                    className={`min-w-0 flex-1 pt-0.5 ${
+                      index === stages.length - 1 ? "pb-1" : "pb-5"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p
+                        className={`text-[13px] font-bold leading-snug ${
+                          reached ? "text-[#493548]" : "text-[#837468]"
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+
+                      {current && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isNeedsInfoStep
+                              ? "bg-[#FDF3E3] text-[#916A2B]"
+                              : "bg-[#E5EDDA] text-[#354E2A]"
+                          }`}
+                        >
+                          {isNeedsInfoStep
+                            ? "Kailangan ng Detalye"
+                            : "Kasalukuyan"}
+                        </span>
+                      )}
+                    </div>
+
+                    {stepTimestamp && (
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#4F7040]">
+                        <Clock size={11} className="shrink-0" />
+                        <span>{stepTimestamp}</span>
+                      </p>
+                    )}
+
+                    {reached ? (
+                      <p className="mt-1 text-[12px] leading-relaxed text-[#5C4938]">
+                        {isNeedsInfoStep
+                          ? "Nakaantabay muna ang pagsusuri habang hinihingi ang karagdagang detalye o malinaw na larawan."
+                          : item.description}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-[#837468]">
+                        Hindi pa nasisimulan
+                      </p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
     </div>
   );
 }
@@ -937,12 +1091,11 @@ function ReportModal({
   report,
   onClose,
 }: {
-  report: FarmerReport;
+  report: FarmerReportItem;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const reportStatus = getReportStatus(report.stage);
-  const status = statusStyles[reportStatus];
+  const reportStatus = getReportStatus(report);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -960,6 +1113,11 @@ function ReportModal({
     };
   }, []);
 
+  const submittedTimestamp = formatReportTimestamp(report.date);
+  const updatedTimestamp = formatReportTimestamp(report.updatedAt);
+  const showUpdatedTimestamp =
+    Boolean(updatedTimestamp) && updatedTimestamp !== submittedTimestamp;
+
   return (
     <dialog
       ref={dialogRef}
@@ -975,55 +1133,60 @@ function ReportModal({
       }}
       className="
         fixed inset-0 m-auto
-        w-[calc(100%-24px)]
-        max-w-[540px]
+        w-[calc(100%-16px)]
+        max-w-135
         overflow-hidden
-        rounded-[18px]
+        rounded-[16px]
         border border-[#D7C7B7]
         bg-[#FFFDF8] p-0
         text-[#493548]
         shadow-[0_20px_80px_rgba(62,43,32,0.25)]
         backdrop:bg-[#30251F]/50
         backdrop:backdrop-blur-[2px]
+        sm:w-[calc(100%-24px)]
       "
     >
       <div className="flex flex-col" style={{ maxHeight: "92dvh" }}>
-        {/* ================================== */}
-        {/* FIXED MODAL HEADER                 */}
-        {/* ================================== */}
+        {/* FIXED MODAL HEADER */}
 
         <header
           className="
             shrink-0
             border-b border-[#D8CBBE]
-            px-5 pb-4 pt-4
-            sm:px-6
+            px-3.5 pb-3 pt-3
+            sm:px-5 sm:pb-3.5 sm:pt-3.5
         "
           style={{
             background:
               "linear-gradient(115deg, #FFF8EE 0%, #FCEBD7 55%, #F6DFC3 100%)",
           }}
         >
-          {/* TITLE AND CLOSE BUTTON */}
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="min-w-0">
+              <h2
+                id="report-modal-title"
+                className="
+                  text-[16px] font-extrabold
+                  leading-tight text-[#493548]
+                  sm:text-[18px]
+              "
+              >
+                Detalye ng Ulat
+              </h2>
 
-          <div className="flex items-center justify-between gap-3">
-            <h2
-              id="report-modal-title"
-              className="
-                text-[19px] font-extrabold
-                text-[#493548]
-                sm:text-[22px]
-            "
-            >
-              Detalye ng Ulat
-            </h2>
+              {report.referenceNo && (
+                <p className="mt-0.5 truncate text-[11px] font-semibold tracking-wide text-[#5C4938]">
+                  Ref: {report.referenceNo}
+                </p>
+              )}
+            </div>
 
             <button
               type="button"
               aria-label="Isara ang ulat"
               onClick={onClose}
               className="
-                flex h-9 w-9 shrink-0
+                flex h-8 w-8 shrink-0
                 cursor-pointer items-center
                 justify-center rounded-full
                 border border-[#C5B3A2]
@@ -1038,36 +1201,39 @@ function ReportModal({
                 boxShadow: "none",
               }}
             >
-              <X size={18} strokeWidth={2} />
+              <X size={16} strokeWidth={2.2} />
             </button>
           </div>
 
-          {/* COLORED REPORT STATUS */}
-
-          <div className="mt-3 flex items-center">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
             <span
               className="
                 inline-flex items-center
                 gap-1.5 rounded-full
-                px-3 py-1
-                text-[12px] font-bold
+                px-2.5 py-0.5
+                text-[11px] font-bold
                 text-[#FFF9F0]
-                [&>svg]:h-6 [&>svg]:w-6
+                [&>svg]:h-4 [&>svg]:w-4
             "
               style={{
-                backgroundColor: cardStatusColors[reportStatus],
+                backgroundColor: getStatusHeaderColor(report),
               }}
             >
               <ReportStatusIcon status={reportStatus} />
 
-              {status.label}
+              {getStatusBadgeLabel(report)}
             </span>
+
+            {submittedTimestamp && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5C4938]">
+                <Clock size={11} className="shrink-0" />
+                <span>{submittedTimestamp}</span>
+              </span>
+            )}
           </div>
         </header>
 
-        {/* ================================== */}
-        {/* SCROLLABLE REPORT CONTENT          */}
-        {/* ================================== */}
+        {/* SCROLLABLE REPORT CONTENT */}
 
         <div
           className="
@@ -1077,22 +1243,22 @@ function ReportModal({
             bg-[#FCF8F3]
           "
         >
-          {/* Report category, crops and date */}
+          {/* Report category, crops and timestamps */}
 
-          <section className="bg-white px-5 py-5 sm:px-6">
+          <section className="bg-white px-3.5 py-3.5 sm:px-5">
             <h3
               className="
-                break-words
-                text-[17px] font-extrabold
+                wrap-break-word
+                text-[15px] font-extrabold
                 leading-snug
                 text-[#493548]
-                sm:text-[19px]
+                sm:text-[17px]
               "
             >
               {report.title}
             </h3>
 
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {report.crops.map((crop) => (
                 <span
                   key={crop}
@@ -1100,28 +1266,39 @@ function ReportModal({
                     rounded-full
                     border border-[#B5A591]
                     bg-transparent
-                    px-3 py-1
-                    text-[11px] font-medium
-                    text-[#795D44]
-                    "
+                    px-2.5 py-0.5
+                    text-[11px] font-semibold
+                    text-[#5C4938]
+                  "
                 >
                   {crop}
                 </span>
               ))}
             </div>
 
-            <p className="mt-3 text-[11px] text-[#92735F]">
-              Naisumite noong {formatReportDate(report.date)}
-            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#6E5641]">
+              {submittedTimestamp && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock size={12} className="shrink-0 text-[#795D44]" />
+                  <span>{submittedTimestamp}</span>
+                </span>
+              )}
+              {showUpdatedTimestamp && (
+                <span className="inline-flex items-center gap-1.5">
+                  <RefreshCw size={11} className="shrink-0 text-[#795D44]" />
+                  <span>{updatedTimestamp}</span>
+                </span>
+              )}
+            </div>
           </section>
 
-          {/* Existing report details and expert */}
+          {/* Action-first next steps, expert info, and original details */}
 
           <ReportDetails report={report} />
 
-          {/* Existing five-step progress timeline */}
+          {/* Five-step progress timeline */}
 
-          <ReportTimeline stage={report.stage} />
+          <ReportTimeline report={report} />
         </div>
       </div>
     </dialog>
@@ -1134,186 +1311,130 @@ const cardStatusColors: Record<ReportStatus, string> = {
   submitted: "#995344",
   reviewing: "#916A2B",
   resolved: "#4F7040",
+  rejected: "#795D44",
 };
 
 // COLORED STATUS ILLUSTRATIONS
 
 function ReportStatusIcon({ status }: { status: ReportStatus }) {
+  if (status === "rejected") {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
+        aria-hidden="true"
+        fill="none"
+      >
+        <circle cx="16" cy="16" r="11" fill="#5A524D" />
+        <circle
+          cx="16"
+          cy="16"
+          r="9"
+          fill="#6C635D"
+          stroke="#CFC7C1"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M12.5 12.5L19.5 19.5M19.5 12.5L12.5 19.5"
+          stroke="#FFF9F0"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (status === "resolved") {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
+        aria-hidden="true"
+        fill="none"
+      >
+        <circle cx="16" cy="16" r="11" fill="#466832" />
+        <circle
+          cx="16"
+          cy="16"
+          r="9"
+          fill="#6E994B"
+          stroke="#B3D192"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M11.5 16.3L14.6 19.3L20.8 13"
+          stroke="#FFF9F0"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (status === "reviewing") {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
+        aria-hidden="true"
+        fill="none"
+      >
+        <rect x="6" y="5" width="16" height="21" rx="2.5" fill="#C9A882" />
+        <rect x="8.5" y="7.5" width="11" height="16" rx="1.5" fill="#FFF9F0" />
+        <rect x="11" y="3.5" width="6" height="4.5" rx="1.5" fill="#8C6D4E" />
+        <path
+          d="M11 12H17M11 15.5H15.5"
+          stroke="#A68B6E"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <circle
+          cx="22"
+          cy="21"
+          r="5"
+          fill="#F4DEC2"
+          stroke="#6F5135"
+          strokeWidth="2"
+        />
+        <path
+          d="M25.6 24.6L28.5 27.5"
+          stroke="#6F5135"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg
-      viewBox="0 0 84 84"
-      className="h-7 w-7 shrink-0"
+      viewBox="0 0 32 32"
+      className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
       aria-hidden="true"
       fill="none"
     >
-      {/* NAISUMITE */}
-
-      {status === "submitted" && (
-        <>
-          <rect
-            x="13"
-            y="10"
-            width="49"
-            height="65"
-            rx="6"
-            fill="#C48C59"
-            stroke="#E0B488"
-            strokeWidth="2"
-          />
-
-          <rect x="18" y="16" width="39" height="53" rx="3" fill="#FFFDF3" />
-
-          <rect
-            x="26"
-            y="5"
-            width="23"
-            height="14"
-            rx="4"
-            fill="#B1BFC5"
-            stroke="#71848E"
-            strokeWidth="1.5"
-          />
-
-          <path
-            d="M30 8H45"
-            stroke="#F1F8FA"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M25 30H48M25 39H48M25 48H39M25 57H36"
-            stroke="#C3B6A4"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-
-          <circle
-            cx="62"
-            cy="61"
-            r="19"
-            fill="#369DD0"
-            stroke="#FFFDF8"
-            strokeWidth="3"
-          />
-
-          <path
-            d="M49 57L74 50L65 72L59 62Z"
-            fill="#FFFFFF"
-            strokeLinejoin="round"
-          />
-
-          <path d="M59 62L74 50" stroke="#88C9ED" strokeWidth="1.7" />
-
-          <path
-            d="M49 52Q54 45 62 45"
-            stroke="#9BE3F5"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-
-      {/* SINUSURI */}
-
-      {status === "reviewing" && (
-        <>
-          <rect
-            x="12"
-            y="8"
-            width="48"
-            height="65"
-            rx="5"
-            fill="#D9B88A"
-            stroke="#E6C89E"
-            strokeWidth="2"
-          />
-
-          <rect x="17" y="13" width="38" height="55" rx="3" fill="#FFFDF4" />
-
-          <path
-            d="M24 23H47M24 32H43M24 41H45M24 51H39M24 60H35"
-            stroke="#C7B59B"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M57 55L75 74"
-            stroke="#493D35"
-            strokeWidth="12"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M57 54L74 71"
-            stroke="#D2A46D"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-
-          <circle
-            cx="43"
-            cy="41"
-            r="23"
-            fill="#BBE6F2"
-            fillOpacity=".75"
-            stroke="#405D71"
-            strokeWidth="5"
-          />
-
-          <circle cx="43" cy="41" r="19" stroke="#9CBACD" strokeWidth="2" />
-
-          <path
-            d="M28 36Q33 25 44 26"
-            stroke="#FFFFFF"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-
-      {/* NALUTAS */}
-
-      {status === "resolved" && (
-        <>
-          <circle
-            cx="42"
-            cy="41"
-            r="34"
-            fill="#326338"
-            stroke="#AFD88C"
-            strokeWidth="2"
-          />
-
-          <circle cx="42" cy="38" r="31" fill="#71BE57" />
-
-          <path d="M11 38A31 31 0 0 0 73 38Q42 66 11 38Z" fill="#4A9B43" />
-
-          <path
-            d="M18 31Q24 12 43 12"
-            stroke="#D0F2AF"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M24 40L36 52L59 27"
-            stroke="#397C3B"
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          <path
-            d="M24 37L36 49L59 24"
-            stroke="#FFFFFF"
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
-      )}
+      <rect x="6" y="5" width="16" height="21" rx="2.5" fill="#C9A882" />
+      <rect x="8.5" y="7.5" width="11" height="16" rx="1.5" fill="#FFF9F0" />
+      <rect x="11" y="3.5" width="6" height="4.5" rx="1.5" fill="#8C6D4E" />
+      <path
+        d="M11 12H17M11 15.5H17M11 19H14.5"
+        stroke="#A68B6E"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="22.5"
+        cy="22"
+        r="5.5"
+        fill="#4A90D9"
+        stroke="#FFF9F0"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M19.8 22L25 19.6L23.2 24.8L22.1 22.8L19.8 22Z"
+        fill="#FFF9F0"
+      />
     </svg>
   );
 }
@@ -1324,11 +1445,15 @@ function ReportCard({
   report,
   onOpen,
 }: {
-  report: FarmerReport;
+  report: FarmerReportItem;
   onOpen: () => void;
 }) {
-  const reportStatus = getReportStatus(report.stage);
-  const status = statusStyles[reportStatus];
+  const reportStatus = getReportStatus(report);
+  const showRevisitCallout = hasActiveRevisit(report);
+  const revisitDateLabel = formatReportDate(
+    report.expertAssessment?.revisitDate,
+  );
+  const submittedTimestamp = formatReportTimestamp(report.date);
 
   return (
     <article
@@ -1346,27 +1471,46 @@ function ReportCard({
 
       <div
         className="
-          flex items-center gap-2
-          px-3.5 py-2
+          flex flex-wrap items-center justify-between gap-x-2 gap-y-1
+          px-3 py-2
           sm:px-4
         "
         style={{
-          backgroundColor: cardStatusColors[reportStatus],
+          backgroundColor: getStatusHeaderColor(report),
         }}
       >
-        <ReportStatusIcon status={reportStatus} />
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <ReportStatusIcon status={reportStatus} />
 
-        <span
-          className="
-            text-[12px] font-bold
-            tracking-[0.01em]
-            text-[#FFF9F0]
-            sm:text-[13px]
-          "
-        >
-          {status.label}
-        </span>
+          <span
+            className="
+              truncate text-[11px] font-bold
+              tracking-[0.01em]
+              text-[#FFF9F0]
+              sm:text-[13px]
+            "
+          >
+            {getStatusBadgeLabel(report)}
+          </span>
+        </div>
+
+        {report.referenceNo && (
+          <span className="shrink-0 text-[10px] font-semibold tracking-wider text-[#FFF9F0]/95 sm:text-[11px]">
+            {report.referenceNo}
+          </span>
+        )}
       </div>
+
+      {/* UPCOMING REVISIT / FOLLOW-UP BANNER */}
+
+      {showRevisitCallout && revisitDateLabel && (
+        <div className="flex items-center gap-2 border-b border-[#CFE0BE] bg-[#EEF5E6] px-3 py-2 text-[#354E2A] sm:px-4">
+          <CalendarClock size={15} strokeWidth={2.3} className="shrink-0" />
+          <span className="text-[11px] font-bold leading-snug sm:text-[12px]">
+            May Nakatakdang Pagbisita: {revisitDateLabel}
+          </span>
+        </div>
+      )}
 
       {/* CLICKABLE REPORT SUMMARY */}
 
@@ -1378,14 +1522,14 @@ function ReportCard({
         className="
           group flex w-full cursor-pointer
           items-center justify-between
-          gap-3 text-left
+          gap-2.5 p-3.5 text-left
           transition-colors
           focus-visible:outline-2
           focus-visible:outline-inset
           focus-visible:outline-[#796078]
+          sm:gap-3 sm:p-4
         "
         style={{
-          padding: "16px",
           border: "none",
           borderRadius: 0,
           boxShadow: "none",
@@ -1397,8 +1541,8 @@ function ReportCard({
 
           <span
             className="
-              block break-words
-              text-[15px] font-bold
+              block wrap-break-word
+              text-[14px] font-bold
               leading-snug
               text-[#493548]
               sm:text-[16px]
@@ -1406,6 +1550,20 @@ function ReportCard({
           >
             {report.title}
           </span>
+
+          {/* BRIEF DESCRIPTION */}
+
+          {report.description && (
+            <span
+              className="
+                mt-1 line-clamp-2
+                wrap-break-word text-[12px]
+                leading-relaxed text-[#4F4033]
+              "
+            >
+              {report.description}
+            </span>
+          )}
 
           {/* TRANSPARENT CROP PILLS */}
 
@@ -1417,31 +1575,22 @@ function ReportCard({
                   rounded-full
                   border border-[#B5A591]
                   bg-transparent
-                  px-3 py-0.5
-                  text-[#795D44]
+                  px-2.5 py-0.5
+                  text-[11px] font-medium
+                  text-[#5C4938]
+                  sm:px-3 sm:text-[12px]
                 "
-                style={{
-                  fontSize: "11px",
-                  lineHeight: "17px",
-                  fontWeight: 500,
-                }}
               >
                 {crop}
               </span>
             ))}
           </span>
 
-          {/* SUBMISSION DATE */}
+          {/* SUBMISSION TIMESTAMP */}
 
-          <span
-            className="mt-2.5 block text-[#795D44]"
-            style={{
-              fontSize: "11px",
-              fontWeight: 400,
-              lineHeight: "16px",
-            }}
-          >
-            {formatReportDate(report.date)}
+          <span className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-[#6E5641] sm:text-[12px]">
+            <Clock size={12} className="shrink-0 text-[#795D44]" />
+            <span>{submittedTimestamp}</span>
           </span>
         </span>
 
@@ -1449,7 +1598,7 @@ function ReportCard({
 
         <span
           className="
-            flex h-[34px] w-[34px]
+            flex h-8 w-8
             shrink-0 items-center justify-center
             rounded-full
             bg-[#493548]
@@ -1457,10 +1606,11 @@ function ReportCard({
             transition-all duration-200
             group-hover:translate-x-0.5
             group-hover:bg-[#675267]
+            sm:h-9 sm:w-9
           "
           aria-hidden="true"
         >
-          <ChevronRight size={19} strokeWidth={2.2} />
+          <ChevronRight size={18} strokeWidth={2.2} />
         </span>
       </button>
     </article>
@@ -1473,15 +1623,10 @@ function EmptyReportsIllustration() {
   return (
     <svg
       viewBox="0 0 120 110"
-      className="mx-auto h-[100px] w-[110px]"
+      className="mx-auto h-25 w-27.5"
       aria-hidden="true"
     >
-      {/* Soft background */}
-
       <circle cx="60" cy="54" r="44" fill="#F3E3D6" />
-
-      {/* Report papers */}
-
       <rect
         x="32"
         y="19"
@@ -1491,7 +1636,6 @@ function EmptyReportsIllustration() {
         fill="#D9AE94"
         transform="rotate(-12 60 55)"
       />
-
       <rect
         x="38"
         y="17"
@@ -1502,27 +1646,20 @@ function EmptyReportsIllustration() {
         stroke="#C5AB94"
         strokeWidth="1.5"
       />
-
       <path
         d="M49 36H79M49 47H79M49 58H70"
         stroke="#D6C5B3"
         strokeWidth="3"
         strokeLinecap="round"
       />
-
-      {/* Small plant */}
-
       <path
         d="M28 97V64"
         stroke="#78905C"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
-
       <path d="M28 83Q11 80 13 68Q26 70 28 83Z" fill="#A4B78B" />
-
       <path d="M28 75Q28 62 43 59Q42 73 28 75Z" fill="#81996A" />
-
       <path
         d="M20 98H99"
         stroke="#C5AB94"
@@ -1538,32 +1675,92 @@ function EmptyReportsIllustration() {
 export default function FarmerReportListPage() {
   const navigate = useNavigate();
 
-  const [filter, setFilter] = useState<ReportFilter>("all");
+  const [reports, setReports] = useState<FarmerReportItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
+  const [filter, setFilter] = useState<ReportFilter>("all");
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
 
-  // Temporary data for development.
-  // Replace this with real Supabase reports later.
+  useEffect(() => {
+    let cancelled = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const reports = import.meta.env.DEV ? sampleReports : [];
+    async function loadReports(silent = false) {
+      if (!silent) {
+        setLoading(true);
+        setLoadError(null);
+      }
+
+      const { data, error } = await getFarmerReports();
+
+      if (cancelled) return;
+
+      if (error) {
+        if (!silent) setLoadError(error);
+      } else {
+        setReports(data);
+        setLoadError(null);
+      }
+
+      if (!silent) setLoading(false);
+    }
+
+    function scheduleSilentRefresh() {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        void loadReports(true);
+      }, 300);
+    }
+
+    void loadReports(false);
+
+    // 1. Supabase Realtime listener for report & expert assessment changes
+    const channel = supabase
+      .channel("farmer-reports-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "incident_reports" },
+        scheduleSilentRefresh,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "report_assessments" },
+        scheduleSilentRefresh,
+      )
+      .subscribe();
+
+    // 2. Refresh silently when returning to the tab/app
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        scheduleSilentRefresh();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      void supabase.removeChannel(channel);
+    };
+  }, [reloadKey]);
 
   const selectedReport = reports.find((report) => report.id === expandedReport);
 
-  // REPORT COUNTS
-
   const submittedCount = reports.filter(
-    (report) => getReportStatus(report.stage) === "submitted",
+    (report) => getReportStatus(report) === "submitted",
   ).length;
 
   const reviewingCount = reports.filter(
-    (report) => getReportStatus(report.stage) === "reviewing",
+    (report) => getReportStatus(report) === "reviewing",
   ).length;
 
   const resolvedCount = reports.filter(
-    (report) => getReportStatus(report.stage) === "resolved",
+    (report) => getReportStatus(report) === "resolved",
   ).length;
-
-  // COMBINED STATISTICS AND FILTERS
 
   const filters: {
     value: ReportFilter;
@@ -1597,25 +1794,19 @@ export default function FarmerReportListPage() {
     },
   ];
 
-  // FILTER AND SORT REPORTS
-
   const filteredReports = reports
     .filter(
-      (report) => filter === "all" || getReportStatus(report.stage) === filter,
+      (report) => filter === "all" || getReportStatus(report) === filter,
     )
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  // EXPAND OR COLLAPSE REPORT
-
-  function toggleReport(id: string) {
-    setExpandedReport((current) => (current === id ? null : id));
-  }
-
-  // CHANGE FILTER
 
   function changeFilter(value: ReportFilter) {
     setFilter(value);
     setExpandedReport(null);
+  }
+
+  if (loading) {
+    return <AlistoLoadingScreen message="Kinukuha ang iyong mga ulat..." />;
   }
 
   return (
@@ -1624,16 +1815,14 @@ export default function FarmerReportListPage() {
         relative isolate min-h-screen
         overflow-x-clip
         bg-[#FFFDF8]
-        text-[#493D50]
+        text-alisto-primary
       "
     >
-      {/* SUNSET PAGE BACKGROUND */}
-
       <div
         aria-hidden="true"
         className="
           pointer-events-none absolute
-          inset-x-0 top-0 -z-10 h-[850px]
+          inset-x-0 top-0 -z-10 h-212.5
         "
         style={{
           background:
@@ -1645,15 +1834,13 @@ export default function FarmerReportListPage() {
         aria-hidden="true"
         className="
           pointer-events-none absolute
-          inset-x-0 bottom-0 -z-10 h-[850px]
+          inset-x-0 bottom-0 -z-10 h-212.5
         "
         style={{
           background:
             "radial-gradient(ellipse 95% 80% at 100% 100%, rgba(255,209,139,0.68) 0%, rgba(255,228,183,0.46) 28%, rgba(255,241,216,0.24) 55%, transparent 100%)",
         }}
       />
-
-      {/* EXISTING FARMER NAVIGATION */}
 
       <div className="relative z-20">
         <FarmerNavigation />
@@ -1662,22 +1849,43 @@ export default function FarmerReportListPage() {
       <main
         className="
           relative z-10 mx-auto w-full
-          max-w-[560px]
-          px-4 pb-32 pt-8
+          max-w-140
+          px-3.5 pb-32 pt-6
           sm:px-6 sm:pt-10
           lg:pb-16
         "
       >
-        {/* PAGE HEADER */}
-
         <ReportsHeader />
 
-        {/* REPORT STATISTICS AND FILTERS */}
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => navigate("/farmer/report")}
+            className="
+              group flex min-h-11.5 w-full
+              cursor-pointer items-center
+              justify-center gap-2
+              rounded-[13px]
+              border border-[#587717]
+              bg-[#65851D]
+              px-4 py-2.5
+              text-[13px] font-bold text-white
+              shadow-[0_4px_12px_rgba(69,95,20,0.18)]
+              transition-all duration-200
+              hover:bg-[#587717]
+              active:scale-[0.99]
+              sm:min-h-12 sm:px-5 sm:py-3 sm:text-[14px]
+            "
+          >
+            <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+            <span>Magpasa ng Bagong Ulat</span>
+          </button>
+        </div>
 
         <section
           aria-label="Salain ang mga ulat"
           className="
-            mt-5 rounded-[13px]
+            mt-4 rounded-[13px]
             border border-[#E1D3C5]
             bg-[#F7EFE6]
             p-1.5
@@ -1703,40 +1911,34 @@ export default function FarmerReportListPage() {
                   `}
                   style={{
                     backgroundColor: selected ? "#FFFFFF" : "transparent",
-                    padding: "10px 2px",
+                    padding: "9px 2px",
                     color: item.color,
                     border: "none",
                   }}
                 >
-                  {/* Report count */}
-
                   <span
                     className="font-extrabold tabular-nums"
                     style={{
-                      fontSize: "22px",
-                      lineHeight: "25px",
+                      fontSize: "20px",
+                      lineHeight: "24px",
                     }}
                   >
                     {item.count}
                   </span>
 
-                  {/* Filter label */}
-
                   <span
-                    className="whitespace-nowrap"
+                    className="max-w-full truncate px-0.5"
                     style={{
-                      fontSize: "10px",
-                      fontWeight: selected ? 700 : 500,
-                      lineHeight: "15px",
+                      fontSize: "10.5px",
+                      fontWeight: selected ? 700 : 600,
+                      lineHeight: "14px",
                     }}
                   >
                     {item.label}
                   </span>
 
-                  {/* Active indicator */}
-
                   <span
-                    className="mt-0.5 h-[3px] w-5 rounded-full"
+                    className="mt-0.5 h-0.75 w-4 rounded-full sm:w-5"
                     style={{
                       backgroundColor: selected ? item.color : "transparent",
                     }}
@@ -1747,28 +1949,44 @@ export default function FarmerReportListPage() {
           </div>
         </section>
 
-        {/* REPORT LIST */}
-
         <section className="mt-6">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[14px] font-extrabold text-[#493548]">
+            <h2 className="text-[15px] font-extrabold text-[#493548]">
               Mga Ulat
             </h2>
 
-            <span className="text-[11px] text-[#92735F]">Pinakabago</span>
+            <span className="text-[12px] font-medium text-[#6E5641]">
+              Pinakabago
+            </span>
           </div>
 
-          {/* Development preview notice */}
-
-          {import.meta.env.DEV && (
-            <p className="mb-3 text-[10px] text-[#92735F]">
-              Halimbawang mga ulat lamang.
-            </p>
-          )}
-
-          {/* REPORT CARDS */}
-
-          {filteredReports.length > 0 ? (
+          {loadError ? (
+            <div
+              className="
+                rounded-[14px]
+                border border-[#DFC4BC]
+                bg-[#FBF2EF]
+                px-4 py-6 text-center sm:px-5
+              "
+            >
+              <p className="text-[13px] font-bold text-[#995344]">
+                {loadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="
+                  mt-3 inline-flex cursor-pointer items-center gap-1.5
+                  rounded-full bg-[#995344] px-4 py-2
+                  text-[12px] font-bold text-white
+                  transition-colors hover:bg-[#7F4235]
+                "
+              >
+                <RefreshCw size={14} />
+                Subukan Muli
+              </button>
+            </div>
+          ) : filteredReports.length > 0 ? (
             <div className="space-y-3">
               {filteredReports.map((report) => (
                 <ReportCard
@@ -1779,73 +1997,31 @@ export default function FarmerReportListPage() {
               ))}
             </div>
           ) : (
-            /* EMPTY STATE */
-
             <div
               className="
                 rounded-[14px]
                 border border-[#D7C7B7]
                 bg-white
-                px-5 py-8 text-center
+                px-4 py-8 text-center
                 shadow-[0_4px_14px_rgba(100,73,51,0.08)]
+                sm:px-5
               "
             >
               <EmptyReportsIllustration />
 
               <h3 className="mt-3 text-[15px] font-extrabold text-[#493548]">
-                {!import.meta.env.DEV
-                  ? "Hindi pa konektado ang mga ulat"
-                  : "Wala pang ulat dito"}
+                Wala pang ulat dito
               </h3>
 
-              <p className="mx-auto mt-2 max-w-[250px] text-[12px] leading-relaxed text-[#795D44]">
-                {!import.meta.env.DEV
-                  ? "Hindi pa makikita rito ang iyong mga naisumiteng ulat."
-                  : filter === "all"
-                    ? "Dito makikita ang iyong mga ulat at ang kanilang progreso."
-                    : "Walang ulat na may ganitong kalagayan."}
+              <p className="mx-auto mt-2 max-w-62.5 text-[12px] leading-relaxed text-[#5C4938]">
+                {filter === "all"
+                  ? "Dito makikita ang iyong mga ulat at ang kanilang progreso."
+                  : "Walang ulat na may ganitong kalagayan."}
               </p>
             </div>
           )}
         </section>
-
-        {/* NEW REPORT BUTTON */}
-
-        <div className="mt-5 flex justify-end">
-          <button
-            type="button"
-            onClick={() => navigate("/farmer/report")}
-            className="
-              group flex min-h-[46px]
-              cursor-pointer items-center
-              justify-center gap-2
-              rounded-full
-              border border-[#587717]
-              bg-[#65851D]
-              px-5 py-3
-              text-white
-              shadow-[0_5px_14px_rgba(69,95,20,0.17)]
-              transition-all duration-200
-              hover:-translate-y-0.5
-              hover:bg-[#587717]
-              active:scale-[0.98]
-            "
-          >
-            <Plus size={17} strokeWidth={2.3} aria-hidden="true" />
-
-            <span
-              style={{
-                fontSize: "12px",
-                fontWeight: 700,
-              }}
-            >
-              Bagong Ulat
-            </span>
-          </button>
-        </div>
       </main>
-
-      {/* REPORT DETAILS MODAL */}
 
       {selectedReport && (
         <ReportModal
