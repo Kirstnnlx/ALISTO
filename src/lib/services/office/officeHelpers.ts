@@ -3,6 +3,7 @@ import type {
   OfficeReportItem,
   OutbreakMapCluster,
 } from "./types";
+import { resolveBarangayCoords } from "../../../data/barangays";
 
 export const PROBLEM_TYPE_LABELS: Record<string, string> = {
   pest: "Peste / Sakit sa Pananim",
@@ -155,42 +156,81 @@ export function computeOfficeStats(
   };
 }
 
+export function isValidSurveillanceReport(report: OfficeReportItem): boolean {
+  const status = report.status.toLowerCase();
+  if (status === "rejected") return false;
+
+  const cls = (report.ai_classification ?? "").toLowerCase();
+  if (cls.includes("unrelated") || cls.includes("invalid attachment")) {
+    return false;
+  }
+
+  return true;
+}
+
 export function buildOutbreakClusters(
   reports: OfficeReportItem[],
 ): OutbreakMapCluster[] {
-  const grouped = new Map<string, OfficeReportItem[]>();
+  const grouped = new Map<
+    string,
+    { label: string; items: OfficeReportItem[] }
+  >();
 
   for (const rep of reports) {
-    const key = rep.barangay || "Batangas City";
-    const existing = grouped.get(key) ?? [];
-    existing.push(rep);
-    grouped.set(key, existing);
+    if (!isValidSurveillanceReport(rep)) continue;
+
+    const rawLabel = (rep.barangay || "Batangas City").trim();
+    const key = rawLabel.replace(/^brgy\.?\s+/i, "").toLowerCase();
+
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.items.push(rep);
+    } else {
+      grouped.set(key, { label: rawLabel, items: [rep] });
+    }
   }
 
-  return Array.from(grouped.entries())
-    .slice(0, 5)
-    .map(([barangay, items], i) => {
+  const severityRank: Record<OutbreakMapCluster["severity"], number> = {
+    Critical: 3,
+    High: 2,
+    Moderate: 1,
+  };
+
+  return Array.from(grouped.values())
+    .map(({ label, items }, i) => {
       const latest = items[0];
-      const lat = latest.latitude ?? 13.7565 + i * 0.012;
-      const lng = latest.longitude ?? 121.0583 + i * 0.014;
+      const [fallbackLat, fallbackLng] = resolveBarangayCoords(label);
+      const lat = latest.latitude ?? fallbackLat;
+      const lng = latest.longitude ?? fallbackLng;
 
       const hasCritical = items.some(
         (x) => x.ai_severity.toLowerCase() === "critical",
       );
       const hasHigh = items.some((x) => x.ai_severity.toLowerCase() === "high");
 
+      const severity: OutbreakMapCluster["severity"] = hasCritical
+        ? "Critical"
+        : hasHigh
+          ? "High"
+          : "Moderate";
+
       return {
         id: `CL-${i + 1}`,
-        barangay,
+        barangay: label,
         crop: latest.crop_type,
         issue: latest.category,
-        severity: hasCritical ? "Critical" : hasHigh ? "High" : "Moderate",
+        severity,
         reportCount: items.length,
         coords: `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`,
         latitude: lat,
         longitude: lng,
         status: latest.status,
       };
+    })
+    .sort((a, b) => {
+      const rankDiff = severityRank[b.severity] - severityRank[a.severity];
+      if (rankDiff !== 0) return rankDiff;
+      return b.reportCount - a.reportCount;
     });
 }
 

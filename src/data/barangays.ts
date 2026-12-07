@@ -114,7 +114,13 @@ export const BARANGAY_CENTROIDS: Record<string, [number, number]> = {
 
 export function resolveBarangayCoords(barangay?: string | null): [number, number] {
   if (!barangay) return BATANGAS_CITY_CENTER;
-  const normalized = barangay.trim().toLowerCase();
+  const normalized = barangay
+    .trim()
+    .toLowerCase()
+    .replace(/^brgy\.?\s+/i, "")
+    .trim();
+
+  if (!normalized) return BATANGAS_CITY_CENTER;
 
   // handle Poblacion Barangays 1–24 in downtown Batangas City
   if (/^barangay\s+\d+(\s*\(pob\.?\))?$/i.test(normalized)) {
@@ -122,12 +128,14 @@ export function resolveBarangayCoords(barangay?: string | null): [number, number
   }
 
   for (const [name, coords] of Object.entries(BARANGAY_CENTROIDS)) {
+    if (name.toLowerCase() === normalized) {
+      return coords;
+    }
+  }
+
+  for (const [name, coords] of Object.entries(BARANGAY_CENTROIDS)) {
     const target = name.toLowerCase();
-    if (
-      normalized === target ||
-      normalized.includes(target) ||
-      target.includes(normalized)
-    ) {
+    if (normalized.includes(target) || target.includes(normalized)) {
       return coords;
     }
   }

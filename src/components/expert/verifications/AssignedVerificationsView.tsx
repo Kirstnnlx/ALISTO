@@ -26,20 +26,20 @@ function getStatusClass(status: string): string {
   switch (status.toLowerCase()) {
     case "pending":
     case "needs_info":
-      return "bg-[var(--expert-badge-warning-bg)] text-[color:var(--expert-badge-warning-text)]";
+      return "bg-(--expert-badge-warning-bg) text-(--expert-badge-warning-text)";
 
     case "under_review":
-      return "bg-[var(--expert-badge-info-bg)] text-[color:var(--expert-badge-info-text)]";
+      return "bg-(--expert-badge-info-bg) text-(--expert-badge-info-text)";
 
     case "verified":
     case "resolved":
-      return "bg-[var(--expert-badge-success-bg)] text-[color:var(--expert-badge-success-text)]";
+      return "bg-(--expert-badge-success-bg) text-(--expert-badge-success-text)";
 
     case "rejected":
-      return "bg-[var(--expert-badge-danger-bg)] text-[color:var(--expert-badge-danger-text)]";
+      return "bg-(--expert-badge-danger-bg) text-(--expert-badge-danger-text)";
 
     default:
-      return "bg-[var(--expert-badge-neutral-bg)] text-[color:var(--expert-badge-neutral-text)]";
+      return "bg-(--expert-badge-neutral-bg) text-(--expert-badge-neutral-text)";
   }
 }
 
@@ -100,6 +100,8 @@ export default function AssignedVerificationsView({
      BASELINE REPORT VERSION
   ========================================= */
 
+  const [syncNextUpdate, setSyncNextUpdate] = useState(false);
+
   const [baselineVersion, setBaselineVersion] = useState<{
     caseId: string;
     updatedAt: string | null;
@@ -147,7 +149,21 @@ export default function AssignedVerificationsView({
 
   if (!activeCaseId && baselineVersion !== null) {
     setBaselineVersion(null);
+    if (syncNextUpdate) {
+      setSyncNextUpdate(false);
+    }
   } else if (activeCaseId && baselineVersion?.caseId !== activeCaseId) {
+    setBaselineVersion({
+      caseId: activeCaseId,
+      updatedAt: activeCaseUpdatedAt,
+    });
+    setSyncNextUpdate(true);
+  } else if (
+    activeCaseId &&
+    syncNextUpdate &&
+    baselineVersion?.updatedAt !== activeCaseUpdatedAt
+  ) {
+    setSyncNextUpdate(false);
     setBaselineVersion({
       caseId: activeCaseId,
       updatedAt: activeCaseUpdatedAt,
@@ -161,7 +177,17 @@ export default function AssignedVerificationsView({
   useEffect(() => {
     if (!activeCaseId) return;
 
-    void onRefreshRef.current().catch(() => {});
+    let cancelled = false;
+
+    void onRefreshRef.current().catch(() => {
+      if (!cancelled) {
+        setSyncNextUpdate(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeCaseId]);
 
   /* =========================================
@@ -169,6 +195,7 @@ export default function AssignedVerificationsView({
   ========================================= */
 
   const hasRemoteUpdate =
+    !syncNextUpdate &&
     Boolean(activeCase) &&
     Boolean(baselineVersion) &&
     baselineVersion?.caseId === activeCase?.id &&
@@ -177,13 +204,13 @@ export default function AssignedVerificationsView({
     baselineVersion?.updatedAt !== activeCase?.updated_at;
 
   const handleSyncAndRefresh = async () => {
-    await onRefresh();
+    setSyncNextUpdate(true);
 
-    if (activeCase) {
-      setBaselineVersion({
-        caseId: activeCase.id,
-        updatedAt: activeCase.updated_at ?? null,
-      });
+    try {
+      await onRefresh();
+    } catch (err) {
+      setSyncNextUpdate(false);
+      throw err;
     }
   };
 
@@ -213,45 +240,45 @@ export default function AssignedVerificationsView({
       {!activeCase ? (
         /* EMPTY STATE */
 
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] px-6 py-10 text-center shadow-[var(--expert-shadow-sm)]">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[8px] bg-[var(--expert-surface-subtle)]">
+        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[10px] border border-(--expert-border-strong) bg-(--expert-surface) px-6 py-10 text-center shadow-(--expert-shadow-sm)">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[8px] bg-(--expert-surface-subtle)">
             <Inbox
               size={22}
               strokeWidth={1.6}
-              className="text-[color:var(--expert-text-secondary)]"
+              className="text-(--expert-text-secondary)"
               aria-hidden="true"
             />
           </div>
 
-          <p className="text-[12px] font-medium text-[color:var(--expert-text-secondary)]">
+          <p className="text-[12px] font-medium text-(--expert-text-secondary)">
             No assigned verifications found.
           </p>
         </div>
       ) : (
         /* ACTIVE REPORT WORKSPACE */
 
-        <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] shadow-[var(--expert-shadow-sm)]">
+        <div className="min-w-0 overflow-hidden rounded-[10px] border border-(--expert-border-strong) bg-(--expert-surface) shadow-(--expert-shadow-sm)">
           {/* =================================
               REPORT IDENTIFICATION HEADER
           ================================= */}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--expert-border)] px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--expert-border) px-4 py-4 sm:px-5">
             <div className="min-w-0 flex-1">
               {/* REFERENCE AND LOCATION */}
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-                <span className="font-mono font-bold tracking-tight text-[color:var(--expert-text)]">
+                <span className="font-mono font-bold tracking-tight text-(--expert-text)">
                   {activeCase.reference_code}
                 </span>
 
-                <span className="text-[color:var(--expert-text-secondary)]">
+                <span className="text-(--expert-text-secondary)">
                   • Brgy. {activeCase.barangay}
                 </span>
               </div>
 
               {/* REPORT TITLE */}
 
-              <h2 className="mt-1.5 font-display text-[18px] font-extrabold capitalize leading-tight tracking-tight text-[color:var(--expert-text)]">
+              <h2 className="mt-1.5 font-display text-[18px] font-extrabold capitalize leading-tight tracking-tight text-(--expert-text)">
                 {activeCase.crop_type} — Field Verification
               </h2>
             </div>
@@ -263,7 +290,9 @@ export default function AssignedVerificationsView({
                 activeCase.status,
               )}`}
             >
-              {activeCase.status.replace(/_/g, " ")}
+              {activeCase.status.toLowerCase() === "needs_info"
+                ? "field inspection"
+                : activeCase.status.replace(/_/g, " ")}
             </span>
           </div>
 
@@ -274,17 +303,17 @@ export default function AssignedVerificationsView({
           {hasRemoteUpdate && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--expert-warning-border)] bg-[var(--expert-warning-bg)] px-4 py-3 sm:px-5"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-(--expert-warning-border) bg-(--expert-warning-bg) px-4 py-3 sm:px-5"
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
                 <AlertTriangle
                   size={17}
                   strokeWidth={1.8}
-                  className="mt-0.5 shrink-0 text-[color:var(--expert-warning)]"
+                  className="mt-0.5 shrink-0 text-(--expert-warning)"
                   aria-hidden="true"
                 />
 
-                <span className="text-[11px] font-medium leading-relaxed text-[color:var(--expert-text)]">
+                <span className="text-[11px] font-medium leading-relaxed text-(--expert-text)">
                   Updated by OCVAS while you were reviewing. Your unsaved draft
                   is intact—sync before saving if needed.
                 </span>
@@ -310,7 +339,7 @@ export default function AssignedVerificationsView({
               VERIFICATION WORKSPACE TABS
           ================================= */}
 
-          <div className="border-b border-[var(--expert-border)] bg-[var(--expert-surface-subtle)] px-3 py-2.5 sm:px-4">
+          <div className="border-b border-(--expert-border) bg-(--expert-surface-subtle) px-3 py-2.5 sm:px-4">
             <div
               role="group"
               aria-label="Verification workspace views"
@@ -329,8 +358,8 @@ export default function AssignedVerificationsView({
                     onClick={() => setActiveTab(tab.key)}
                     className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 py-2 font-semibold transition-colors ${
                       isActive
-                        ? "border-[var(--expert-tab-active-border)] bg-[var(--expert-tab-active-bg)] text-[color:var(--expert-tab-active-text)]"
-                        : "border-[var(--expert-border)] bg-[var(--expert-surface)] text-[color:var(--expert-text-secondary)] hover:border-[var(--expert-border-strong)] hover:bg-[var(--expert-surface-hover)] hover:text-[color:var(--expert-text)]"
+                        ? "border-(--expert-tab-active-border) bg-(--expert-tab-active-bg) text-(--expert-tab-active-text)"
+                        : "border-(--expert-border) bg-(--expert-surface) text-(--expert-text-secondary) hover:border-(--expert-border-strong) hover:bg-(--expert-surface-hover) hover:text-(--expert-text)"
                     }`}
                     style={{
                       fontSize: "12px",
@@ -355,7 +384,7 @@ export default function AssignedVerificationsView({
               ACTIVE TAB CONTENT
           ================================= */}
 
-          <div className="min-w-0 bg-[var(--expert-surface)] p-4 sm:p-5">
+          <div className="min-w-0 bg-(--expert-surface) p-4 sm:p-5">
             {activeTab === "verification" ? (
               <ExpertChecklistTab
                 key={activeCase.id}

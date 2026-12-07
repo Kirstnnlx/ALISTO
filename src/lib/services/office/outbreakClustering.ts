@@ -1,5 +1,6 @@
 import type { OfficeReportItem } from "./types";
 import { resolveBarangayCoords } from "../../../data/barangays";
+import { isValidSurveillanceReport } from "./officeHelpers";
 import { supabase } from "../../supabase";
 
 export interface SpatialOutbreakCluster {
@@ -54,13 +55,17 @@ function getReportCoords(rep: OfficeReportItem): [number, number] {
   return resolveBarangayCoords(rep.barangay);
 }
 
+function normalizeBarangayLabel(name: string): string {
+  return name.trim().replace(/^brgy\.?\s+/i, "");
+}
+
 export function buildSpatialOutbreakClusters(
   reports: OfficeReportItem[],
   radiusMeters = 1500
 ): SpatialOutbreakCluster[] {
   const active = reports.filter((r) => {
-    const status = r.status.toLowerCase();
-    return status !== "resolved" && status !== "rejected";
+    if (!isValidSurveillanceReport(r)) return false;
+    return r.status.toLowerCase() !== "resolved";
   });
 
   if (active.length === 0) return [];
@@ -110,9 +115,17 @@ export function buildSpatialOutbreakClusters(
       if (d > maxDistFromCenter) maxDistFromCenter = d;
     }
 
-    const barangays = Array.from(
-      new Set(members.map((m) => m.report.barangay).filter(Boolean))
-    );
+    const barangayMap = new Map<string, string>();
+    for (const m of members) {
+      if (!m.report.barangay) continue;
+      const cleaned = normalizeBarangayLabel(m.report.barangay);
+      const key = cleaned.toLowerCase();
+      if (!barangayMap.has(key)) {
+        barangayMap.set(key, cleaned);
+      }
+    }
+    const barangays = Array.from(barangayMap.values());
+
     const crops = Array.from(
       new Set(
         members
@@ -195,7 +208,7 @@ export function buildSpatialOutbreakClusters(
  */
 export function buildClusterKey(cluster: SpatialOutbreakCluster): string {
   const brgyPart = [...cluster.barangays]
-    .map((b) => b.trim().toLowerCase().replace(/\s+/g, "-"))
+    .map((b) => normalizeBarangayLabel(b).toLowerCase().replace(/\s+/g, "-"))
     .sort()
     .join("_");
   const cropPart = [...cluster.crops]
@@ -211,12 +224,18 @@ export async function fetchSavedClusterInsights(
 ): Promise<Record<string, GeminiClusterInsight>> {
   if (clusters.length === 0) return {};
 
-  const keyToClusterId = new Map<string, string>();
+  const keyToClusterIds = new Map<string, string[]>();
   for (const c of clusters) {
-    keyToClusterId.set(buildClusterKey(c), c.id);
+    const key = buildClusterKey(c);
+    const existing = keyToClusterIds.get(key);
+    if (existing) {
+      existing.push(c.id);
+    } else {
+      keyToClusterIds.set(key, [c.id]);
+    }
   }
 
-  const keys = Array.from(keyToClusterId.keys());
+  const keys = Array.from(keyToClusterIds.keys());
   const { data, error } = await supabase
     .from("outbreak_cluster_insights")
     .select("*")
@@ -226,20 +245,22 @@ export async function fetchSavedClusterInsights(
 
   const resultMap: Record<string, GeminiClusterInsight> = {};
   for (const row of data) {
-    const clusterId = keyToClusterId.get(row.cluster_key);
-    if (!clusterId) continue;
+    const matchedIds = keyToClusterIds.get(row.cluster_key);
+    if (!matchedIds) continue;
 
-    resultMap[clusterId] = {
-      clusterId,
-      threatTitle: row.threat_title,
-      contagionAssessment:
-        row.contagion_assessment as GeminiClusterInsight["contagionAssessment"],
-      summary: row.summary,
-      recommendedBufferMeters: row.recommended_buffer_meters,
-      atRiskNeighborBarangays: row.at_risk_neighbor_barangays ?? [],
-      fieldProtocol: row.field_protocol,
-      updatedAt: row.updated_at ?? row.created_at ?? undefined,
-    };
+    for (const clusterId of matchedIds) {
+      resultMap[clusterId] = {
+        clusterId,
+        threatTitle: row.threat_title,
+        contagionAssessment:
+          row.contagion_assessment as GeminiClusterInsight["contagionAssessment"],
+        summary: row.summary,
+        recommendedBufferMeters: row.recommended_buffer_meters,
+        atRiskNeighborBarangays: row.at_risk_neighbor_barangays ?? [],
+        fieldProtocol: row.field_protocol,
+        updatedAt: row.updated_at ?? row.created_at ?? undefined,
+      };
+    }
   }
 
   return resultMap;
@@ -266,7 +287,7 @@ export async function analyzeClustersWithGemini(
     diagnoses: c.diagnoses,
     sampleRationales: c.reports
       .slice(0, 3)
-      .map((r) => r.ai_rationale || r.description)
+      .map((r) => (r.ai_rationale || r.description || "").trim().slice(0, 280))
       .filter(Boolean),
   }));
 

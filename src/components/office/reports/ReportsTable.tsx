@@ -69,7 +69,7 @@ function getStatusBadge(status: string) {
 
   if (normalized === "needs_info") {
     return {
-      label: "Needs Info",
+      label: "Field Inspection",
       className:
         "border-[var(--office-warning)] bg-[var(--office-warning-bg)] text-[color:var(--office-warning)]",
       dotClassName: "bg-[var(--office-warning)]",

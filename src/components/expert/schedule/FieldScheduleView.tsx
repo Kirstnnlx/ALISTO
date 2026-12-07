@@ -9,6 +9,7 @@ import {
 
 import {
   getCaseChecklistProgress,
+  parseExpertNotes,
   type ExpertAssignedCase,
 } from "../../../lib/services/expert";
 
@@ -98,7 +99,22 @@ function addDaysIso(isoDate: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatDayGroupHeading(dateIso: string, todayIso: string): string {
+function getInitialVisitSlaDays(severity?: string | null): number {
+  switch ((severity ?? "").toLowerCase()) {
+    case "critical":
+    case "high":
+      return 1;
+
+    default:
+      return 3;
+  }
+}
+
+function formatDayGroupHeading(
+  dateIso: string,
+  todayIso: string,
+  hasOverdue: boolean,
+): string {
   const [y, m, d] = dateIso.split("-").map(Number);
 
   const dt = new Date(Date.UTC(y, m - 1, d));
@@ -120,7 +136,7 @@ function formatDayGroupHeading(dateIso: string, todayIso: string): string {
     return `${baseLabel} — Tomorrow`;
   }
 
-  if (dateIso < todayIso) {
+  if (hasOverdue) {
     return `${baseLabel} — Overdue`;
   }
 
@@ -252,6 +268,11 @@ export default function FieldScheduleView({
       for (const report of cases) {
         const progress = getCaseChecklistProgress(report);
 
+        const parsedNotes = parseExpertNotes(
+          report.expert_notes,
+          report.revisit_date,
+        );
+
         const statusLower = report.status.toLowerCase();
 
         const isResolved = statusLower === "resolved";
@@ -262,16 +283,23 @@ export default function FieldScheduleView({
         /* =====================================
          INITIAL FIELD VISIT
 
-         Retained so overdue initial visits
-         remain visible under All Visits.
+         Anchored to OCVAS assignment timestamp
+         (falling back to created_at) with a
+         severity-based inspection SLA window.
       ===================================== */
 
-        const initialDateIso = toManilaDateIso(report.created_at) ?? todayIso;
+        const anchorTimestamp = parsedNotes.assignedAt || report.created_at;
 
-        const initialTime = formatManilaTime(report.created_at, "9:00 AM");
+        const initialDateIso = toManilaDateIso(anchorTimestamp) ?? todayIso;
+
+        const initialTime = formatManilaTime(anchorTimestamp, "9:00 AM");
+
+        const slaDays = getInitialVisitSlaDays(report.ai_severity);
+
+        const initialDueDateIso = addDaysIso(initialDateIso, slaDays);
 
         const initialOverdue =
-          !isVerifiedOrResolved && initialDateIso < todayIso;
+          !isVerifiedOrResolved && initialDueDateIso < todayIso;
 
         const initialBadge = getStatusBadgeMeta(
           report.status,
@@ -366,15 +394,19 @@ export default function FieldScheduleView({
 
       const sortedGroups: DayGroup[] = Array.from(groupMap.entries())
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([dateIso, items]) => ({
-          dateIso,
+        .map(([dateIso, items]) => {
+          const hasOverdue = items.some((item) => item.isOverdue);
 
-          headerLabel: formatDayGroupHeading(dateIso, todayIso),
+          return {
+            dateIso,
 
-          hasOverdue: items.some((item) => item.isOverdue),
+            headerLabel: formatDayGroupHeading(dateIso, todayIso, hasOverdue),
 
-          items,
-        }));
+            hasOverdue,
+
+            items,
+          };
+        });
 
       return {
         activeDayGroups: sortedGroups,
@@ -412,7 +444,7 @@ export default function FieldScheduleView({
 
   const renderVisitTable = (items: ScheduledVisitItem[]) => (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] border-collapse text-left text-[12px] text-[color:var(--expert-text)]">
+      <table className="w-full min-w-[760px] border-collapse text-left text-[12px] text-(--expert-text)">
         {/* =================================
             TABLE HEADER
         ================================= */}
@@ -456,27 +488,27 @@ export default function FieldScheduleView({
             TABLE BODY
         ================================= */}
 
-        <tbody className="divide-y divide-[var(--expert-border)]">
+        <tbody className="divide-y divide-(--expert-border)">
           {items.map((item) => (
             <tr
               key={item.id}
               onClick={() => onSelectCase?.(item.report)}
-              className={`bg-[var(--expert-surface)] even:bg-[var(--expert-surface-subtle)] transition-colors ${
+              className={`bg-(--expert-surface) even:bg-(--expert-surface-subtle) transition-colors ${
                 onSelectCase
-                  ? "cursor-pointer hover:bg-[var(--expert-card-selected-bg)] even:hover:bg-[var(--expert-card-selected-bg)]"
+                  ? "cursor-pointer hover:bg-(--expert-card-selected-bg) even:hover:bg-(--expert-card-selected-bg)"
                   : ""
               }`}
             >
               {/* TIME */}
 
-              <td className="whitespace-nowrap px-4 py-3 font-medium tabular-nums text-[color:var(--expert-text)]">
+              <td className="whitespace-nowrap px-4 py-3 font-medium tabular-nums text-(--expert-text)">
                 {item.timeLabel}
               </td>
 
               {/* REPORT REFERENCE */}
 
               <td className="whitespace-nowrap px-4 py-3">
-                <div className="font-mono font-bold text-[color:var(--expert-text)]">
+                <div className="font-mono font-bold text-(--expert-text)">
                   {item.report.reference_code}
                 </div>
 
@@ -494,18 +526,18 @@ export default function FieldScheduleView({
               {/* BARANGAY AND GPS */}
 
               <td className="px-4 py-3">
-                <div className="font-semibold text-[color:var(--expert-text)]">
+                <div className="font-semibold text-(--expert-text)">
                   Brgy. {item.report.barangay}
                 </div>
 
-                <div className="mt-0.5 font-mono text-[11px] text-[color:var(--expert-text-secondary)]">
+                <div className="mt-0.5 font-mono text-[11px] text-(--expert-text-secondary)">
                   {formatCoords(item.report.latitude, item.report.longitude)}
                 </div>
               </td>
 
               {/* CROP AND FARMER */}
 
-              <td className="px-4 py-3 text-[color:var(--expert-text)]">
+              <td className="px-4 py-3 text-(--expert-text)">
                 <strong className="font-semibold">
                   {item.report.crop_type}
                 </strong>{" "}
@@ -514,7 +546,7 @@ export default function FieldScheduleView({
 
               {/* VERIFICATION PROGRESS */}
 
-              <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-[color:var(--expert-success)]">
+              <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-(--expert-success)">
                 {item.completedSteps}/{item.totalSteps}
               </td>
 
@@ -777,9 +809,9 @@ export default function FieldScheduleView({
         =================================== */}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[12px] leading-relaxed text-[color:var(--expert-text-secondary)]">
-            Grouped by day &middot; initial inspections &amp; 10-day revisits
-            &middot; overdue visits flagged
+          <p className="text-[11px] font-medium text-(--expert-text-secondary)">
+            Inspection SLA: 1 day (Critical/High) &middot; 3 days
+            (Moderate/Low)
           </p>
 
           <div className="flex max-w-full flex-wrap items-center gap-2">
@@ -793,7 +825,7 @@ export default function FieldScheduleView({
             <div
               role="group"
               aria-label="Visit filters"
-              className="flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface-subtle)] p-1"
+              className="flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-(--expert-border-strong) bg-(--expert-surface-subtle) p-1"
             >
               {filters.map((filter) => {
                 const active = filterKind === filter.value;
@@ -841,7 +873,7 @@ export default function FieldScheduleView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] px-3 py-1.5 font-semibold text-[color:var(--expert-text)] transition-colors hover:border-[var(--expert-primary)] hover:bg-[var(--expert-surface-hover)]"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-(--expert-border-strong) bg-(--expert-surface) px-3 py-1.5 font-semibold text-(--expert-text) transition-colors hover:border-(--expert-primary) hover:bg-(--expert-surface-hover)"
               style={{
                 fontSize: "12px",
                 lineHeight: "18px",
@@ -909,14 +941,14 @@ export default function FieldScheduleView({
         =================================== */}
 
         {activeDayGroups.length === 0 ? (
-          <div className="rounded-[10px] border border-[var(--expert-border-strong)] bg-[var(--expert-surface)] p-8 text-center text-[12px] text-[color:var(--expert-text-secondary)]">
+          <div className="rounded-[10px] border border-(--expert-border-strong) bg-(--expert-surface) p-8 text-center text-[12px] text-(--expert-text-secondary)">
             No upcoming field visits or 10-day revisits matching this filter.
           </div>
         ) : (
           activeDayGroups.map((group) => (
             <section
               key={group.dateIso}
-              className="overflow-hidden rounded-[10px] border bg-[var(--expert-surface)] shadow-[var(--expert-shadow-sm)]"
+              className="overflow-hidden rounded-[10px] border bg-(--expert-surface) shadow-(--expert-shadow-sm)"
               style={{
                 borderColor: group.hasOverdue
                   ? "var(--expert-overdue-border)"
@@ -976,7 +1008,7 @@ export default function FieldScheduleView({
 
         {completedVisits.length > 0 && (
           <section
-            className="overflow-hidden rounded-[10px] border bg-[var(--expert-surface)] shadow-[var(--expert-shadow-sm)]"
+            className="overflow-hidden rounded-[10px] border bg-(--expert-surface) shadow-(--expert-shadow-sm)"
             style={{
               borderColor: "var(--expert-completed-border)",
             }}

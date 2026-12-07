@@ -63,7 +63,7 @@ export default function StaffLoginPage() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [navigate]);
 
   /* =========================================
@@ -318,6 +318,62 @@ export default function StaffLoginPage() {
           </>
         )}
       </button>
+
+      {/* =====================================
+          DEMO ACCOUNTS BOX
+      ===================================== */}
+
+      <div className="mt-5 rounded-2xl border border-alisto-surface-border bg-alisto-bubble-bg p-3.5 text-xs">
+        <div className="font-display text-[11px] font-bold uppercase tracking-wider text-alisto-primary">
+          Demo Accounts
+        </div>
+
+        <div className="mt-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-alisto-surface-border bg-white px-3 py-2">
+            <div className="min-w-0 text-[11px] text-alisto-muted">
+              <div className="font-semibold text-alisto-primary">Office</div>
+              <div className="truncate font-mono">
+                seed.office1@alisto.local
+              </div>
+              <div className="font-mono">SeedPass123!</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail("seed.office1@alisto.local");
+                setPassword("SeedPass123!");
+                setErrors({});
+              }}
+              className="shrink-0 rounded-lg border border-alisto-surface-border bg-alisto-surface px-2.5 py-1 text-[11px] font-semibold text-alisto-primary transition hover:border-alisto-primary"
+            >
+              Fill
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-alisto-surface-border bg-white px-3 py-2">
+            <div className="min-w-0 text-[11px] text-alisto-muted">
+              <div className="font-semibold text-alisto-primary">
+                Field Expert
+              </div>
+              <div className="truncate font-mono">
+                seed.expert1@alisto.local
+              </div>
+              <div className="font-mono">SeedPass123!</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail("seed.expert1@alisto.local");
+                setPassword("SeedPass123!");
+                setErrors({});
+              }}
+              className="shrink-0 rounded-lg border border-alisto-surface-border bg-alisto-surface px-2.5 py-1 text-[11px] font-semibold text-alisto-primary transition hover:border-alisto-primary"
+            >
+              Fill
+            </button>
+          </div>
+        </div>
+      </div>
     </StaffAuthShell>
   );
 }

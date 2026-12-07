@@ -89,7 +89,7 @@ export default function ReportsFilterBar({
     { key: "under_review", label: "Under Review" },
 
     ...(counts.needs_info > 0
-      ? [{ key: "needs_info" as const, label: "Needs Info" }]
+      ? [{ key: "needs_info" as const, label: "Field Inspection" }]
       : []),
 
     { key: "verified", label: "Verified" },

@@ -86,7 +86,7 @@ export default function ReportReviewTab({
 
   const assignedAtIso = useMemo(() => {
     const match = (report.expert_notes ?? "").match(
-      /[Expert Assigned At]:\s*([^\n]+)/,
+      /\[Expert Assigned At\]:\s*([^\n]+)/,
     );
 
     return (
@@ -249,6 +249,20 @@ export default function ReportReviewTab({
     return liveAssess?.expert_notes ?? report.expert_notes ?? "";
   };
 
+  const handleConflictAwareError = async (err: unknown, fallback: string) => {
+    const message = err instanceof Error ? err.message : fallback;
+    if (message === REPORT_CONFLICT_MESSAGE) {
+      await onRefresh();
+      setSelectedExpertId(null);
+      setSelectedSeverity(null);
+    }
+    setFeedback({
+      reportId: report.id,
+      type: "error",
+      message,
+    });
+  };
+
   /* CONFIRM SEVERITY */
 
   const handleConfirmSeverity = async () => {
@@ -275,12 +289,7 @@ export default function ReportReviewTab({
         message: `Confirmed ${currentSeverity} severity for ${report.reference_code}.`,
       });
     } catch (err) {
-      setFeedback({
-        reportId: report.id,
-        type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to confirm severity.",
-      });
+      await handleConflictAwareError(err, "Failed to confirm severity.");
     } finally {
       setSavingAction(null);
     }
@@ -326,12 +335,7 @@ export default function ReportReviewTab({
         } to ${report.reference_code}.`,
       });
     } catch (err) {
-      setFeedback({
-        reportId: report.id,
-        type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to assign expert.",
-      });
+      await handleConflictAwareError(err, "Failed to assign expert.");
     } finally {
       setSavingAction(null);
     }
@@ -365,12 +369,7 @@ export default function ReportReviewTab({
         message: `Auto-assigned ${recommendedMatch.expert.full_name} to ${report.reference_code}.`,
       });
     } catch (err) {
-      setFeedback({
-        reportId: report.id,
-        type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to auto-assign expert.",
-      });
+      await handleConflictAwareError(err, "Failed to auto-assign expert.");
     } finally {
       setSavingAction(null);
     }
@@ -488,12 +487,7 @@ export default function ReportReviewTab({
         } from ${report.reference_code} and returned case to pending queue.`,
       });
     } catch (err) {
-      setFeedback({
-        reportId: report.id,
-        type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to unassign expert.",
-      });
+      await handleConflictAwareError(err, "Failed to unassign expert.");
     } finally {
       setSavingAction(null);
     }
@@ -578,12 +572,7 @@ export default function ReportReviewTab({
         message: `Marked ${report.reference_code} as Rejected.`,
       });
     } catch (err) {
-      setFeedback({
-        reportId: report.id,
-        type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to reject report.",
-      });
+      await handleConflictAwareError(err, "Failed to reject report.");
     } finally {
       setRejecting(false);
     }
@@ -1066,7 +1055,7 @@ export default function ReportReviewTab({
               <span>OCVAS Rejection Reason</span>
             </div>
 
-            <p className="mt-1 leading-relaxed text-[color:var(--office-text)]">
+            <p className="mt-1 leading-relaxed text-(--office-text)">
               {parsedExpertNotes.rejectionReason}
             </p>
           </div>

@@ -32,6 +32,7 @@ import {
 import {
   classifyReportTacticalTier,
   createTacticalMarkerIcon,
+  isValidSurveillanceReport,
   type MapLayerMode,
   type PlottedReport,
   type SurveillanceFilter,
@@ -170,27 +171,55 @@ export default function OutbreakMapView({
 
   /* VALID FARMER REPORTS */
 
-  const validReports = useMemo(() => {
-    return reports.filter((r) => {
-      const status = r.status.toLowerCase();
+  const validReports = useMemo(
+    () => reports.filter(isValidSurveillanceReport),
+    [reports],
+  );
 
-      const cls = (r.ai_classification ?? "").toLowerCase();
+  /* FILTERED REPORTS (SHARED BY MARKERS & SPATIAL CLUSTERS) */
 
-      if (status === "rejected") return false;
+  const filteredReports = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
 
-      if (cls.includes("unrelated") || cls.includes("invalid attachment")) {
+    return validReports.filter((rep) => {
+      const tier = classifyReportTacticalTier(rep);
+
+      if (filterMode === "active_outbreak" && tier.key !== "outbreak") {
         return false;
+      }
+
+      if (filterMode === "in_field" && tier.key !== "in_field") {
+        return false;
+      }
+
+      if (filterMode === "pending" && tier.key !== "pending") {
+        return false;
+      }
+
+      if (filterMode === "resolved" && tier.key !== "resolved") {
+        return false;
+      }
+
+      if (cropFilter !== "all" && rep.crop_type !== cropFilter) {
+        return false;
+      }
+
+      if (q) {
+        const haystack =
+          `${rep.reference_code} ${rep.barangay} ${rep.crop_type} ${rep.category} ${rep.ai_classification ?? ""}`.toLowerCase();
+
+        if (!haystack.includes(q)) return false;
       }
 
       return true;
     });
-  }, [reports]);
+  }, [validReports, filterMode, cropFilter, searchQuery]);
 
   /* SPATIAL OUTBREAK CLUSTERS */
 
   const spatialClusters = useMemo(
-    () => buildSpatialOutbreakClusters(validReports, 1500),
-    [validReports],
+    () => buildSpatialOutbreakClusters(filteredReports, 1500),
+    [filteredReports],
   );
 
   /* SAVED GEMINI INSIGHTS */
@@ -222,13 +251,16 @@ export default function OutbreakMapView({
           schema: "public",
           table: "outbreak_cluster_insights",
         },
-        () => void loadSavedInsights(),
+        () => {
+          if (!cancelled) {
+            void loadSavedInsights();
+          }
+        },
       )
       .subscribe();
 
     return () => {
       cancelled = true;
-
       void supabase.removeChannel(insightsChannel);
     };
   }, [spatialClusters]);
@@ -261,6 +293,7 @@ export default function OutbreakMapView({
     const targetUpdatedMs = targetUpdatedIso ? Date.parse(targetUpdatedIso) : 0;
 
     const hasNewerReports =
+      !Number.isNaN(targetUpdatedMs) &&
       targetUpdatedMs > 0 &&
       spatialClusters.some((c) => {
         if (selectedClusterId && c.id !== selectedClusterId) {
@@ -273,7 +306,12 @@ export default function OutbreakMapView({
           ? Date.parse(cInsightUpdated)
           : targetUpdatedMs;
 
-        return c.reports.some((r) => Date.parse(r.created_at) > threshold);
+        if (Number.isNaN(threshold) || threshold <= 0) return false;
+
+        return c.reports.some((r) => {
+          const createdMs = Date.parse(r.created_at);
+          return !Number.isNaN(createdMs) && createdMs > threshold;
+        });
       });
 
     return {
@@ -329,47 +367,12 @@ export default function OutbreakMapView({
     return Array.from(crops).sort();
   }, [validReports]);
 
-  /* FILTERED MAP REPORTS */
+  /* PLOTTED MAP REPORTS */
 
   const plottedReports: PlottedReport[] = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    const filtered = validReports.filter((rep) => {
-      const tier = classifyReportTacticalTier(rep);
-
-      if (filterMode === "active_outbreak" && tier.key !== "outbreak") {
-        return false;
-      }
-
-      if (filterMode === "in_field" && tier.key !== "in_field") {
-        return false;
-      }
-
-      if (filterMode === "pending" && tier.key !== "pending") {
-        return false;
-      }
-
-      if (filterMode === "resolved" && tier.key !== "resolved") {
-        return false;
-      }
-
-      if (cropFilter !== "all" && rep.crop_type !== cropFilter) {
-        return false;
-      }
-
-      if (q) {
-        const haystack =
-          `${rep.reference_code} ${rep.barangay} ${rep.crop_type} ${rep.category} ${rep.ai_classification ?? ""}`.toLowerCase();
-
-        if (!haystack.includes(q)) return false;
-      }
-
-      return true;
-    });
-
     const coordUsage = new Map<string, number>();
 
-    return filtered.map((rep) => {
+    return filteredReports.map((rep) => {
       const hasExactGps =
         typeof rep.latitude === "number" && typeof rep.longitude === "number";
 
@@ -404,7 +407,7 @@ export default function OutbreakMapView({
         hasExactGps,
       };
     });
-  }, [validReports, filterMode, cropFilter, searchQuery]);
+  }, [filteredReports]);
 
   /* ACTIVE REPORT SELECTION */
 
@@ -456,14 +459,15 @@ export default function OutbreakMapView({
     }
   };
 
-  /* INITIALIZE LEAFLET MAP */
+  /* INITIALIZE LEAFLET MAP WITH RESIZE OBSERVER */
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) {
+    const container = mapContainerRef.current;
+    if (!container || mapRef.current) {
       return;
     }
 
-    const map = L.map(mapContainerRef.current, {
+    const map = L.map(container, {
       center: BATANGAS_CITY_CENTER,
       zoom: 12,
       zoomControl: false,
@@ -479,7 +483,6 @@ export default function OutbreakMapView({
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {
         attribution: "&copy; OpenStreetMap contributors",
-
         maxNativeZoom: 19,
         maxZoom: 19,
       },
@@ -494,7 +497,13 @@ export default function OutbreakMapView({
     clusterLayerRef.current = clusterGroup;
     markerLayerRef.current = markerGroup;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    resizeObserver.observe(container);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
 
       mapRef.current = null;
@@ -525,36 +534,33 @@ export default function OutbreakMapView({
     > = {
       street: {
         url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-
         attribution: "&copy; OpenStreetMap contributors",
-
         maxNativeZoom: 19,
       },
 
       satellite: {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-
         attribution: "&copy; Esri World Imagery",
-
         maxNativeZoom: 18,
       },
 
       topo: {
         url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-
         attribution: "&copy; OpenTopoMap (CC-BY-SA)",
-
         maxNativeZoom: 17,
       },
     };
 
     const cfg = tileConfigs[layerMode];
 
-    tileLayerRef.current = L.tileLayer(cfg.url, {
+    const nextTileLayer = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
       maxNativeZoom: cfg.maxNativeZoom,
       maxZoom: 19,
     }).addTo(map);
+
+    nextTileLayer.bringToBack();
+    tileLayerRef.current = nextTileLayer;
   }, [layerMode]);
 
   /* OUTBREAK BUFFER ZONES */
@@ -589,11 +595,8 @@ export default function OutbreakMapView({
         radius: bufferMeters,
         color: strokeColor,
         weight: isSelected ? 2.5 : 1.75,
-
         dashArray: isSelected ? undefined : "6 6",
-
         fillColor: strokeColor,
-
         fillOpacity: isSelected ? 0.18 : 0.09,
       });
 
@@ -646,7 +649,6 @@ export default function OutbreakMapView({
 
       const marker = L.marker([plotLat, plotLng], {
         icon: createTacticalMarkerIcon(tier, isSelected),
-
         zIndexOffset: isSelected ? 1200 : tier.pulse ? 900 : 200,
       });
 
@@ -734,7 +736,7 @@ export default function OutbreakMapView({
       {/* AI ERROR NOTICE */}
 
       {aiError && (
-        <div className="flex items-center justify-between rounded-lg border border-[var(--office-warning)] bg-[var(--office-warning-bg)] px-3.5 py-2 text-xs text-[color:var(--office-warning)]">
+        <div className="flex items-center justify-between rounded-lg border border-(--office-warning) bg-(--office-warning-bg) px-3.5 py-2 text-xs text-(--office-warning)">
           <span>
             <strong>AI Cluster Synthesis Notice:</strong> {aiError} (Haversine
             spatial zones remain active.)
@@ -743,7 +745,7 @@ export default function OutbreakMapView({
           <button
             type="button"
             onClick={() => setAiError(null)}
-            className="text-[color:var(--office-warning)] hover:opacity-75"
+            className="text-(--office-warning) hover:opacity-75"
           >
             <X size={14} />
           </button>
@@ -752,14 +754,14 @@ export default function OutbreakMapView({
 
       {/* FULL-WIDTH MAP VIEWPORT */}
 
-      <div className="relative isolate h-145 w-full overflow-hidden rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] shadow-[var(--office-shadow-sm)]">
+      <div className="relative isolate h-145 w-full overflow-hidden rounded-[10px] border border-(--office-border-strong) bg-(--office-surface-subtle) shadow-(--office-shadow-sm)">
         <div ref={mapContainerRef} className="z-0 h-full w-full" />
 
         {/* MAP LOADING STATE */}
 
         {loading && (
-          <div className="absolute inset-0 z-500 flex items-center justify-center bg-[var(--office-surface)]/75 backdrop-blur-xs">
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--office-border-strong)] bg-[var(--office-surface)] px-4 py-2.5 text-xs font-semibold text-[color:var(--office-text)] shadow-sm">
+          <div className="absolute inset-0 z-500 flex items-center justify-center bg-(--office-surface)/75 backdrop-blur-xs">
+            <div className="flex items-center gap-2 rounded-lg border border-(--office-border-strong) bg-(--office-surface) px-4 py-2.5 text-xs font-semibold text-(--office-text) shadow-sm">
               <Activity size={15} className="animate-spin" />
               Synchronizing Batangas City coordinates...
             </div>
@@ -771,7 +773,7 @@ export default function OutbreakMapView({
         {spatialClusters.length > 0 && (
           <section
             aria-label="Detected spatial clusters"
-            className={`absolute left-3 top-3 z-400 w-[320px] max-w-[calc(100%-100px)] overflow-hidden rounded-lg border border-[var(--office-border-strong)] bg-[var(--office-surface)] shadow-md ${
+            className={`absolute left-3 top-3 z-400 w-[320px] max-w-[calc(100%-100px)] overflow-hidden rounded-lg border border-(--office-border-strong) bg-(--office-surface) shadow-md ${
               activeCluster || activeSelection ? "hidden lg:block" : ""
             }`}
           >
@@ -782,7 +784,7 @@ export default function OutbreakMapView({
               aria-expanded={clustersExpanded}
               aria-controls="outbreak-cluster-list"
               onClick={() => setClustersExpanded((prev) => !prev)}
-              className="flex w-full cursor-pointer items-center gap-2 border-b border-[var(--office-border)] px-3 py-2 text-left text-[color:var(--office-text)]"
+              className="flex w-full cursor-pointer items-center gap-2 border-b border-(--office-border) px-3 py-2 text-left text-(--office-text)"
               style={{
                 backgroundColor:
                   "color-mix(in srgb, var(--office-surface) 75%, var(--office-primary) 25%)",
@@ -790,7 +792,7 @@ export default function OutbreakMapView({
             >
               <Compass
                 size={15}
-                className="shrink-0 text-[color:var(--office-primary)]"
+                className="shrink-0 text-(--office-primary)"
               />
 
               <div className="min-w-0 flex-1">
@@ -866,25 +868,25 @@ export default function OutbreakMapView({
                         }}
                         className={`flex w-full cursor-pointer items-center gap-2 rounded-[5px] border border-l-[3px] px-2 py-1.5 text-left text-[11px] font-semibold transition-colors ${
                           isSelected
-                            ? "border-[var(--office-primary)] bg-[var(--office-primary-soft)] text-[color:var(--office-text)]"
-                            : "border-[var(--office-border)] bg-[var(--office-surface)] text-[color:var(--office-text)] hover:bg-[var(--office-surface-hover)]"
+                            ? "border-(--office-primary) bg-(--office-primary-soft) text-(--office-text)"
+                            : "border-(--office-border) bg-(--office-surface) text-(--office-text) hover:bg-(--office-surface-hover)"
                         }`}
                       >
                         {/* CLUSTER NAME */}
 
-                        <span className="min-w-0 flex-1 break-words leading-snug">
+                        <span className="min-w-0 flex-1 wrap-break-word leading-snug">
                           {label}
                         </span>
 
                         {/* INCIDENT COUNT */}
 
-                        <span className="shrink-0 rounded border border-[var(--office-border)] bg-[var(--office-surface-subtle)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+                        <span className="shrink-0 rounded border border-(--office-border) bg-(--office-surface-subtle) px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
                           {cluster.reports.length}
                         </span>
 
                         <ChevronRight
                           size={12}
-                          className="shrink-0 text-[color:var(--office-primary)]"
+                          className="shrink-0 text-(--office-primary)"
                         />
                       </button>
                     );
@@ -893,7 +895,7 @@ export default function OutbreakMapView({
 
                 {/* AI ANALYSIS FOOTER */}
 
-                <div className="space-y-2 border-t border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-2">
+                <div className="space-y-2 border-t border-(--office-border) bg-(--office-surface-subtle) p-2">
                   {geminiFreshness.label && (
                     <div
                       title={
@@ -905,8 +907,8 @@ export default function OutbreakMapView({
                       }
                       className={`flex items-center gap-1 text-[10px] font-medium ${
                         geminiFreshness.hasNewerReports
-                          ? "text-[color:var(--office-warning)]"
-                          : "text-[color:var(--office-text-secondary)]"
+                          ? "text-(--office-warning)"
+                          : "text-(--office-text-secondary)"
                       }`}
                     >
                       <Clock size={11} className="shrink-0" />
@@ -951,11 +953,11 @@ export default function OutbreakMapView({
           type="button"
           onClick={handleFitAllMarkers}
           title="Fit all visible markers"
-          className={`absolute right-3 top-3 z-400 items-center gap-1.5 rounded-md border border-[var(--office-border-strong)] bg-[var(--office-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[color:var(--office-text)] shadow-sm transition-colors hover:border-[var(--office-primary)] ${
+          className={`absolute right-3 top-3 z-400 items-center gap-1.5 rounded-md border border-(--office-border-strong) bg-(--office-surface) px-2.5 py-1.5 text-[11px] font-semibold text-(--office-text) shadow-sm transition-colors hover:border-(--office-primary) ${
             activeCluster || activeSelection ? "hidden" : "flex"
           }`}
         >
-          <Crosshair size={14} className="text-[color:var(--office-primary)]" />
+          <Crosshair size={14} className="text-(--office-primary)" />
 
           <span className="hidden sm:inline">Fit Bounds</span>
         </button>
@@ -963,7 +965,7 @@ export default function OutbreakMapView({
         {/* COMPACT FLOATING MAP LEGEND */}
 
         <div
-          className={`absolute right-3 bottom-7 z-400 max-w-[calc(100%-60px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-[var(--office-border-strong)] bg-[var(--office-surface)] px-2.5 py-1.5 text-[10px] font-semibold text-[color:var(--office-text)] shadow-sm ${
+          className={`absolute right-3 bottom-7 z-400 max-w-[calc(100%-60px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-(--office-border-strong) bg-(--office-surface) px-2.5 py-1.5 text-[10px] font-semibold text-(--office-text) shadow-sm ${
             activeCluster || activeSelection ? "hidden" : "flex"
           }`}
         >

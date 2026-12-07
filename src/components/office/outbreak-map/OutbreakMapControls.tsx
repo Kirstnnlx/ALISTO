@@ -123,17 +123,17 @@ export default function OutbreakMapControls({
     <>
       {/* PAGE HEADER */}
 
-      <div className="space-y-2 border-b border-[var(--office-border)] pb-3">
+      <div className="space-y-2 border-b border-(--office-border) pb-3">
         {/* BREADCRUMB */}
 
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--office-text-secondary)]">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-(--office-text-secondary)">
           <LayoutGrid size={14} strokeWidth={1.8} aria-hidden="true" />
 
           <span>Workspace</span>
 
           <ChevronRight size={12} aria-hidden="true" />
 
-          <span className="font-semibold text-[color:var(--office-primary)]">
+          <span className="font-semibold text-(--office-primary)">
             Outbreak Map
           </span>
         </div>
@@ -143,7 +143,7 @@ export default function OutbreakMapControls({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-[color:var(--office-text)]">
+              <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-(--office-text)">
                 Outbreak Surveillance
               </h1>
 
@@ -152,8 +152,8 @@ export default function OutbreakMapControls({
               <span
                 className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                   isLiveConnected
-                    ? "text-[color:var(--office-success)]"
-                    : "text-[color:var(--office-text-muted)]"
+                    ? "text-(--office-success)"
+                    : "text-(--office-text-muted)"
                 }`}
               >
                 <Radio size={13} strokeWidth={2} aria-hidden="true" />
@@ -162,7 +162,7 @@ export default function OutbreakMapControls({
               </span>
             </div>
 
-            <p className="mt-0.5 text-[12px] leading-normal text-[color:var(--office-text-secondary)]">
+            <p className="mt-0.5 text-[12px] leading-normal text-(--office-text-secondary)">
               Monitor agricultural incidents and outbreak zones across Batangas
               City.
             </p>
@@ -177,13 +177,13 @@ export default function OutbreakMapControls({
               disabled={refreshing}
               aria-busy={refreshing}
               title="Refresh map data"
-              className="group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--office-border)] bg-[var(--office-surface)] px-3 py-1.5 text-[12px] font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-(--office-border) bg-(--office-surface) px-3 py-1.5 text-[12px] font-semibold text-(--office-text) transition-colors hover:border-(--office-primary) hover:bg-(--office-surface-hover) disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
                 size={16}
                 strokeWidth={1.8}
                 aria-hidden="true"
-                className={`text-[color:var(--office-primary)] ${
+                className={`text-(--office-primary) ${
                   refreshing
                     ? "animate-spin motion-reduce:animate-none"
                     : "transition-transform duration-300 motion-safe:group-hover:rotate-45"
@@ -198,7 +198,7 @@ export default function OutbreakMapControls({
 
       {/* MAP FILTER CONTAINER */}
 
-      <div className="space-y-3 rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] p-3.5 shadow-[var(--office-shadow-sm)]">
+      <div className="space-y-3 rounded-[10px] border border-(--office-border-strong) bg-(--office-surface) p-3.5 shadow-(--office-shadow-sm)">
         {/* STATUS FILTERS */}
 
         <div
@@ -218,15 +218,12 @@ export default function OutbreakMapControls({
                 onClick={() => onFilterModeChange(item.key)}
                 style={{
                   backgroundColor: active ? colors.activeBackground : undefined,
-
                   borderColor: active
                     ? colors.activeBackground
                     : "var(--office-border-strong)",
-
                   borderTopColor: active
                     ? colors.activeBackground
                     : colors.accent,
-
                   color: active ? "#FFFFFF" : "var(--office-text)",
                 }}
                 className={`
@@ -237,7 +234,7 @@ export default function OutbreakMapControls({
                   justify-center
                   gap-2
                   whitespace-nowrap
-                  rounded-[6px]
+                  rounded-md
                   border
                   border-t-[3px]
                   px-3
@@ -247,11 +244,11 @@ export default function OutbreakMapControls({
                   duration-150
                   focus-visible:outline-2
                   focus-visible:outline-offset-2
-                  focus-visible:outline-[var(--office-primary)]
+                  focus-visible:outline-(--office-primary)
                   ${
                     active
                       ? "shadow-2xs hover:brightness-110"
-                      : "bg-[var(--office-surface)] hover:bg-[var(--office-surface-hover)]"
+                      : "bg-(--office-surface) hover:bg-(--office-surface-hover)"
                   }
                 `}
               >
@@ -263,14 +260,12 @@ export default function OutbreakMapControls({
                       backgroundColor: active
                         ? "rgba(255,255,255,0.18)"
                         : "var(--office-surface-subtle)",
-
                       borderColor: active
                         ? "rgba(255,255,255,0.4)"
                         : "var(--office-border-strong)",
-
                       color: active ? "#FFFFFF" : "var(--office-text)",
                     }}
-                    className="inline-flex min-w-5 items-center justify-center rounded-[4px] border px-1.5 py-1 text-[10px] font-bold leading-none tabular-nums"
+                    className="inline-flex min-w-5 items-center justify-center rounded-sm border px-1.5 py-1 text-[10px] font-bold leading-none tabular-nums"
                   >
                     {item.count}
                   </span>
@@ -282,7 +277,7 @@ export default function OutbreakMapControls({
 
         {/* DIVIDER */}
 
-        <div className="h-px bg-[var(--office-border)]" />
+        <div className="h-px bg-(--office-border)" />
 
         {/* SEARCH AND MAP CONTROLS */}
 
@@ -294,7 +289,7 @@ export default function OutbreakMapControls({
               size={16}
               strokeWidth={1.8}
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--office-text-muted)]"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--office-text-muted)"
             />
 
             <input
@@ -303,7 +298,7 @@ export default function OutbreakMapControls({
               onChange={(e) => onSearchQueryChange(e.target.value)}
               placeholder="Search barangay, crop, pest..."
               aria-label="Search outbreak map"
-              className="h-10 w-full rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] pl-9 pr-3 text-xs font-medium text-[color:var(--office-text)] transition-colors placeholder:text-[color:var(--office-text-muted)] hover:border-[var(--office-primary)] focus:border-[var(--office-primary)] focus:bg-[var(--office-surface)] focus:outline-none"
+              className="h-10 w-full rounded-md border border-(--office-border-strong) bg-(--office-surface-subtle) pl-9 pr-3 text-xs font-medium text-(--office-text) transition-colors placeholder:text-(--office-text-muted) hover:border-(--office-primary) focus:border-(--office-primary) focus:bg-(--office-surface) focus:outline-none"
             />
           </div>
 
@@ -314,7 +309,7 @@ export default function OutbreakMapControls({
               value={cropFilter}
               onChange={(e) => onCropFilterChange(e.target.value)}
               aria-label="Filter by crop"
-              className="h-10 min-w-36 cursor-pointer appearance-none rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] pl-3 pr-9 text-xs font-semibold text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] focus:border-[var(--office-primary)] focus:outline-none"
+              className="h-10 min-w-36 cursor-pointer appearance-none rounded-md border border-(--office-border-strong) bg-(--office-surface) pl-3 pr-9 text-xs font-semibold text-(--office-text) transition-colors hover:border-(--office-primary) focus:border-(--office-primary) focus:outline-none"
             >
               <option value="all">All Crops</option>
 
@@ -329,7 +324,7 @@ export default function OutbreakMapControls({
               size={15}
               strokeWidth={1.8}
               aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--office-text)]"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-(--office-text)"
             />
           </div>
 
@@ -351,7 +346,7 @@ export default function OutbreakMapControls({
               justify-center
               gap-2
               whitespace-nowrap
-              rounded-[6px]
+              rounded-md
               border
               px-3
               text-xs
@@ -360,7 +355,7 @@ export default function OutbreakMapControls({
               ${
                 showClusterZones
                   ? "border-[#30755D] bg-[#30755D] text-white hover:bg-[#28634F]"
-                  : "border-[var(--office-border-strong)] bg-[var(--office-surface)] text-[color:var(--office-text)] hover:border-[var(--office-primary)]"
+                  : "border-(--office-border-strong) bg-(--office-surface) text-(--office-text) hover:border-(--office-primary)"
               }
             `}
           >
@@ -374,7 +369,7 @@ export default function OutbreakMapControls({
           <div
             role="group"
             aria-label="Map display mode"
-            className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] p-1"
+            className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-md border border-(--office-border-strong) bg-(--office-surface-subtle) p-1"
           >
             {mapLayers.map((mode) => {
               const active = layerMode === mode.key;
@@ -392,7 +387,7 @@ export default function OutbreakMapControls({
                     items-center
                     justify-center
                     whitespace-nowrap
-                    rounded-[4px]
+                    rounded-sm
                     px-3
                     text-[11px]
                     font-semibold
@@ -400,7 +395,7 @@ export default function OutbreakMapControls({
                     ${
                       active
                         ? "bg-[#30755D] text-white shadow-2xs"
-                        : "text-[color:var(--office-text)] hover:bg-[var(--office-surface-hover)]"
+                        : "text-(--office-text) hover:bg-(--office-surface-hover)"
                     }
                   `}
                 >
