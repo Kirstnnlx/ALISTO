@@ -246,7 +246,9 @@ export default function ReportInspectDrawer({
                     report.status,
                   )}`}
                 >
-                  {report.status.replace(/_/g, " ")}
+                  {report.status.toLowerCase() === "needs_info"
+                    ? "field inspection"
+                    : report.status.replace(/_/g, " ")}
                 </span>
 
                 <span

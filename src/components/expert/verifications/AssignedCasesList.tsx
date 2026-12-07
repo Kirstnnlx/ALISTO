@@ -294,7 +294,9 @@ export default function AssignedCasesList({
                   className={`${pillClass} capitalize`}
                   style={getStatusStyle(item.status)}
                 >
-                  {item.status.replace(/_/g, " ")}
+                  {item.status.toLowerCase() === "needs_info"
+                    ? "field inspection"
+                    : item.status.replace(/_/g, " ")}
                 </span>
               </div>
 

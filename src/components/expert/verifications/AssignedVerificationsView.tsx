@@ -290,7 +290,9 @@ export default function AssignedVerificationsView({
                 activeCase.status,
               )}`}
             >
-              {activeCase.status.replace(/_/g, " ")}
+              {activeCase.status.toLowerCase() === "needs_info"
+                ? "field inspection"
+                : activeCase.status.replace(/_/g, " ")}
             </span>
           </div>
 
