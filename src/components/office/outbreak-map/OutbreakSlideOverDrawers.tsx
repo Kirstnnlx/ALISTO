@@ -36,16 +36,16 @@ interface OutbreakSlideOverDrawersProps {
 /* SHARED DRAWER STYLES */
 
 const drawerClass =
-  "absolute right-3 top-3 bottom-3 z-450 flex w-[calc(100%-24px)] max-w-[340px] flex-col overflow-hidden rounded-[10px] border border-[var(--office-border-strong)] bg-[var(--office-surface)] shadow-lg text-[color:var(--office-text)]";
+  "absolute right-3 top-3 bottom-3 z-450 flex w-[calc(100%-24px)] max-w-[340px] flex-col overflow-hidden rounded-[10px] border border-(--office-border-strong) bg-(--office-surface) shadow-lg text-(--office-text)";
 
 const headerClass =
-  "shrink-0 border-b border-[var(--office-border-strong)] px-3.5 py-3";
+  "shrink-0 border-b border-(--office-border-strong) px-3.5 py-3";
 
 const closeButtonClass =
-  "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--office-border-strong)] bg-[var(--office-surface)] text-[color:var(--office-text)] transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)]";
+  "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-(--office-border-strong) bg-(--office-surface) text-(--office-text) transition-colors hover:border-(--office-primary) hover:bg-(--office-surface-hover)";
 
 const sectionLabelClass =
-  "text-[10px] font-bold uppercase tracking-wider text-[color:var(--office-text)]";
+  "text-[10px] font-bold uppercase tracking-wider text-(--office-text)";
 
 const primaryButtonClass =
   "inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[#30755D] bg-[#30755D] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#28634F] disabled:cursor-not-allowed disabled:opacity-50";
@@ -62,14 +62,14 @@ function getSeverityClass(severity: string) {
   const normalized = severity.toLowerCase();
 
   if (["critical", "high"].includes(normalized)) {
-    return "border-[var(--office-danger)] bg-[var(--office-danger-bg)] text-[color:var(--office-danger)]";
+    return "border-(--office-danger) bg-(--office-danger-bg) text-(--office-danger)";
   }
 
   if (normalized === "low") {
-    return "border-[var(--office-success)] bg-[var(--office-success-bg)] text-[color:var(--office-success)]";
+    return "border-(--office-success) bg-(--office-success-bg) text-(--office-success)";
   }
 
-  return "border-[var(--office-warning)] bg-[var(--office-warning-bg)] text-[color:var(--office-warning)]";
+  return "border-(--office-warning) bg-(--office-warning-bg) text-(--office-warning)";
 }
 
 export default function OutbreakSlideOverDrawers({
@@ -106,11 +106,11 @@ export default function OutbreakSlideOverDrawers({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--office-text)]">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--office-text)">
               <ShieldAlert
                 size={14}
                 strokeWidth={1.8}
-                className="text-[color:var(--office-danger)]"
+                className="text-(--office-danger)"
               />
               Spatial Outbreak Cluster
             </span>
@@ -132,16 +132,16 @@ export default function OutbreakSlideOverDrawers({
           {/* CLUSTER TITLE */}
 
           <div>
-            <h2 className="font-display text-[17px] font-extrabold leading-snug tracking-tight text-[color:var(--office-text)]">
+            <h2 className="font-display text-[17px] font-extrabold leading-snug tracking-tight text-(--office-text)">
               {insight?.threatTitle ||
                 `${activeCluster.barangays.join(", ")} Zone`}
             </h2>
 
-            <div className="mt-1 flex items-start gap-1.5 text-[11px] font-medium text-[color:var(--office-text-secondary)]">
+            <div className="mt-1 flex items-start gap-1.5 text-[11px] font-medium text-(--office-text-secondary)">
               <MapPin
                 size={12}
                 strokeWidth={1.8}
-                className="mt-0.5 shrink-0 text-[color:var(--office-primary)]"
+                className="mt-0.5 shrink-0 text-(--office-primary)"
               />
 
               <span>{activeCluster.barangays.join(", ")}</span>
@@ -150,11 +150,11 @@ export default function OutbreakSlideOverDrawers({
 
           {/* CLUSTER STATISTICS */}
 
-          <div className="grid grid-cols-3 divide-x divide-[var(--office-border)] rounded-md border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] py-2.5 text-center">
+          <div className="grid grid-cols-3 divide-x divide-(--office-border) rounded-md border border-(--office-border-strong) bg-(--office-surface-subtle) py-2.5 text-center">
             <div className="px-1">
               <div className={sectionLabelClass}>Incidents</div>
 
-              <div className="mt-1 font-display text-base font-extrabold leading-tight text-[color:var(--office-text)]">
+              <div className="mt-1 font-display text-base font-extrabold leading-tight text-(--office-text)">
                 {activeCluster.reports.length}
               </div>
             </div>
@@ -162,7 +162,7 @@ export default function OutbreakSlideOverDrawers({
             <div className="px-1">
               <div className={sectionLabelClass}>Buffer Zone</div>
 
-              <div className="mt-1 font-display text-base font-extrabold leading-tight text-[color:var(--office-danger)]">
+              <div className="mt-1 font-display text-base font-extrabold leading-tight text-(--office-danger)">
                 {bufferKm}
                 <span className="ml-0.5 text-[10px] font-semibold">km</span>
               </div>
@@ -171,7 +171,7 @@ export default function OutbreakSlideOverDrawers({
             <div className="px-1">
               <div className={sectionLabelClass}>Barangays</div>
 
-              <div className="mt-1 font-display text-base font-extrabold leading-tight text-[color:var(--office-text)]">
+              <div className="mt-1 font-display text-base font-extrabold leading-tight text-(--office-text)">
                 {activeCluster.barangays.length}
               </div>
             </div>
@@ -192,11 +192,11 @@ export default function OutbreakSlideOverDrawers({
 
           {/* GEMINI ANALYSIS */}
 
-          <section className="overflow-hidden rounded-lg border border-[var(--office-primary)] shadow-sm">
+          <section className="overflow-hidden rounded-lg border border-(--office-primary) shadow-sm">
             {/* SECTION HEADER */}
 
             <div
-              className="border-b border-[var(--office-border)] px-3 py-3"
+              className="border-b border-(--office-border) px-3 py-3"
               style={{
                 backgroundColor:
                   "color-mix(in srgb, var(--office-surface) 85%, var(--office-primary) 15%)",
@@ -207,15 +207,15 @@ export default function OutbreakSlideOverDrawers({
                   <Sparkles
                     size={18}
                     strokeWidth={1.8}
-                    className="shrink-0 text-[color:var(--office-primary)]"
+                    className="shrink-0 text-(--office-primary)"
                   />
 
-                  <h3 className="text-[12px] font-bold leading-snug text-[color:var(--office-text)]">
+                  <h3 className="text-[12px] font-bold leading-snug text-(--office-text)">
                     Gemini Epidemiological Synthesis
                   </h3>
                 </div>
 
-                <span className="shrink-0 whitespace-nowrap rounded-[4px] bg-[#30755D] px-2 py-1 text-[10px] font-semibold text-white">
+                <span className="shrink-0 whitespace-nowrap rounded-sm bg-[#30755D] px-2 py-1 text-[10px] font-semibold text-white">
                   AI Diagnosis
                 </span>
               </div>
@@ -223,13 +223,13 @@ export default function OutbreakSlideOverDrawers({
 
             {/* ANALYSIS CONTENT */}
 
-            <div className="space-y-3 bg-[var(--office-surface)] p-3">
+            <div className="space-y-3 bg-(--office-surface) p-3">
               {insight ? (
                 <>
                   {/* AI SUMMARY */}
 
-                  <div className="rounded-md border border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-2.5">
-                    <p className="text-xs leading-relaxed text-[color:var(--office-text)]">
+                  <div className="rounded-md border border-(--office-border) bg-(--office-surface-subtle) p-2.5">
+                    <p className="text-xs leading-relaxed text-(--office-text)">
                       {insight.summary}
                     </p>
                   </div>
@@ -246,7 +246,7 @@ export default function OutbreakSlideOverDrawers({
                         {insight.atRiskNeighborBarangays.map((brgy) => (
                           <span
                             key={brgy}
-                            className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--office-warning)] bg-[var(--office-warning-bg)] px-1.5 py-1 text-[10px] font-semibold text-[color:var(--office-warning)]"
+                            className="inline-flex items-center gap-1 rounded-sm border border-(--office-warning) bg-(--office-warning-bg) px-1.5 py-1 text-[10px] font-semibold text-(--office-warning)"
                           >
                             <AlertTriangle size={11} strokeWidth={1.8} />
                             {brgy}
@@ -258,22 +258,22 @@ export default function OutbreakSlideOverDrawers({
 
                   {/* RECOMMENDED PROTOCOL */}
 
-                  <div className="rounded-md border border-[var(--office-border)] border-l-[4px] border-l-[var(--office-primary)] bg-[var(--office-surface-subtle)] p-2.5">
-                    <h4 className="text-[10px] font-bold uppercase tracking-wide text-[color:var(--office-primary)]">
+                  <div className="rounded-md border border-(--office-border) border-l-4 border-l-(--office-primary) bg-(--office-surface-subtle) p-2.5">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wide text-(--office-primary)">
                       Recommended Field Protocol
                     </h4>
 
-                    <p className="mt-1 text-[11px] font-medium leading-relaxed text-[color:var(--office-text)]">
+                    <p className="mt-1 text-[11px] font-medium leading-relaxed text-(--office-text)">
                       {insight.fieldProtocol}
                     </p>
                   </div>
 
                   {/* AI REVIEW NOTICE */}
 
-                  <div className="flex items-start gap-1.5 rounded-md border border-[var(--office-border)] bg-[var(--office-surface-subtle)] px-2.5 py-2 text-[10px] leading-relaxed text-[color:var(--office-text-secondary)]">
+                  <div className="flex items-start gap-1.5 rounded-md border border-(--office-border) bg-(--office-surface-subtle) px-2.5 py-2 text-[10px] leading-relaxed text-(--office-text-secondary)">
                     <ShieldAlert
                       size={12}
-                      className="mt-0.5 shrink-0 text-[color:var(--office-primary)]"
+                      className="mt-0.5 shrink-0 text-(--office-primary)"
                     />
 
                     <span>
@@ -286,18 +286,18 @@ export default function OutbreakSlideOverDrawers({
                 <>
                   {/* NO ANALYSIS YET */}
 
-                  <div className="rounded-md border border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-2.5">
-                    <p className="text-xs leading-relaxed text-[color:var(--office-text-secondary)]">
+                  <div className="rounded-md border border-(--office-border) bg-(--office-surface-subtle) p-2.5">
+                    <p className="text-xs leading-relaxed text-(--office-text-secondary)">
                       Detected{" "}
-                      <strong className="text-[color:var(--office-text)]">
+                      <strong className="text-(--office-text)">
                         {activeCluster.reports.length} clustered cases
                       </strong>{" "}
                       affecting{" "}
-                      <strong className="text-[color:var(--office-text)]">
+                      <strong className="text-(--office-text)">
                         {activeCluster.crops.join(", ") || "crops"}
                       </strong>{" "}
                       across{" "}
-                      <strong className="text-[color:var(--office-text)]">
+                      <strong className="text-(--office-text)">
                         {activeCluster.barangays.join(", ")}
                       </strong>
                       . Generate an AI brief to assess possible outbreak risks
@@ -333,7 +333,7 @@ export default function OutbreakSlideOverDrawers({
             <div className="flex items-center justify-between gap-2">
               <h3 className={sectionLabelClass}>Clustered Case Files</h3>
 
-              <span className="rounded border border-[var(--office-border-strong)] bg-[var(--office-surface-subtle)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[color:var(--office-text)]">
+              <span className="rounded border border-(--office-border-strong) bg-(--office-surface-subtle) px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-(--office-text)">
                 {activeCluster.reports.length}
               </span>
             </div>
@@ -344,14 +344,14 @@ export default function OutbreakSlideOverDrawers({
                   key={rep.id}
                   type="button"
                   onClick={() => onInspectReport(rep)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-[var(--office-border-strong)] bg-[var(--office-surface)] px-2.5 py-2 text-left transition-colors hover:border-[var(--office-primary)] hover:bg-[var(--office-surface-hover)]"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-(--office-border-strong) bg-(--office-surface) px-2.5 py-2 text-left transition-colors hover:border-(--office-primary) hover:bg-(--office-surface-hover)"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold leading-snug text-[color:var(--office-text)]">
+                    <div className="text-[11px] font-bold leading-snug text-(--office-text)">
                       {rep.crop_type} • Brgy. {rep.barangay}
                     </div>
 
-                    <div className="mt-0.5 text-[10px] leading-snug text-[color:var(--office-text-secondary)]">
+                    <div className="mt-0.5 text-[10px] leading-snug text-(--office-text-secondary)">
                       {rep.ai_classification || rep.category}
                     </div>
                   </div>
@@ -359,7 +359,7 @@ export default function OutbreakSlideOverDrawers({
                   <ArrowUpRight
                     size={14}
                     strokeWidth={1.8}
-                    className="shrink-0 text-[color:var(--office-primary)]"
+                    className="shrink-0 text-(--office-primary)"
                   />
                 </button>
               ))}
@@ -389,11 +389,11 @@ export default function OutbreakSlideOverDrawers({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[color:var(--office-text-secondary)]">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-(--office-text-secondary)">
                 Farmer Report
               </div>
 
-              <span className="mt-0.5 block break-all font-mono text-[11px] font-bold text-[color:var(--office-text)]">
+              <span className="mt-0.5 block break-all font-mono text-[11px] font-bold text-(--office-text)">
                 {report.reference_code}
               </span>
             </div>
@@ -433,20 +433,20 @@ export default function OutbreakSlideOverDrawers({
           {/* CROP AND LOCATION */}
 
           <div>
-            <h2 className="font-display text-[17px] font-extrabold leading-tight tracking-tight text-[color:var(--office-text)]">
+            <h2 className="font-display text-[17px] font-extrabold leading-tight tracking-tight text-(--office-text)">
               {report.crop_type}
             </h2>
 
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[color:var(--office-text)]">
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-(--office-text)">
               <MapPin
                 size={14}
                 strokeWidth={1.8}
-                className="shrink-0 text-[color:var(--office-primary)]"
+                className="shrink-0 text-(--office-primary)"
               />
               Brgy. {report.barangay}
             </div>
 
-            <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-[color:var(--office-text-secondary)]">
+            <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-(--office-text-secondary)">
               {Math.abs(activeSelection.plotLat).toFixed(4)}°{" "}
               {activeSelection.plotLat >= 0 ? "N" : "S"}
               {", "}
@@ -455,7 +455,7 @@ export default function OutbreakSlideOverDrawers({
             </p>
 
             {!activeSelection.hasExactGps && (
-              <p className="mt-0.5 text-[10px] text-[color:var(--office-text-secondary)]">
+              <p className="mt-0.5 text-[10px] text-(--office-text-secondary)">
                 Approximate location — Barangay Centroid
               </p>
             )}
@@ -463,24 +463,24 @@ export default function OutbreakSlideOverDrawers({
 
           {/* DIVIDER */}
 
-          <div className="h-px bg-[var(--office-border)]" />
+          <div className="h-px bg-(--office-border)" />
 
           {/* DIAGNOSIS SECTION */}
 
-          <section className="overflow-hidden rounded-lg border border-[var(--office-border-strong)]">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--office-border)] bg-[var(--office-surface-subtle)] px-3 py-2">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[color:var(--office-text)]">
+          <section className="overflow-hidden rounded-lg border border-(--office-border-strong)">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-(--office-border) bg-(--office-surface-subtle) px-3 py-2">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-(--office-text)">
                 {report.severity_confirmed ? (
                   <ShieldCheck
                     size={14}
                     strokeWidth={1.8}
-                    className="text-[color:var(--office-success)]"
+                    className="text-(--office-success)"
                   />
                 ) : (
                   <Sparkles
                     size={14}
                     strokeWidth={1.8}
-                    className="text-[color:var(--office-primary)]"
+                    className="text-(--office-primary)"
                   />
                 )}
 
@@ -490,23 +490,23 @@ export default function OutbreakSlideOverDrawers({
               </div>
 
               {typeof report.ai_confidence === "number" && (
-                <span className="font-mono text-[10px] font-semibold text-[color:var(--office-text-secondary)]">
+                <span className="font-mono text-[10px] font-semibold text-(--office-text-secondary)">
                   {Math.round(report.ai_confidence)}% AI conf.
                 </span>
               )}
             </div>
 
             <div className="space-y-2 p-3">
-              <p className="text-xs font-bold leading-snug text-[color:var(--office-text)]">
+              <p className="text-xs font-bold leading-snug text-(--office-text)">
                 {report.ai_classification || report.category}
               </p>
 
-              <p className="text-xs leading-relaxed text-[color:var(--office-text-secondary)]">
+              <p className="text-xs leading-relaxed text-(--office-text-secondary)">
                 {report.ai_rationale || report.description}
               </p>
 
               {!report.severity_confirmed && (
-                <div className="flex items-center gap-1.5 rounded border border-[var(--office-warning)] bg-[var(--office-warning-bg)] px-2 py-1.5 text-[10px] font-medium text-[color:var(--office-warning)]">
+                <div className="flex items-center gap-1.5 rounded border border-(--office-warning) bg-(--office-warning-bg) px-2 py-1.5 text-[10px] font-medium text-(--office-warning)">
                   <AlertTriangle size={12} className="shrink-0" />
                   AI assessment — pending verification
                 </div>
@@ -516,19 +516,19 @@ export default function OutbreakSlideOverDrawers({
 
           {/* DATA PRIVACY NOTICE */}
 
-          <div className="flex items-start gap-2 rounded-md border border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-2.5">
+          <div className="flex items-start gap-2 rounded-md border border-(--office-border) bg-(--office-surface-subtle) p-2.5">
             <ShieldCheck
               size={15}
               strokeWidth={1.8}
-              className="mt-0.5 shrink-0 text-[color:var(--office-primary)]"
+              className="mt-0.5 shrink-0 text-(--office-primary)"
             />
 
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[color:var(--office-text)]">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-(--office-text)">
                 RA 10173 Masked
               </div>
 
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[color:var(--office-text-secondary)]">
+              <p className="mt-0.5 text-[11px] leading-relaxed text-(--office-text-secondary)">
                 Farmer identity and contact details are hidden on the map view.
               </p>
             </div>
@@ -537,7 +537,7 @@ export default function OutbreakSlideOverDrawers({
 
         {/* FIXED FOOTER ACTION */}
 
-        <div className="shrink-0 border-t border-[var(--office-border)] bg-[var(--office-surface-subtle)] p-3">
+        <div className="shrink-0 border-t border-(--office-border) bg-(--office-surface-subtle) p-3">
           <button
             type="button"
             onClick={() => onInspectReport(report)}
