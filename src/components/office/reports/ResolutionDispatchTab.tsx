@@ -244,11 +244,17 @@ export default function ResourceDispatchTab({
             : `Allocated ${approvedResource} and marked ${report.reference_code} as Resolved.`,
       });
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to resolve report.";
+
+      if (message === REPORT_CONFLICT_MESSAGE) {
+        await onRefresh();
+      }
+
       setFeedback({
         reportId: report.id,
         type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to resolve report.",
+        message,
       });
     } finally {
       setSaving(false);
