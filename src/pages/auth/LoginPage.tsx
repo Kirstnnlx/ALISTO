@@ -386,6 +386,39 @@ export default function LoginPage() {
           <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
         )}
       </button>
+
+      {/* =====================================
+          DEMO USER BOX
+      ===================================== */}
+
+      <div className="mt-4 rounded-2xl border border-[#DFD2BE] bg-[#FFFDF7] p-3.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-bold text-[#493D50]">
+            Demo Account
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setEmail("seed.farmer1@alisto.local");
+              setPassword("SeedPass123!");
+              setErrors({});
+            }}
+            className="rounded-lg border border-[#C9B9A3] bg-[#F7F8ED] px-2.5 py-1 text-[11px] font-bold text-[#405D13] transition hover:bg-[#E8EDCE]"
+          >
+            Gamitin
+          </button>
+        </div>
+        <div className="mt-2 space-y-1 text-[11px] text-[#795D44]">
+          <div>
+            <span className="font-semibold text-[#493D50]">Email:</span>{" "}
+            <span className="font-mono">seed.farmer1@alisto.local</span>
+          </div>
+          <div>
+            <span className="font-semibold text-[#493D50]">Password:</span>{" "}
+            <span className="font-mono">SeedPass123!</span>
+          </div>
+        </div>
+      </div>
     </AuthLayout>
   );
 }
