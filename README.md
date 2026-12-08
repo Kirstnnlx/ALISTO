@@ -2,7 +2,7 @@
 
 <img src="docs/readme/farm-header.svg" alt="ALIS'TO — Bawat ulat, binhi ng pagbabago" width="100%"/>
 
-<br>
+<br><br>
 
 <p>
   <img src="https://img.shields.io/badge/Agricultural_Technology-61734E?style=flat&logo=leaflet&logoColor=white" height="25" alt="Agricultural Technology"/>
@@ -206,14 +206,6 @@ The workflow illustrates the general path of reports requiring expert assessment
 
 <br>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Protecting_Crops-61734E?style=flat" alt="Protecting Crops" height="22"/>
-  &nbsp;
-  <img src="https://img.shields.io/badge/Supporting_Livelihoods-A66F66?style=flat" alt="Supporting Livelihoods" height="22"/>
-  &nbsp;
-  <img src="https://img.shields.io/badge/Sustaining_Communities-79634B?style=flat" alt="Sustaining Communities" height="22"/>
-</p>
-
 </div>
 
 > _Aligned with the United Nations Sustainable Development Goals. These goals represent the project's intended contributions._
@@ -229,7 +221,7 @@ The workflow illustrates the general path of reports requiring expert assessment
       <br>
       <b>𝐌𝐀𝐘𝐀</b>
       <br>
-      <sub>Ang munting katuwang sa sakahan.</sub>
+      <sub>Munting katuwang sa sakahan.</sub>
     </td>
     <td valign="middle" width="72%">
       <h3>𝐊𝐔𝐌𝐔𝐒𝐓𝐀, 𝐌𝐀𝐆𝐒𝐀𝐒𝐀𝐊𝐀!</h3>
@@ -536,34 +528,36 @@ npm run preview
 
 <h3 align="center">✦ ⋆ ˚｡ 𝐁𝐄𝐘𝐎𝐍𝐃 𝐓𝐇𝐄 𝐂𝐋𝐀𝐒𝐒𝐑𝐎𝐎𝐌 ˚｡ ⋆ ✦</h3>
 
-ALIS'TO was created not merely to fulfill an academic requirement, but to establish a foundation for something meaningful and lasting.
-
-Through thoughtful design, accessible technology, and coordinated agricultural support, the project envisions a future where Filipino farmers can communicate their concerns, receive professional assistance, and become active participants in agricultural monitoring and response.
-
-As student developers, we believe that technology becomes truly meaningful when it serves the people who need it.
+ALIS'TO was created not merely to fulfill an academic requirement, but to build something with **a purpose beyond the classroom.** Through thoughtful design and accessible technology, we envision a future where Filipino farmers are heard, supported, and empowered to seek the agricultural assistance they need. As student developers, we believe that **the true value of technology lies not only in what it can do, but in whose lives it can improve.** ALIS'TO is our first step toward turning that belief into meaningful action.
 
 <br>
 
 <div align="center">
 
-<img src="public/images/branding/ALISTO%20logo.png" alt="ALIS'TO" width="250"/>
+  <p>
+    <img src="public/images/branding/ALISTO%20logo.png" alt="ALIS'TO" width="250"/>
+  </p>
 
-<b>
-  Para sa magsasaka.<br>
-  Para sa kinabukasan ng agrikultura.
-</b>
+  <p>
+    <b>
+      Para sa magsasaka.<br>
+      Para sa kinabukasan ng agrikultura.
+    </b>
+  </p>
 
-<br>
+  <p>
+    <img src="https://img.shields.io/badge/Crop_Protection-61734E?style=flat" height="20" alt="Crop Protection"/>
+    &nbsp;
+    <img src="https://img.shields.io/badge/Outbreak_Monitoring-A66F66?style=flat" height="20" alt="Outbreak Monitoring"/>
+    &nbsp;
+    <img src="https://img.shields.io/badge/Agricultural_Support-79634B?style=flat" height="20" alt="Agricultural Support"/>
+  </p>
 
-<img src="https://img.shields.io/badge/Crop_Protection-61734E?style=flat" height="20" alt="Crop Protection"/>
-&nbsp;
-<img src="https://img.shields.io/badge/Outbreak_Monitoring-A66F66?style=flat" height="20" alt="Outbreak Monitoring"/>
-&nbsp;
-<img src="https://img.shields.io/badge/Agricultural_Support-79634B?style=flat" height="20" alt="Agricultural Support"/>
-
-<sub>
-  2026 · Web Systems and Technologies Final Project<br>
-  Designed and developed for the agricultural community of Batangas City, Philippines.
-</sub>
+  <p>
+    <sub>
+      2026 · Web Systems and Technologies Final Project<br>
+      Designed and developed for the agricultural community of Batangas City, Philippines.
+    </sub>
+  </p>
 
 </div>
