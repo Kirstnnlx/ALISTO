@@ -1,0 +1,3 @@
+Copy README.md, build-readme-assets.ps1 and docs/readme into the repository root. Keep existing public assets. Optional: put consented portrait JPGs in docs/readme/dev-1.jpg and dev-2.jpg. Run .\build-readme-assets.ps1 from PowerShell to embed your original logo and supplied portraits. The SVGs already work with placeholder portraits and a text wordmark. Confirm contrast of original logo and animation on GitHub; reduced-motion preference disables CSS animation. Do not publish personal photos without permission.
+
+Version 2: the SDG and closing SVGs are no longer used. If you copied version 1, you may delete docs/readme/global-goals.svg and docs/readme/closing.svg. The README includes a GitHub Mermaid architecture diagram.

@@ -1,0 +1,325 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 800 310"
+     width="800"
+     height="310">
+
+  <defs>
+
+    <!-- Twilight Sky -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#493D50"/>
+      <stop offset=".55" stop-color="#896678"/>
+      <stop offset="1" stop-color="#D5A08A"/>
+    </linearGradient>
+
+    <!-- Agricultural Fields -->
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#777D5D"/>
+      <stop offset="1" stop-color="#414D3C"/>
+    </linearGradient>
+
+    <!-- Rounded Banner -->
+    <clipPath id="clip">
+      <rect width="800" height="310" rx="8"/>
+    </clipPath>
+
+    <!-- Reusable Palay Illustration -->
+    <g id="palay">
+
+      <path
+        d="M0 0Q-9 -56 5 -111"
+        stroke="#C0AE7B"
+        stroke-width="2.7"
+        fill="none"
+      />
+
+      <path
+        d="M-1 -22Q-33 -42 -29 -78Q-4 -57 -1 -22Z
+           M0 -39Q32 -65 31 -83Q5 -72 0 -39Z"
+        fill="#87916A"
+      />
+
+      <g fill="#E0BF80">
+
+        <ellipse cx="-4" cy="-67" rx="4" ry="8"
+                 transform="rotate(-30 -4 -67)"/>
+
+        <ellipse cx="7" cy="-70" rx="4" ry="8"
+                 transform="rotate(32 7 -70)"/>
+
+        <ellipse cx="-2" cy="-76" rx="4" ry="8"
+                 transform="rotate(-30 -2 -76)"/>
+
+        <ellipse cx="9" cy="-79" rx="4" ry="8"
+                 transform="rotate(32 9 -79)"/>
+
+        <ellipse cx="0" cy="-85" rx="4" ry="8"
+                 transform="rotate(-30 0 -85)"/>
+
+        <ellipse cx="11" cy="-88" rx="4" ry="8"
+                 transform="rotate(32 11 -88)"/>
+
+        <ellipse cx="2" cy="-94" rx="4" ry="8"
+                 transform="rotate(-30 2 -94)"/>
+
+        <ellipse cx="13" cy="-97" rx="4" ry="8"
+                 transform="rotate(32 13 -97)"/>
+
+        <ellipse cx="4" cy="-103" rx="4" ry="8"
+                 transform="rotate(-30 4 -103)"/>
+
+        <ellipse cx="15" cy="-106" rx="4" ry="8"
+                 transform="rotate(32 15 -106)"/>
+
+      </g>
+
+    </g>
+
+  </defs>
+
+  <!-- Animations -->
+  <style>
+
+    .cloud {
+      animation: drift 28s ease-in-out infinite;
+    }
+
+    .sway {
+      animation: sway 5s ease-in-out infinite;
+    }
+
+    @keyframes drift {
+
+      0%, 100% {
+        transform: translateX(-22px);
+      }
+
+      50% {
+        transform: translateX(22px);
+      }
+
+    }
+
+    @keyframes sway {
+
+      0%, 100% {
+        transform: rotate(-4deg);
+      }
+
+      50% {
+        transform: rotate(5deg);
+      }
+
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .cloud,
+      .sway {
+        animation: none;
+      }
+
+    }
+
+  </style>
+
+  <g clip-path="url(#clip)">
+
+    <!-- Twilight Background -->
+    <rect
+      width="800"
+      height="310"
+      fill="url(#sky)"
+    />
+
+    <!-- Repositioned Setting Sun -->
+    <circle
+      cx="735"
+      cy="145"
+      r="40"
+      fill="#EEC89A"
+    />
+
+    <!-- Moving Clouds -->
+    <g class="cloud"
+       opacity=".25"
+       fill="#E8C5B7">
+
+      <path
+        d="M-40 66Q30 46 80 61T190 60T270 67Z
+           M470 79Q520 55 580 73T690 73T810 83Z"
+      />
+
+    </g>
+
+    <!-- Distant Mountains -->
+    <path
+      d="M0 213V178
+         L83 151
+         164 183
+         266 130
+         310 114
+         373 162
+         447 182
+         538 161
+         613 175
+         700 129
+         800 171
+         V310H0Z"
+      fill="#82717B"
+    />
+
+    <!-- Near Mountains -->
+    <path
+      d="M0 229V203
+         L119 173
+         237 214
+         350 182
+         440 216
+         575 189
+         689 199
+         800 180
+         V310H0Z"
+      fill="#666B60"
+    />
+
+    <!-- Farmland -->
+    <path
+      d="M0 238Q160 199 340 240T800 222V310H0Z"
+      fill="url(#field)"
+    />
+
+    <!-- Field Rows -->
+    <g stroke="#C6AE7C"
+       opacity=".47"
+       fill="none">
+
+      <path d="M-210 320Q170 260 410 227"
+            stroke-width="3"/>
+
+      <path d="M-40 320Q260 260 477 227"
+            stroke-width="4"/>
+
+      <path d="M130 320Q350 260 544 227"
+            stroke-width="5"/>
+
+      <path d="M300 320Q440 260 611 227"
+            stroke-width="6"/>
+
+      <path d="M470 320Q530 260 678 227"
+            stroke-width="7"/>
+
+      <path d="M640 320Q620 260 745 227"
+            stroke-width="8"/>
+
+    </g>
+
+    <!-- Location -->
+    <text
+      x="400"
+      y="25"
+      text-anchor="middle"
+      font-family="Arial, sans-serif"
+      font-size="10"
+      font-weight="bold"
+      fill="#EBD0C1"
+      letter-spacing="3">
+
+      BATANGAS CITY · PHILIPPINES
+
+    </text>
+
+    <!-- Large Centered ALIS'TO Logo -->
+    <image
+      x="70"
+      y="10"
+      width="660"
+      height="230"
+      preserveAspectRatio="xMidYMid meet"
+      xlink:href="__LOGO__"
+    />
+
+    <!-- Tagline -->
+    <text
+      x="400"
+      y="234"
+      text-anchor="middle"
+      font-family="Georgia, serif"
+      font-size="20"
+      font-weight="bold"
+      font-style="italic"
+      fill="#FFF0DF">
+
+      Bawat ulat, binhi ng pagbabago.
+
+    </text>
+
+    <!-- System Description -->
+    <text
+      x="400"
+      y="257"
+      text-anchor="middle"
+      font-family="Arial, sans-serif"
+      font-size="10"
+      font-weight="bold"
+      fill="#F0D5C3"
+      letter-spacing="1.5">
+
+      AGRICULTURAL MONITORING &amp; RESPONSE
+
+    </text>
+
+    <!-- Left Palay -->
+    <g transform="translate(12 315) scale(.8)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(38 315) scale(.95)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(65 315) scale(1.1)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(92 315) scale(.8)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <!-- Right Palay -->
+    <g transform="translate(710 315) scale(.95)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(738 315) scale(1.1)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(765 315) scale(.8)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+    <g transform="translate(792 315) scale(.95)">
+      <g class="sway">
+        <use xlink:href="#palay"/>
+      </g>
+    </g>
+
+  </g>
+
+</svg>
