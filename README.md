@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="docs/readme/farm-header.svg" alt="ALIS'TO — Bawat ulat, binhi ng pagbabago" width="100%"/>
+<p>
+  <img src="docs/readme/farm-header.svg" alt="ALIS'TO — Bawat ulat, binhi ng pagbabago" width="100%"/>
+</p>
 
-<br><br>
+<br>
 
 <p>
   <img src="https://img.shields.io/badge/Agricultural_Technology-61734E?style=flat&logo=leaflet&logoColor=white" height="25" alt="Agricultural Technology"/>
@@ -17,7 +19,7 @@
     𝐌𝐀𝐆-𝐔𝐋𝐀𝐓 &nbsp; › &nbsp;
     𝐌𝐀𝐆𝐒𝐔𝐑𝐈 &nbsp; › &nbsp;
     𝐓𝐔𝐌𝐔𝐆𝐎𝐍 &nbsp; › &nbsp;
-    𝐔𝐌𝐀𝐋𝐀𝐋𝐀𝐘
+    𝐔𝐌𝐀𝐀𝐋𝐀𝐋𝐀𝐘
   </b>
 </p>
 
