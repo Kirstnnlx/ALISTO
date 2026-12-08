@@ -1,0 +1,183 @@
+/* ==========================================
+   ALIS'TO — OFFICE DESIGN SYSTEM
+   Slate & Emerald
+   ========================================== */
+
+/* LIGHT MODE */
+
+.office-shell {
+  color-scheme: light;
+
+  /* Main surfaces */
+  --office-bg: #f3f5f6;
+  --office-surface: #ffffff;
+  --office-surface-subtle: #f7f9fa;
+  --office-surface-hover: #edf2f3;
+
+  /* Typography */
+  --office-text: #25343c;
+  --office-text-secondary: #617078;
+  --office-text-muted: #6b7980;
+
+  /* Borders */
+  --office-border: #ced8dc;
+  --office-border-strong: #aabbc2;
+
+  /* Primary accent */
+  --office-primary: #33765c;
+  --office-primary-hover: #285e49;
+  --office-primary-soft: #e4efe8;
+  --office-on-primary: #ffffff;
+
+  /* Sidebar */
+  --office-sidebar: #25343c;
+  --office-sidebar-text: #e6edf0;
+  --office-sidebar-muted: #b1c3cb;
+  --office-sidebar-border: #40535d;
+  --office-sidebar-hover: #30444d;
+  --office-sidebar-active: #354a45;
+  --office-sidebar-active-text: #d9f0e2;
+  --office-sidebar-accent: #79b99b;
+
+  /* Pending / warning */
+  --office-warning: #94601f;
+  --office-warning-bg: #fff0d9;
+  --office-warning-border: #e6c99d;
+
+  /* Verified / successful */
+  --office-success: #33765c;
+  --office-success-bg: #e3efe5;
+  --office-success-border: #bad5c1;
+
+  /* Critical / danger */
+  --office-danger: #a63d36;
+  --office-danger-bg: #f9e4e2;
+  --office-danger-border: #e5b6b1;
+
+  /* Information */
+  --office-info: #365f83;
+  --office-info-bg: #e6eff7;
+
+  /* Shadows */
+  --office-shadow-sm: 0 2px 6px rgba(37, 52, 60, 0.05);
+  --office-shadow-md: 0 5px 18px rgba(37, 52, 60, 0.08);
+
+  /* Component radius */
+  --office-radius-sm: 6px;
+  --office-radius-md: 10px;
+  --office-radius-lg: 14px;
+
+  --office-panel-tint: #d5e4e0;
+}
+
+/* DARK MODE */
+
+.office-shell[data-office-theme="dark"] {
+  color-scheme: dark;
+
+  /* Main surfaces */
+  --office-bg: #1b252d;
+  --office-surface: #26333c;
+  --office-surface-subtle: #202c34;
+  --office-surface-hover: #30404a;
+
+  /* Typography */
+  --office-text: #eef2f4;
+  --office-text-secondary: #a7b6bf;
+  --office-text-muted: #9baab3;
+
+  /* Borders */
+  --office-border: #40505b;
+  --office-border-strong: #566a75;
+
+  /* Primary accent */
+  --office-primary: #79b99b;
+  --office-primary-hover: #95cbb1;
+  --office-primary-soft: #344b42;
+  --office-on-primary: #172a21;
+
+  /* Sidebar */
+  --office-sidebar: #141d23;
+  --office-sidebar-text: #e1e8ec;
+  --office-sidebar-muted: #9cafb9;
+  --office-sidebar-border: #30414b;
+  --office-sidebar-hover: #26353e;
+  --office-sidebar-active: #25473b;
+  --office-sidebar-active-text: #b9e4ca;
+  --office-sidebar-accent: #79b99b;
+
+  /* Pending / warning */
+  --office-warning: #e4bd7f;
+  --office-warning-bg: #473d30;
+  --office-warning-border: #6d593b;
+
+  /* Verified / successful */
+  --office-success: #9bd0aa;
+  --office-success-bg: #314b3d;
+  --office-success-border: #476d53;
+
+  /* Critical / danger */
+  --office-danger: #f0a49b;
+  --office-danger-bg: #503638;
+  --office-danger-border: #795052;
+
+  /* Information */
+  --office-info: #a4c8e6;
+  --office-info-bg: #304454;
+
+  /* Shadows */
+  --office-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.12);
+  --office-shadow-md: 0 5px 18px rgba(0, 0, 0, 0.2);
+
+  --office-panel-tint: #202c34;
+}
+
+/* CRITICAL OUTBREAK INDICATOR */
+
+@keyframes office-critical-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+  }
+
+  70% {
+    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+.office-shell .office-critical-dot {
+  animation: office-critical-pulse 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-shell .office-critical-dot {
+    animation: none;
+  }
+}
+
+/* FIELD EXPERTS SCROLLBAR */
+
+.office-shell .office-experts-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--office-border-strong) transparent;
+}
+
+.office-shell .office-experts-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.office-shell .office-experts-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.office-shell .office-experts-scroll::-webkit-scrollbar-thumb {
+  background: var(--office-border-strong);
+  border-radius: 9999px;
+}
+
+.office-shell .office-experts-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--office-text-muted);
+}

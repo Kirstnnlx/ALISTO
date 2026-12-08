@@ -1,0 +1,413 @@
+/* =========================================
+   ALIS'TO EXPERT WORKSPACE
+   Dedicated Expert Design System
+========================================= */
+
+.expert-theme {
+  /* =======================================
+     PRIMARY BRAND COLORS
+  ======================================= */
+
+  --expert-primary: #30755d;
+  --expert-primary-hover: #28634f;
+  --expert-primary-soft: #eaf4ee;
+  --expert-charcoal: #24343d;
+
+  /* =======================================
+     PAGE & SURFACE COLORS
+  ======================================= */
+
+  --expert-bg: #f1f3f5;
+  --expert-surface: #ffffff;
+  --expert-surface-subtle: #f4f6f7;
+  --expert-surface-hover: #eaf0f2;
+  --expert-surface-selected: #f0f7f3;
+
+  /* =======================================
+     TYPOGRAPHY
+  ======================================= */
+
+  --expert-text: #24343d;
+  --expert-text-secondary: #65757d;
+  --expert-text-muted: #697980;
+  --expert-text-inverse: #ffffff;
+
+  /* =======================================
+     BORDERS
+  ======================================= */
+
+  --expert-border: #dce2e6;
+  --expert-border-strong: #bcc6cb;
+  --expert-border-focus: #30755d;
+
+  /* =======================================
+     SIDEBAR
+  ======================================= */
+
+  --expert-sidebar: #24343d;
+  --expert-sidebar-border: #465861;
+  --expert-sidebar-text: #ffffff;
+  --expert-sidebar-muted: #c3d0d7;
+  --expert-sidebar-hover: #344750;
+  --expert-sidebar-active: #37634f;
+  --expert-sidebar-active-text: #ffffff;
+
+  /* =======================================
+     SUCCESS & COMPLETED STATES
+  ======================================= */
+
+  --expert-success: #30755d;
+  --expert-success-bg: #eaf4ee;
+  --expert-success-border: #b9d7c5;
+
+  /* =======================================
+     WARNING & PENDING STATES
+  ======================================= */
+
+  --expert-warning: #986921;
+  --expert-warning-bg: #fbf0d9;
+  --expert-warning-border: #e6c995;
+
+  /* =======================================
+     DANGER & CRITICAL STATES
+  ======================================= */
+
+  --expert-danger: #a54b43;
+  --expert-danger-bg: #fbedea;
+  --expert-danger-border: #e2b5b0;
+
+  /* =======================================
+     INFORMATION & REVIEW STATES
+  ======================================= */
+
+  --expert-info: #365f7d;
+  --expert-info-bg: #eaf2f8;
+  --expert-info-border: #b6cddb;
+
+  /* =======================================
+     NEUTRAL & INACTIVE STATES
+  ======================================= */
+
+  --expert-neutral: #65757d;
+  --expert-neutral-bg: #edf0f2;
+  --expert-neutral-border: #cdd5da;
+
+  /* =======================================
+     REPORT STATUS BADGES
+  ======================================= */
+
+  --expert-badge-warning-bg: #fbe2b4;
+  --expert-badge-warning-text: #805315;
+
+  --expert-badge-info-bg: #d4e5f1;
+  --expert-badge-info-text: #365f7d;
+
+  --expert-badge-success-bg: #cde8d8;
+  --expert-badge-success-text: #24634b;
+
+  --expert-badge-danger-bg: #f6d5d3;
+  --expert-badge-danger-text: #973d37;
+
+  --expert-badge-neutral-bg: #e0e5ea;
+  --expert-badge-neutral-text: #52636d;
+
+  /* =======================================
+     INTERACTIVE TAB SELECTION STATES
+  ======================================= */
+
+  --expert-tab-active-bg: #24343d;
+  --expert-tab-active-text: #ffffff;
+  --expert-tab-active-border: #24343d;
+
+  --expert-tab-inactive-bg: #ffffff;
+  --expert-tab-inactive-text: #65757d;
+  --expert-tab-inactive-border: #bcc6cb;
+
+  /* =======================================
+     SELECTED REPORT & CHECKLIST CARDS
+  ======================================= */
+
+  --expert-card-selected-bg: #edf6f0;
+  --expert-card-selected-border: #30755d;
+
+  /* =======================================
+     FIELD SCHEDULE TABLE HEADERS
+  ======================================= */
+
+  --expert-table-header-bg: #e3e9ed;
+  --expert-table-header-text: #40545f;
+
+  /* =======================================
+     OVERDUE VISIT WARNINGS
+  ======================================= */
+
+  --expert-overdue-bg: #f9dedb;
+  --expert-overdue-border: #dfa9a3;
+  --expert-overdue-text: #24343d;
+  --expert-overdue-icon: #b7860b;
+
+  /* =======================================
+     OVERDUE VISIT BADGES
+  ======================================= */
+
+  --expert-overdue-badge-bg: #f3d5d1;
+  --expert-overdue-badge-text: #24343d;
+
+  /* =======================================
+     COMPLETED VISIT HEADINGS
+  ======================================= */
+
+  --expert-completed-bg: #d8ebde;
+  --expert-completed-border: #a6c9b0;
+  --expert-completed-text: #24343d;
+  --expert-completed-icon: #30755d;
+
+  /* =======================================
+     BORDER RADIUS
+  ======================================= */
+
+  --expert-radius-sm: 6px;
+  --expert-radius-md: 8px;
+  --expert-radius-lg: 10px;
+  --expert-radius-xl: 14px;
+
+  /* =======================================
+     SHADOWS
+  ======================================= */
+
+  --expert-shadow-sm: 0 1px 3px rgba(36, 52, 61, 0.04);
+
+  --expert-shadow-md: 0 4px 12px rgba(36, 52, 61, 0.07);
+
+  --expert-shadow-lg: 0 12px 30px rgba(36, 52, 61, 0.12);
+
+  /* =======================================
+     ROOT STYLING
+  ======================================= */
+
+  color-scheme: light;
+
+  background-color: var(--expert-bg);
+  color: var(--expert-text);
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.expert-theme[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* =======================================
+     PRIMARY BRAND COLORS
+  ======================================= */
+
+  --expert-primary: #80b89c;
+  --expert-primary-hover: #98c9ae;
+  --expert-primary-soft: #263f35;
+  --expert-charcoal: #24343d;
+
+  /* =======================================
+     PAGE & SURFACE COLORS
+  ======================================= */
+
+  --expert-bg: #182228;
+  --expert-surface: #243139;
+  --expert-surface-subtle: #1f2b32;
+  --expert-surface-hover: #304149;
+  --expert-surface-selected: #293e35;
+
+  /* =======================================
+     TYPOGRAPHY
+  ======================================= */
+
+  --expert-text: #e8edf0;
+  --expert-text-secondary: #b6c3cb;
+  --expert-text-muted: #a0afb8;
+  --expert-text-inverse: #182228;
+
+  /* =======================================
+     BORDERS
+  ======================================= */
+
+  --expert-border: #384951;
+  --expert-border-strong: #53656f;
+  --expert-border-focus: #80b89c;
+
+  /* =======================================
+     SIDEBAR
+  ======================================= */
+
+  --expert-sidebar: #1d2a31;
+  --expert-sidebar-border: #384951;
+  --expert-sidebar-text: #f0f3f5;
+  --expert-sidebar-muted: #acbbc4;
+  --expert-sidebar-hover: #304149;
+  --expert-sidebar-active: #37634f;
+  --expert-sidebar-active-text: #ffffff;
+
+  /* =======================================
+     SUCCESS & COMPLETED STATES
+  ======================================= */
+
+  --expert-success: #90c8aa;
+  --expert-success-bg: #263f35;
+  --expert-success-border: #416b55;
+
+  /* =======================================
+     WARNING & PENDING STATES
+  ======================================= */
+
+  --expert-warning: #e4bd7f;
+  --expert-warning-bg: #433a2d;
+  --expert-warning-border: #6d593b;
+
+  /* =======================================
+     DANGER & CRITICAL STATES
+  ======================================= */
+
+  --expert-danger: #efa39b;
+  --expert-danger-bg: #47302f;
+  --expert-danger-border: #79504d;
+
+  /* =======================================
+     INFORMATION & REVIEW STATES
+  ======================================= */
+
+  --expert-info: #9dc5e1;
+  --expert-info-bg: #293e4c;
+  --expert-info-border: #47677e;
+
+  /* =======================================
+     NEUTRAL & INACTIVE STATES
+  ======================================= */
+
+  --expert-neutral: #b6c3cb;
+  --expert-neutral-bg: #303d45;
+  --expert-neutral-border: #4a5a64;
+
+  /* =======================================
+     REPORT STATUS BADGES
+  ======================================= */
+
+  --expert-badge-warning-bg: #554329;
+  --expert-badge-warning-text: #f4ce90;
+
+  --expert-badge-info-bg: #304d63;
+  --expert-badge-info-text: #b6d9f3;
+
+  --expert-badge-success-bg: #315544;
+  --expert-badge-success-text: #b9e4ca;
+
+  --expert-badge-danger-bg: #593735;
+  --expert-badge-danger-text: #f5b4ae;
+
+  --expert-badge-neutral-bg: #394953;
+  --expert-badge-neutral-text: #ced9df;
+
+  /* =======================================
+     INTERACTIVE TAB SELECTION STATES
+  ======================================= */
+
+  --expert-tab-active-bg: #485d68;
+  --expert-tab-active-text: #ffffff;
+  --expert-tab-active-border: #82949f;
+
+  --expert-tab-inactive-bg: #243139;
+  --expert-tab-inactive-text: #b6c3cb;
+  --expert-tab-inactive-border: #53656f;
+
+  /* =======================================
+     SELECTED REPORT & CHECKLIST CARDS
+  ======================================= */
+
+  --expert-card-selected-bg: #304a3d;
+  --expert-card-selected-border: #80b89c;
+
+  /* =======================================
+     FIELD SCHEDULE TABLE HEADERS
+  ======================================= */
+
+  --expert-table-header-bg: #485d68;
+  --expert-table-header-text: #e8edf0;
+
+  /* =======================================
+     OVERDUE VISIT WARNINGS
+  ======================================= */
+
+  --expert-overdue-bg: #473432;
+  --expert-overdue-border: #795650;
+  --expert-overdue-text: #e8edf0;
+  --expert-overdue-icon: #f2ce65;
+
+  /* =======================================
+     OVERDUE VISIT BADGES
+  ======================================= */
+
+  --expert-overdue-badge-bg: #5e403c;
+  --expert-overdue-badge-text: #e8edf0;
+
+  /* =======================================
+     COMPLETED VISIT HEADINGS
+  ======================================= */
+
+  --expert-completed-bg: #304238;
+  --expert-completed-border: #4d6b58;
+  --expert-completed-text: #e8edf0;
+  --expert-completed-icon: #90c8aa;
+
+  /* =======================================
+     SHADOWS
+  ======================================= */
+
+  --expert-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
+
+  --expert-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.18);
+
+  --expert-shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+/* =========================================
+   KEYBOARD ACCESSIBILITY
+========================================= */
+
+.expert-theme :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--expert-border-focus);
+  outline-offset: 2px;
+}
+
+/* =========================================
+   SCROLLBAR STYLING
+========================================= */
+
+.expert-theme {
+  scrollbar-width: thin;
+  scrollbar-color: var(--expert-border-strong) transparent;
+}
+
+.expert-theme * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--expert-border-strong) transparent;
+}
+
+/* =========================================
+   TEXT SELECTION
+========================================= */
+
+.expert-theme ::selection {
+  background-color: var(--expert-primary-soft);
+  color: var(--expert-text);
+}
+
+/* =========================================
+   PRINT SUPPORT
+========================================= */
+
+@media print {
+  .expert-theme,
+  .expert-theme[data-theme="dark"] {
+    color-scheme: light;
+    background-color: #ffffff !important;
+    color: #24343d !important;
+  }
+}
